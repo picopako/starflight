@@ -65,6 +65,8 @@ export function createGloves(){
       put(0x3a4b5d,.055,.026,.055)
       pose.position.addScaledVector(toward,-.024)
       put(0xc92c21,.058,.015,.058)
+      if(!hand.userData.wrist)hand.userData.wrist=new T.Vector3()
+      hand.userData.wrist.copy(wrist)
       hand.count=count;hand.visible=true
       hand.instanceMatrix.needsUpdate=hand.instanceColor.needsUpdate=true
     }

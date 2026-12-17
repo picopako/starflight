@@ -4,7 +4,7 @@ try{
  const p=await browser.newPage({viewport:{width:1280,height:800}})
  p.on('pageerror',console.error)
  p.on('console',m=>{if(m.type()==='error')console.error(m.text())})
- await p.goto('http://localhost:5286/')
+ await p.goto(process.env.URL||'http://localhost:5286/')
  await p.waitForSelector('#hud:not([hidden])')
  await p.waitForTimeout(2500)
  console.log(await p.evaluate(async()=>{

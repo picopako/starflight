@@ -4,7 +4,7 @@ try{
 const p=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'})
 p.on('console',m=>{if(m.type()!=='debug')console.log(m.type(),m.text().slice(0,1800))})
 p.on('pageerror',e=>console.log(e.stack))
-await p.goto('http://localhost:5286/')
+await p.goto(process.env.URL||'http://localhost:5286/')
 await p.waitForTimeout(2000)
 await p.screenshot({path:'/tmp/sg-home.jpg',quality:91})
 console.log((await p.locator('body').innerText()).slice(0,300))

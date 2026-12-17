@@ -78,3 +78,16 @@ p{line-height:1.9;color:#d4e2f2;user-select:text}
 @media(pointer:coarse),(max-width:850px){#fly{display:flex;width:auto;height:44px;border-radius:12px;padding:0 15px}#hints,#compass{display:none}footer{bottom:18px}.actions{gap:8px;flex-direction:column}#atlas{height:44px;font-size:14px;padding:0 14px}}
 @media(max-width:690px){header{align-items:start}.brand{font-size:16px;gap:4px}.brand svg{width:31px;height:35px}.brand small{font-size:8px}nav{gap:3px}nav button{height:34px;width:34px}svg{width:17px;height:17px}#console{bottom:112px;width:min(75vw,300px)}#special{bottom:225px}#path{gap:8px}progress{width:55px}#meta{font-size:11px}.pico-enter{bottom:auto!important;top:65px!important}#markers small{display:none}}
 @media(max-height:500px){#hints,#compass{display:none}footer{bottom:8px}#console{bottom:0;width:225px}#special{bottom:31%}#path{top:21%}}
+#tour{height:53px;padding:0 18px;background:#081d2dbd;border:1px solid #8cfde188;border-radius:14px;backdrop-filter:blur(12px);font-weight:550}
+#tour:before{content:'';border:6px solid transparent;border-left:10px solid var(--mint);margin-right:-5px}
+#journey{display:flex;align-items:center;gap:14px;position:absolute;left:50%;bottom:21%;transform:translateX(-50%);width:max-content;max-width:94%;padding:12px 17px;background:#041021dc;border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(15px)}
+#journey>div{min-width:245px;max-width:420px}
+#journey small{font-size:13px;margin-bottom:2px}
+#journey button{white-space:nowrap;color:var(--mint);padding:8px 6px}
+#journey button:hover{color:white}
+#pointer{position:absolute;display:flex;align-items:center;gap:9px;transform:translate(-50%,-50%);color:#ffdb93;background:#0c1525c7;padding:6px 10px;border-radius:10px}
+#pointer b{font-size:13px;font-weight:500}
+#pointer span{display:inline-block;font-size:20px}
+@media(max-width:1024px){#tour{height:39px;padding:0 10px}.actions{flex-direction:column;gap:6px}#journey{bottom:27%;gap:6px}}
+@media(max-width:690px){#console{bottom:152px}#journey{bottom:31%;flex-wrap:wrap;justify-content:center;padding:9px 14px;gap:2px 10px}#journey>div{width:100%}#special{bottom:257px}.actions{gap:5px}}
+@media(max-height:530px){#journey{top:17%;bottom:auto}#console{bottom:0}}

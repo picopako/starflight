@@ -9,7 +9,7 @@ export function controllerMode() {
   const tracks=new Map()
   let owner=null
   function reset(){tracks.clear();owner=null}
-  function sample(now,frame,ref,sources,select=null) {
+  function sample(now,frame,ref,sources,select=null,viewer=null) {
     const active=[]
     for(const s of tracks.keys())if(!sources.includes(s))tracks.delete(s)
     for(const s of sources){
@@ -25,7 +25,9 @@ export function controllerMode() {
       }
       const d=Math.hypot(p.x-t.p.x,p.y-t.p.y,p.z-t.p.z)
       const angle=Math.abs(q.x*t.q.x+q.y*t.q.y+q.z*t.q.z+q.w*t.q.w)
-      const held=now-t.last<2800
+      // A steady hand aiming a controller is not a switch to gaze.
+      const raised=viewer&&p.y>viewer.y-.49&&Math.hypot(p.x-viewer.x,p.z-viewer.z)>.12
+      const held=now-t.last<2800||(s===owner&&raised)
       const moved=held ? d>.008||angle<.9998 : d>.035||angle<.996
       const buttons=s.gamepad?.buttons||[],axes=s.gamepad?.axes||[]
       const pressed=s===select||buttons.some(b=>b.pressed||b.value>.15)
@@ -35,7 +37,7 @@ export function controllerMode() {
         t.p=p;t.q=q
       }
       if(held||moved||engaged){
-        const priority=s===select?5:buttons[0]?.pressed?4:pressed?3:moved?2:1
+        const priority=s===select?5:buttons[0]?.pressed?4:s===owner?3:pressed?2:1
         active.push({s,ray,buttons,axes,priority})
       }
     }

@@ -7,7 +7,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   page.on('response',r=>{if(!r.ok()&&r.status()!==304)errors.push(r.url())})
-  await page.goto('http://localhost:5286/')
+  await page.goto(process.env.URL||'http://localhost:5286/')
   page.setDefaultTimeout(18000)
   const shot=name=>page.screenshot({path:'/tmp/sg-'+name+'.jpg',quality:91})
   const go=async id=>{
@@ -23,7 +23,7 @@ try{
   await page.waitForSelector('#state:text("推进")')
   await page.keyboard.up('w')
   await page.waitForSelector('#state:text("悬停")')
-  await page.click('#markers button:has-text("月球")')
+  await page.click('#markers button:has-text("太阳")')
   await page.click('#look')
   await page.keyboard.press('Home')
   await page.waitForSelector('#path[hidden]',{state:'attached'})

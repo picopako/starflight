@@ -1,6 +1,7 @@
 // Run from a project where three is installed. The simulated poses use metres.
 // This covers state and timing. See references/xr-controls.md for physical-device checks.
 import * as T from 'three'
+import {labelDistance} from '../xr/target.mjs'
 import {createGloves} from '../xr/gloves.mjs'
 let buttonElement
 const ctx=new Proxy({}, {get:()=>()=>{}})
@@ -95,7 +96,11 @@ assert(hits===3,'only controller confirms')
 pad.gamepad.buttons[0].pressed=false
 session.inputSources=[gaze,pad];target=exit;heldRay=away;hold(1010)
 assert(v.active&&!v.menu,'only controller dismisses')
-target=seal;hold(1850)
+heldRay={...center,position:new T.Vector3(.25,-.30,-.25)}
+target=seal;hold(5500)
+assert(v.source==='controller'&&!v.menu&&!gazeRead,'held controller blocks gaze even when stationary')
+heldRay={...center,position:new T.Vector3(.25,-.62,-.25)}
+tick(16);hold(2820)
 assert(!v.menu&&v.source==='gaze','stationary controller returns to gaze with a fresh timer')
 hold(1000)
 assert(v.menu,'dwell works after putting controller down')
@@ -140,5 +145,30 @@ tick(16)
 assert(v.pressed&&!v.thrust,'left pinch selects without flying')
 tick(16)
 assert(!v.pressed,'held pinch does not repeat')
+await session.end()
+await start()
+const flat={x:0,y:0,z:0,w:1}
+head={position:{x:.11,y:.2,z:-.05},orientation:flat}
+session.inputSources=[pad]
+const plane=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial())
+plane.position.set(.4,.3,-3)
+plane.scale.set(.68,.14,1)
+plane.lookAt(0,0,0)
+for(const hand of [-1,1]){
+  const offset=new T.Vector3(hand*.29,-.38,-.26)
+  for(const [x,y,expected] of [[0,0,true],[.317,.056,true],[-.32,-.06,true],[0,-.089,false],[.372,0,false]]){
+    const point=new T.Vector3(x,y,0).applyQuaternion(plane.quaternion).add(plane.position)
+    const q=new T.Quaternion().setFromUnitVectors(front,point.clone().sub(offset).normalize())
+    heldRay={position:offset.clone().add(head.position),orientation:{x:q.x,y:q.y,z:q.z,w:q.w}}
+    pad.gamepad.buttons[1].touched=true;tick(16)
+    const d=labelDistance(plane,v.rayOrigin,v.rayDirection)
+    assert(Number.isFinite(d)===expected,'ray hits only within the rendered label')
+    if(expected){
+      v.placeCursor(d)
+      assert(v.rayOrigin.clone().addScaledVector(v.rayDirection,d).distanceTo(point)<1e-6,'cursor matches offset controller ray')
+    }
+  }
+}
+assert(v.look.distanceTo(front)<1e-6,'DOMPoint orientation stays finite')
 await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')

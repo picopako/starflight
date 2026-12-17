@@ -190,3 +190,91 @@ export function voyager(texture){
   rod(silver,.025,[-.7,.23,0],[-9.1,4.3,-2])
   return end()
 }
+
+// First-person suit uses metres. The head can pitch independently of the torso.
+export function cabinSuit(){
+  const {box,pad,cyl,ball,rod,end}=parts()
+  const cyan=basic(0x51ecff)
+  pad(white,.46,.54,.31,.10,0,-.455,.10)
+  pad(dark,.39,.20,.145,.04,0,-.36,-.075)
+  pad(silver,.36,.165,.135,.023,0,-.36,-.097)
+  pad(dark,.228,.15,.092,.019,0,-.335,-.14)
+  for(let i=0;i<6;i++)box(cyan,.021,.006,.034,(i-2.5)*.031,-.257,-.15)
+  for(const s of [-1,1]){
+    cyl(dark,.029,.038,s*.154,-.275,-.118)
+    cyl(s===1?red:cyan,.025,.012,s*.154,-.252,-.118)
+    ball(white,.115,.12,.12,s*.235,-.275,.049)
+    rod(white,.105,[s*.111,-.625,.06],[s*.174,-1.014,-.163])
+    for(let i=0;i<6;i++)cyl(i===4?red:silver,.109,.015,s*(.14+i*.005),-.82-i*.03,-.045-i*.016,.52)
+    ball(dark,.10,.123,.118,s*.175,-1.022,-.17)
+    pad(white,.215,.17,.162,.047,s*.174,-1.02,-.222,.24)
+    rod(white,.097,[s*.176,-1.06,-.163],[s*.21,-1.38,-.46])
+    cyl(red,.1,.044,s*.202,-1.31,-.399,.74)
+    pad(white,.218,.204,.348,.063,s*.216,-1.445,-.525,.34)
+    pad(dark,.227,.057,.354,.018,s*.216,-1.547,-.542,.34)
+    for(let i=0;i<4;i++)box(silver,.14,.014,.014,s*.216,-1.324-i*.008,-.54-i*.023)
+  }
+  const torso=end()
+  const geo=new T.CylinderGeometry(1,1,1,16)
+  const sleeves=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.7}),12)
+  sleeves.frustumCulled=false
+  sleeves.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  torso.add(sleeves)
+  const hands=[-1,1].map(s=>{
+    const {pad,ball,end}=parts()
+    pad(white,.104,.083,.12,.037,0,0,0)
+    pad(dark,.082,.013,.064,.006,0,.043,0)
+    for(let i=0;i<4;i++)ball(white,.014,.028,.052,.023*(i-1.5),-.006,-.078+.007*Math.abs(i-1.5))
+    ball(white,.026,.026,.047,-s*.05,-.01,-.024,.2,s*.5)
+    const hand=end()
+    torso.add(hand)
+    return hand
+  })
+  const temp=new T.Object3D(),c=new T.Color(),up=V(0,1),axis=V()
+  const wrist=V(),elbow=V(),shoulder=V(),joint=V()
+  let n=0
+  function segment(a,b,r,color){
+    temp.position.lerpVectors(a,b,.5)
+    temp.quaternion.setFromUnitVectors(up,axis.subVectors(b,a).normalize())
+    temp.scale.set(r,a.distanceTo(b)+.012,r)
+    temp.updateMatrix()
+    sleeves.setMatrixAt(n,temp.matrix);sleeves.setColorAt(n++,c.setHex(color))
+  }
+  torso.userData.pose=(head,look,gloves,thrust)=>{
+    torso.position.copy(head)
+    if(Math.hypot(look.x,look.z)>.15)torso.rotation.y=Math.atan2(-look.x,-look.z)
+    const lean=T.MathUtils.smoothstep(-look.y,.32,.99)
+    const back=.345*lean
+    torso.position.x+=back*Math.sin(torso.rotation.y)
+    torso.position.z+=back*Math.cos(torso.rotation.y)
+    torso.rotation.x=.24+thrust*.085
+    torso.rotation.order='YXZ'
+    torso.updateMatrixWorld(true)
+    n=0
+    for(let i=0;i<2;i++){
+      const s=i===0?-1:1,glove=gloves?.children[i]
+      shoulder.set(s*.235,-.27,.048)
+      hands[i].visible=!glove?.visible
+      if(glove?.visible){
+        wrist.copy(glove.userData.wrist)
+        torso.worldToLocal(glove.localToWorld(wrist))
+      }else{
+        wrist.set(.323*s,-.39+thrust*.024,-.464-.16*lean)
+        hands[i].position.copy(wrist);hands[i].position.z-=.04
+        hands[i].rotation.set(-.18,s*.32,s*-.46)
+      }
+      elbow.lerpVectors(shoulder,wrist,.51)
+      const bend=Math.sqrt(Math.max(0,.31**2-.25*shoulder.distanceToSquared(wrist)))
+      elbow.y-=bend*.88;elbow.x+=bend*.46*s
+      segment(shoulder,elbow,.083,white)
+      segment(shoulder,joint.lerpVectors(shoulder,elbow,.30),.085,silver)
+      segment(joint.lerpVectors(shoulder,elbow,.35),tempEnd.lerpVectors(shoulder,elbow,.43),.086,red)
+      segment(elbow,wrist,.069,white)
+      segment(joint.lerpVectors(elbow,wrist,.79),wrist,.075,dark)
+      segment(joint.lerpVectors(elbow,wrist,.82),tempEnd.lerpVectors(elbow,wrist,.88),.076,red)
+    }
+    sleeves.instanceMatrix.needsUpdate=sleeves.instanceColor.needsUpdate=true
+  }
+  const tempEnd=V()
+  return torso
+}

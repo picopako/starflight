@@ -1,10 +1,18 @@
 import {catalog,byId,V,LY} from './universe.js'
 import {MathUtils} from 'three'
+
+// From rest to peak velocity at the midpoint. The mirrored second half brakes to rest.
+// Evaluate the short remaining distance directly to keep the last metres of a long flight.
+export function travelled(phase){
+  const s=2*Math.min(phase,1-phase)
+  return s<=0?0:.5*Math.exp(2-2/s)
+}
 export const solid=b=>['行星','卫星','矮行星','恒星','超大质量黑洞'].includes(b.kind)
 const outbound=byId.voyager.p.clone().sub(byId.sun.p).setLength(17)
 export class Flight {
   anchor=byId.station
   offset=V(0,0,this.anchor.r*this.anchor.view)
+  heading=V(0,0,-1)
   speed=0
   throttle=1
   nearest=this.anchor
@@ -59,26 +67,28 @@ export class Flight {
       mid.setFromSphericalCoords(span*.88,Math.acos(h),i*2.4)
         .addScaledVector(target.delta,.5).addScaledVector(end,.5)
     }
-    const a=Math.log1p(mid.length()/start), z=Math.log1p(mid.clone().sub(target.delta).length()/end.length())
-    this.route={target,end,mid,origin:this.anchor,from:this.offset.clone(),delta:target.delta.clone(),
-      a,z,split:MathUtils.clamp(a/(a+z||1),.25,.75),duration:MathUtils.clamp(1.6+(a+z)*.094,1.8,7),p:0}
+    const finalLeg=mid.clone().sub(target.delta).sub(end)
+    const length=mid.length()+finalLeg.length()
+    const orders=Math.log10(1+length/Math.min(start,end.length()))
+    this.route={target,end,mid,origin:this.anchor,from:this.offset.clone(),finalLeg,length,
+      split:mid.length()/(length||1),duration:MathUtils.clamp(3.1+orders*.36,3.1,10.5),p:0}
   }
   cruise(dt){
     const f=this.route
-    const before=this.offset.clone(),origin=this.anchor
     f.p=Math.min(1,f.p+dt/f.duration)
-    const t=f.p*f.p*(3-2*f.p)
+    const part=travelled(f.p)
+    const t=f.p<.5?part:1-part
     if(t<f.split){
       this.anchor=f.origin
-      const k=Math.expm1(t/f.split*f.a)/(Math.expm1(f.a)||1)
-      this.offset.copy(f.from).addScaledVector(f.mid,k)
+      this.offset.copy(f.from).addScaledVector(f.mid,t/f.split)
+      this.heading.copy(f.mid).normalize()
     }else{
       this.anchor=f.target
-      const k=Math.expm1((1-t)/(1-f.split)*f.z)/(Math.expm1(f.z)||1)
-      // Subtracting two intergalactic coordinates would lose the final metres.
-      this.offset.subVectors(f.mid,f.delta).multiplyScalar(k).addScaledVector(f.end,1-k)
+      this.offset.copy(f.end).addScaledVector(f.finalLeg,(f.p>=.5?part:1-t)/(1-f.split||1))
+      this.heading.copy(f.finalLeg).normalize().negate()
     }
-    this.speed=V().subVectors(this.anchor.p,origin.p).add(this.offset).sub(before).length()/(dt||1)
+    const s=2*Math.min(f.p,1-f.p)
+    this.speed=s>0?4*part*f.length/(f.duration*s*s):0
     this.locate()
     if(f.p===1){
       this.route=null;this.speed=0
@@ -94,6 +104,7 @@ export class Flight {
     }
     const speed=this.stepSpeed*(boost?12:1)*Math.min(1,direction.length())
     const dir=direction.normalize()
+    this.heading.copy(dir)
     let length=Math.min(speed*dt,LY*2e7)
     for(const b of catalog){
       if(!solid(b))continue

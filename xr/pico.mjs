@@ -52,6 +52,7 @@ export function installXR(T, renderer, scene, base, opts) {
   const keys = new Map(), controllers=controllerMode()
   let controllerSelect=null
   const state = {
+    head:vector(),look:vector(),orientation:new T.Quaternion(),rayOrigin:vector(),rayDirection:vector(),
     active:false, menu:false, x:0, y:0, drive:0, steer:0, thrust:0, aim:0, elevation:0,
     action:false, pressed:false, grip:false, dt:0, source:'head', turn:0, begin, draw
   }
@@ -193,6 +194,21 @@ export function installXR(T, renderer, scene, base, opts) {
   const pad = label(1152,640,1.08,.60,1)
   pin(panel,pad.m,0,0,0)
   const cursor = label(192,192,.058,.058,9)
+  const laser=new T.Line(new T.BufferGeometry().setFromPoints([vector(),vector()]),
+    new T.LineBasicMaterial({color:ink,transparent:true,opacity:.59,depthWrite:false,depthTest:false}))
+  laser.frustumCulled=false;laser.renderOrder=10008
+  rig.add(laser)
+  const pointerOrigin=vector(),pointerDir=vector()
+  state.placeCursor=dist=>{
+    cursor.m.position.copy(pointerOrigin).addScaledVector(pointerDir,dist)
+    cursor.m.scale.setScalar(Math.max(.55,dist*.53))
+    if(laser.visible){
+      const pos=laser.geometry.attributes.position
+      pos.setXYZ(0,...pointerOrigin)
+      pos.setXYZ(1,...cursor.m.position)
+      pos.needsUpdate=true
+    }
+  }
   const ring = label(192,192,.14,.14,10)
   const center = label(192,192,.068,.068,8)
   seal.visible=panel.visible=cursor.m.visible=ring.m.visible=center.m.visible=false
@@ -318,7 +334,7 @@ export function installXR(T, renderer, scene, base, opts) {
       initPose=false
     }
     const sources=Array.from(session.inputSources)
-    const {pointer,active,changed}=controllers.sample(now,frame,reference,sources,controllerSelect)
+    const {pointer,active,changed}=controllers.sample(now,frame,reference,sources,controllerSelect,viewer)
     opts.gloves?.draw(frame,reference,sources,pointer?active:null)
     const selected=!!pointer&&controllerSelect===pointer.s
     controllerSelect=null
@@ -374,7 +390,7 @@ export function installXR(T, renderer, scene, base, opts) {
     if(menuPress){if(state.menu)close();else open(view)}
     else if(!state.menu){
       if(hands.open)open(view)
-      else if(tick.fire||(pointer&&h===6&&confirm))open(pose)
+      else if(tick.fire||(pointer&&h===6&&confirm))open(pointer?view:pose)
     }else if(away(inside?null:'away',now).fire)close()
     else if(h>=0&&(pointer?confirm:tick.fire)){
       activatedAt=now
@@ -395,10 +411,14 @@ export function installXR(T, renderer, scene, base, opts) {
       center.m.rotateZ(.14*Math.sin(now*.004))
       center.m.scale.setScalar(1+.10*Math.sin(now*.005)+(now-activatedAt<230?.20:0))
     }
+    state.trackingLabel=!state.menu&&!inside&&!hands.anchor&&!menuPress
+    laser.visible=!!pointer
+    pointerOrigin.copy(pose.position)
+    pointerDir.set(0,0,-1).applyQuaternion(pose.orientation)
     cursor.m.visible=hovering||state.menu||!!pointer
     if(cursor.m.visible) {
-      const dist=hovering ? point.applyQuaternion(target.quaternion).add(target.position).distanceTo(pose.position) : 1.18
-      cursor.m.position.set(0,0,-dist+.05).applyQuaternion(pose.orientation).add(pose.position)
+      const dist=hovering ? point.applyQuaternion(target.quaternion).add(target.position).distanceTo(pose.position) : state.menu?1.24:3
+      state.placeCursor(dist)
       cursor.m.quaternion.copy(view.orientation)
       progress(cursor,hovering?tick.progress:0)
     }
@@ -410,7 +430,18 @@ export function installXR(T, renderer, scene, base, opts) {
     const free=!state.menu&&!blocked&&!inside&&!hands.anchor&&!menuPress
     if(free&&Math.abs(spin)>.7&&!snap)state.turn-=Math.sign(spin)*Math.PI/6
     snap=Math.abs(spin)>.42
-    forward.set(0,0,-1).applyQuaternion(pose.orientation)
+    // The same rigid transform is used for rendering the two eyes, laser and cursor.
+    base.getWorldDirection(facing)
+    const yaw=Math.atan2(-facing.x,-facing.z)+state.turn
+    rot.setFromAxisAngle(up,yaw)
+    rig.quaternion.copy(rot)
+    rig.position.copy(base.position).sub(point.copy(origin).applyQuaternion(rot))
+    state.orientation.copy(view.orientation).premultiply(rot)
+    state.head.copy(viewer).applyQuaternion(rot).add(rig.position)
+    state.look.set(0,0,-1).applyQuaternion(state.orientation)
+    state.rayOrigin.copy(pointerOrigin).applyQuaternion(rot).add(rig.position)
+    state.rayDirection.copy(pointerDir).applyQuaternion(rot)
+    forward.copy(pointerDir)
     state.aim=Math.atan2(forward.x,-forward.z)-state.turn
     state.aim=Math.atan2(Math.sin(state.aim),Math.cos(state.aim))
     state.elevation=forward.y
@@ -430,11 +461,6 @@ export function installXR(T, renderer, scene, base, opts) {
   }
   function draw() {
     if(!state.active)return
-    base.getWorldDirection(facing)
-    const yaw=Math.atan2(-facing.x,-facing.z)+state.turn
-    rot.setFromAxisAngle(up,yaw)
-    rig.quaternion.copy(rot)
-    rig.position.copy(base.position).sub(point.copy(origin).applyQuaternion(rot))
     rig.updateMatrixWorld(true)
     if(renderer.getRenderTarget()!==xrTarget)renderer.setRenderTarget(xrTarget)
     renderer.xr.enabled=true

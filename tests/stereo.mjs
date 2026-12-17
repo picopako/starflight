@@ -21,7 +21,13 @@ try{
     const views=['left','right'].map((eye,i)=>({eye,transform:pose((i-.5)*.064),projectionMatrix:[1,0,0,0,0,1,0,0,0,0,-1.000015,-1,0,0,-.0900007,0]}))
     const pad={targetRayMode:'tracked-pointer',handedness:'left',targetRaySpace:{},gamepad:{buttons:Array.from({length:6},()=>({pressed:false})),axes:[0,0,0,0]}}
     window.pad=pad
-    const frame={getViewerPose:()=>({views,transform:pose(0)}),getPose:()=>({transform:pose(0)})}
+    window.titles=[]
+    const fill=CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+      if(this.canvas.width===1152&&args[1]===61)window.titles.push(text)
+      return fill.call(this,text,...args)
+    }
+    const frame={getViewerPose:()=>({views,transform:pose(0)}),getPose:()=>({transform:window.handRay||pose(0)})}
     Object.defineProperty(navigator,'xr',{value:{isSessionSupported:async()=>true,requestSession:async()=>{
       const session=Object.assign(new EventTarget(),{
         visibilityState:'visible',renderState:{},inputSources:[pad],supportedFrameRates:[72,90],
@@ -43,7 +49,7 @@ try{
       return session
     }}})
   },!!process.env.BENCH)
-  await page.goto('http://localhost:5286/')
+  await page.goto(process.env.URL||'http://localhost:5286/')
   await page.click('.pico-enter')
   await page.waitForTimeout(1300)
   assert.equal(await page.evaluate(()=>window.rate),90)
@@ -56,6 +62,27 @@ try{
     }))
   }
   await page.screenshot({path:'/tmp/sg-stereo.jpg'})
+  // Grip is below and to the right of the eyes. Point at the visible station label.
+  await page.evaluate(()=>{
+    const position={x:.26,y:-.34,z:-.18}
+    const a=-.26,b=3*.25/Math.hypot(1,.25)+.34,c=-3/Math.hypot(1,.25)+.18
+    const w=Math.hypot(a,b,c)-c,len=Math.hypot(a,b,w)
+    window.handRay={position,orientation:{x:b/len,y:-a/len,z:0,w:w/len}}
+    window.pad.gamepad.buttons[1].touched=true
+  })
+  await page.waitForTimeout(300)
+  await page.screenshot({path:'/tmp/sg-ray.jpg'})
+  await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+  await page.waitForFunction(()=>window.titles.some(t=>t.includes('天宫空间站  /  空间站')),null,{timeout:2500})
+  await page.evaluate(()=>{
+    window.pad.gamepad.buttons[0].pressed=false
+    window.handRay=null
+  })
+  await page.waitForTimeout(150)
+  await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=true)
+  await page.waitForTimeout(100)
+  await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=false)
+  await page.waitForTimeout(100)
   await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=true)
   await page.waitForTimeout(500)
   await page.screenshot({path:'/tmp/sg-menu.jpg'})

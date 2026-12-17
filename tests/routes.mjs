@@ -26,3 +26,27 @@ f.goto(byId.earth);f.cruise(20)
 f.throttle=1e4;f.move(V(0,0,-1),.05,true)
 assert(byId.earth.d>byId.earth.r)
 console.log(count,'routes plus close approach, precision and high-speed braking passed')
+const {travelled}=await import('../flight.js')
+assert.equal(travelled(0),0)
+assert.equal(travelled(.5),.5)
+assert.equal(travelled(1),0)
+for(const id of ['station','moon','jupiter','milky','voyager']){
+  f.goto(byId[id])
+  const duration=f.route.duration
+  let last=0
+  for(let i=1;i<=100;i++){
+    f.cruise(duration/100)
+    if(i<=50)assert(f.speed>=last)
+    else assert(f.speed<=last)
+    last=f.speed
+  }
+  if(f.route)f.cruise(1)
+  assert.equal(f.speed,0)
+  if(id==='moon'){
+    const earth=byId.earth
+    const diameter=2*Math.asin(earth.r/earth.d)*180/Math.PI
+    assert(diameter>15&&diameter<26)
+    assert(earth.delta.z<0)
+  }
+}
+console.log('Earthrise and accelerating/braking speed profiles passed')
