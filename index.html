@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>星海漫游 · Starflight</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="startup">正在接入天宫空间站…</div>
+<div id="hud" hidden>
+<header>
+  <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor"><circle cx="24" cy="24" r="14" stroke-width="2.3"/><ellipse cx="24" cy="24" rx="25" ry="6.5" transform="rotate(-36 24 24)" stroke-width="2"/><path fill="currentColor" d="M36 3l1.3 4.6L42 9l-4.7 1.3L36 15l-1.3-4.7L30 9l4.7-1.4Z"/></svg><span>星海漫游<small>STARFLIGHT</small></span></div>
+  <div id="compass"><span id="bearing">000°</span><div id="ticks"></div></div>
+  <nav id="tools"></nav>
+</header>
+<div id="markers"></div><div id="aim"></div>
+<div id="message" hidden role="status"></div>
+<div id="path" hidden><b id="target"></b><progress max="1"></progress><button id="stop">中止航行</button></div>
+<div id="special"></div>
+<footer>
+  <button id="here"><small id="region"></small><strong id="place"></strong><span id="meta"></span></button>
+  <div id="console">
+    <div class="readout"><span id="state">悬停</span><b id="speed">0 m/s</b><span id="factor">×1</span></div>
+    <div id="dial"><button id="less" aria-label="减速">−</button><input id="power" aria-label="速度倍率" type="range" min="-3" max="4" value="0" step=".01"><button id="more" aria-label="加速">+</button></div>
+  </div>
+  <div class="actions"><button id="fly">按住推进</button><button id="atlas"></button></div>
+</footer>
+<div id="hints"><span><kbd>W A S D</kbd> 飞行</span><span><kbd>Q E</kbd> 升降</span><span>拖动转向</span><span>滚轮调速</span><span><kbd>M</kbd> 星图</span></div>
+</div>
+<aside id="panel" hidden><div id="content"></div><button id="close" aria-label="关闭">×</button></aside>
+<script>window.addEventListener('error',()=>{const el=document.querySelector('#startup'); if(!el.hidden)el.innerHTML='无法启动，请检查 WebGL 2 支持或网络连接。 <button onclick="location.reload()">重试</button>'})</script>
+<script type="module" src="./main.js"></script>
+</body></html>

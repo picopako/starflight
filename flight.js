@@ -1,0 +1,110 @@
+import {catalog,byId,V,LY} from './universe.js'
+import {MathUtils} from 'three'
+export const solid=b=>['行星','卫星','矮行星','恒星','超大质量黑洞'].includes(b.kind)
+const outbound=byId.voyager.p.clone().sub(byId.sun.p).setLength(17)
+export class Flight {
+  anchor=byId.station
+  offset=V(0,0,this.anchor.r*this.anchor.view)
+  speed=0
+  throttle=1
+  nearest=this.anchor
+  route=null
+  constructor(){this.locate()}
+  tick(dt){
+    // Moving anchor keeps a metre-scale rendezvous stable at interstellar coordinates.
+    byId.voyager.p.addScaledVector(outbound,dt)
+    if(this.anchor===byId.voyager)this.locate()
+    else {
+      const b=byId.voyager
+      b.delta.subVectors(b.p,this.anchor.p).sub(this.offset)
+      b.d=b.delta.length()
+    }
+  }
+  locate(){
+    let best=Infinity
+    for(const b of catalog){
+      b.delta.subVectors(b.p,this.anchor.p).sub(this.offset)
+      b.d=b.delta.length()
+      let gap=solid(b)?b.d-b.r:b.d
+      if(b.id==='milky'&&b.d<b.r*.75)continue
+      if(gap<best){best=gap;this.nearest=b}
+    }
+    this.stepSpeed=Math.max(.00018,best*.26)*this.throttle
+    if(this.nearest.id==='voyager'||this.nearest.id==='station'||this.nearest.id==='tri'){
+      this.stepSpeed*=.52
+    }
+  }
+  goto(target,detail=false){
+    const end=detail?V(0,.00005,.00169):V(0,0,target.r*target.view)
+    const D=target.d
+
+    const span=Math.max(D,end.length())
+    const start=Math.min(span,Math.max(.0005,this.nearest.d*.19))
+    const lift=Math.min(span*.4,Math.max(this.nearest.r,target.r)*1.5+span*.12)
+    const mid=target.delta.clone().multiplyScalar(.5).add(V(0,lift,0)).addScaledVector(end,.5)
+    // Test both halves in local coordinates so even a return from M31 can clear Earth.
+    const safe=(leg,relative)=>{
+      const unit=leg.clone().normalize(),len=leg.length()
+      for(const body of catalog){
+        if(!solid(body))continue
+        const to=relative?V().subVectors(body.p,target.p).sub(end):body.delta.clone()
+        const edge=body.r*(body.id==='haumea'?1.4:1.002)
+        if(to.addScaledVector(unit,-MathUtils.clamp(to.dot(unit),0,len)).length()<edge*.999999) return false
+      }
+      return true
+    }
+    for(let i=0;i<80;i++){
+      if(safe(mid,false)&&safe(mid.clone().sub(target.delta).sub(end),true))break
+      const h=1-2*((i*31)%80)/80
+      mid.setFromSphericalCoords(span*.88,Math.acos(h),i*2.4)
+        .addScaledVector(target.delta,.5).addScaledVector(end,.5)
+    }
+    const a=Math.log1p(mid.length()/start), z=Math.log1p(mid.clone().sub(target.delta).length()/end.length())
+    this.route={target,end,mid,origin:this.anchor,from:this.offset.clone(),delta:target.delta.clone(),
+      a,z,split:MathUtils.clamp(a/(a+z||1),.25,.75),duration:MathUtils.clamp(1.6+(a+z)*.094,1.8,7),p:0}
+  }
+  cruise(dt){
+    const f=this.route
+    const before=this.offset.clone(),origin=this.anchor
+    f.p=Math.min(1,f.p+dt/f.duration)
+    const t=f.p*f.p*(3-2*f.p)
+    if(t<f.split){
+      this.anchor=f.origin
+      const k=Math.expm1(t/f.split*f.a)/(Math.expm1(f.a)||1)
+      this.offset.copy(f.from).addScaledVector(f.mid,k)
+    }else{
+      this.anchor=f.target
+      const k=Math.expm1((1-t)/(1-f.split)*f.z)/(Math.expm1(f.z)||1)
+      // Subtracting two intergalactic coordinates would lose the final metres.
+      this.offset.subVectors(f.mid,f.delta).multiplyScalar(k).addScaledVector(f.end,1-k)
+    }
+    this.speed=V().subVectors(this.anchor.p,origin.p).add(this.offset).sub(before).length()/(dt||1)
+    this.locate()
+    if(f.p===1){
+      this.route=null;this.speed=0
+      return f.target
+    }
+  }
+  move(direction,dt,boost){
+    if(direction.lengthSq()===0){this.speed=0;return}
+    this.route=null
+    if(this.anchor!==this.nearest){
+      this.anchor=this.nearest
+      this.offset.copy(this.anchor.delta).negate()
+    }
+    const speed=this.stepSpeed*(boost?12:1)*Math.min(1,direction.length())
+    const dir=direction.normalize()
+    let length=Math.min(speed*dt,LY*2e7)
+    for(const b of catalog){
+      if(!solid(b))continue
+      const forward=b.delta.dot(dir)
+      if(forward<=0)continue
+      const edge=b.r*(b.id==='hole'?1.18:b.id==='haumea'?1.4:1.002)
+      const perp=b.delta.lengthSq()-forward*forward
+      if(perp<edge*edge)length=Math.min(length,Math.max(0,forward-Math.sqrt(edge*edge-perp)))
+    }
+    this.offset.addScaledVector(dir,length)
+    this.speed=length/(dt||1)
+    this.locate()
+  }
+}

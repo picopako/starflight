@@ -1,0 +1,1 @@
+{"name":"starflight","private":true,"type":"module","scripts":{"start":"vite --host localhost","build":"vite build --base=./","test":"node tests/routes.mjs && node tests/xr.mjs"},"dependencies":{"three":"0.180.0"},"devDependencies":{"playwright-core":"^1.55.0","vite":"^7.2.0"}}
