@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>星海漫游 · Starflight</title>
 <link rel="icon" href="data:,">
-  <script type="module" crossorigin src="./assets/index-BlsRKHat.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DWX4w8en.css">
+  <script type="module" crossorigin src="./assets/index-DkE0RYw1.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Cam5urvo.css">
 </head>
 <body>
 <div id="startup">正在接入天宫空间站…</div>
@@ -15,7 +15,12 @@
   <div id="compass"><span id="bearing">000°</span><div id="ticks"></div></div>
   <nav id="tools"></nav>
 </header>
-<div id="markers"></div><div id="aim"></div>
+<div id="markers"></div>
+<div id="pointer" hidden><span>➤</span><b></b></div>
+<section id="journey" hidden>
+  <div><small id="stage"></small><span id="caption"></span></div>
+  <button id="pause">暂停</button><button id="skip">下一站</button><button id="leaveTour">自由飞行</button>
+</section><div id="aim"></div>
 <div id="message" hidden role="status"></div>
 <div id="path" hidden><b id="target"></b><progress max="1"></progress><button id="stop">中止航行</button></div>
 <div id="special"></div>
@@ -25,7 +30,7 @@
     <div class="readout"><span id="state">悬停</span><b id="speed">0 m/s</b><span id="factor">×1</span></div>
     <div id="dial"><button id="less" aria-label="减速">−</button><input id="power" aria-label="速度倍率" type="range" min="-3" max="4" value="0" step=".01"><button id="more" aria-label="加速">+</button></div>
   </div>
-  <div class="actions"><button id="fly">按住推进</button><button id="atlas"></button></div>
+  <div class="actions"><button id="fly">按住推进</button><button id="tour">自动漫游</button><button id="atlas"></button></div>
 </footer>
 <div id="hints"><span><kbd>W A S D</kbd> 飞行</span><span><kbd>Q E</kbd> 升降</span><span>拖动转向</span><span>滚轮调速</span><span><kbd>M</kbd> 星图</span></div>
 </div>

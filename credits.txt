@@ -63,3 +63,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+木星云带与大红斑 — Hubble OPAL / Jupiter at a glance
+NASA, ESA, A. Simon (GSFC), M. Wong (UC Berkeley), and G. Orton (JPL-Caltech)
+https://esahubble.org/images/heic1522a/
+太阳高分辨率表面 — Solar System Scope，CC BY 4.0。运行时叠加光球纹理、磁活动与日冕效果。
