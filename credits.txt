@@ -1,0 +1,65 @@
+星海漫游 · 影像与软件来源
+
+太阳系行星、太阳、月球、地球昼夜和云层、土星环、银河背景
+Solar System Scope — https://www.solarsystemscope.com/textures/
+CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+在三维球面上投影并调整颜色、光照。8K 云层转为 WebP。部分小天体复用了不同颜色的地表。
+
+木卫一至四、土卫六、冥王星、谷神星
+NASA Visualization Technology Applications and Development (VTAD)
+从以下 NASA 三维资源提取原始颜色纹理，转为 WebP。
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/c/Callisto_1_4821.glb
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/c/Ceres_1_1000.glb
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/e/Europa_1_3138.glb
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/g/Ganymede_1_5268.glb
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/Io_1_3643.glb
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/p/l/Pluto_1_2374.glb
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/t/Titan_1_5150.glb
+
+旅行者金唱片 — NASA/JPL-Caltech
+https://science.nasa.gov/resource/voyager-golden-record/
+仙女座星系 — NASA/JPL/California Institute of Technology, GALEX PIA04921
+https://images.nasa.gov/details/PIA04921
+星系和星云影像在场景中调整了亮度、透明度和边缘，部分星点按照片亮度生成。
+船底座星云 — ESO/T. Preibisch
+https://www.eso.org/public/images/eso1208a/
+https://www.eso.org/public/outreach/copyright/
+ESA/Hubble 授权说明 — https://esahubble.org/copyright/
+https://esahubble.org/images/heic0506a/
+M51 — NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)
+https://esahubble.org/images/opo0328a/
+M104 — NASA/ESA and The Hubble Heritage Team (STScI/AURA)
+https://esahubble.org/images/heic0602a/
+M101 — European Space Agency & NASA
+Hubble data investigators K.D. Kuntz, F. Bresolin, J. Trauger, J. Mould, Y.-H. Chu
+Processing Davide De Martin (ESA/Hubble)
+CFHT image Canada-France-Hawaii Telescope/J.-C. Cuillandre/Coelum
+NOAO image George Jacoby, Bruce Bohannan, Mark Hanna/NOAO/AURA/NSF
+https://esahubble.org/images/heic0515a/
+NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement Davide De Martin (ESA/Hubble)
+https://esahubble.org/images/heic0910e/
+NASA, ESA and the Hubble SM4 ERO Team
+
+空间输入基于本地 pico-space-pro 的 WebXR 控件。
+Three.js
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
