@@ -14,14 +14,20 @@ try {
     const renderer=new T.WebGLRenderer({logarithmicDepthBuffer:true})
     renderer.setSize(256,256)
     const world=createWorld(scene,cam,true)
-    earth.d=19000
-    earth.delta.set(0,0,-earth.d)
-    world.draw(earth,0)
-    const deadline=performance.now()+6000
-    while(earth.obj.userData.maps.some(t=>!t.image)){
-      if(performance.now()>deadline)throw Error('Earth maps not loaded')
-      await new Promise(requestAnimationFrame)
+    async function approach(distance,width){
+      earth.d=distance
+      earth.delta.set(0,0,-earth.d)
+      world.draw(earth,0)
+      const deadline=performance.now()+6000
+      while(earth.obj.userData.maps.some(t=>!t.image)||earth.obj.userData.maps[0].image.width<width){
+        if(performance.now()>deadline)throw Error('Earth maps not loaded')
+        await new Promise(requestAnimationFrame)
+      }
+      renderer.render(scene,cam)
+      return earth.obj.userData.maps[0].image.width
     }
+    if(await approach(400000,768)!==768)throw Error('Unexpected distant texture')
+    await approach(19000,2048)
     for(const obj of scene.children)obj.visible=obj===earth.obj||obj===cam
     cam.children.forEach(o=>o.visible=false)
     const screen=new T.Mesh(new T.PlaneGeometry(4000,4000),

@@ -3,9 +3,43 @@ import {V,LY,orbitScale,orbitRadius,byId} from './universe.js'
 import {canvasMap,station,suit,voyager,cabinSuit} from './models.js'
 
 const loader=new T.TextureLoader(), textures=new Map()
+// Keep faraway planets cheap and give nearby ones a surface while large maps stream in.
+const previews={
+  '8k_earth_daymap.jpg':'earth_daymap','2k_earth_daymap.jpg':'earth_daymap',
+  'clouds.webp':'earth_clouds','2k_earth_clouds.jpg':'earth_clouds',
+  '2k_moon.jpg':'moon','jupiter-opal.jpg':'jupiter','sun-detail.jpg':'sun'
+}
+const upgrades=new Map()
+function sharpen(maps){
+  for(const t of maps||[])upgrades.get(t)?.()
+}
 function texture(key){
   if(!textures.has(key)){
-    const t=loader.load('./maps/'+key)
+    const small=previews[key],url='./maps/'+key
+    const t=small?new T.Texture():loader.load(url)
+    if(small){
+      let requested=false,ready=false
+      const install=image=>{
+        if(t.image)t.dispose()
+        t.image=image
+        t.needsUpdate=true
+      }
+      const upgrade=()=>{
+        requested=true
+        if(!ready)return
+        upgrades.delete(t)
+        const image=new Image()
+        image.fetchPriority='low'
+        image.onload=()=>install(image)
+        image.src=url
+      }
+      upgrades.set(t,upgrade)
+      const preview=new Image()
+      preview.fetchPriority='high'
+      preview.onload=()=>{install(preview);ready=true;if(requested)upgrade()}
+      preview.onerror=()=>{ready=true;upgrade()}
+      preview.src='./maps/preview/'+small+'.webp'
+    }
     t.colorSpace=T.SRGBColorSpace
     t.wrapS=T.RepeatWrapping
     t.anisotropy=4
@@ -218,7 +252,7 @@ function star(g,b){
   glow(g,color,6.8,1.0)
   const glare=glow(g,0xffdfac,19,.59)
   const detail=solar?texture('sun-detail.jpg'):map('sun')
-  if(solar)detail.wrapT=T.MirroredRepeatWrapping
+  if(solar){detail.wrapT=T.MirroredRepeatWrapping;g.userData.maps=[detail]}
   const face=mesh(g,sphere,shader({pic:{value:detail},tint:{value:new T.Color(color)},solar:{value:solar}},`
     uniform sampler2D pic;
     uniform vec3 tint;
@@ -527,6 +561,7 @@ export function createWorld(scene,camera,mobile){
     if(!b.obj)load(b)
     const g=b.obj
     g.visible=true
+    if(r/d>.06)sharpen(g.userData.maps)
     if(g.userData.maps)for(const map of g.userData.maps)resident.set(map,t)
     // Preserve angular size and metre-scale parallax. Keep planetary depth in the GPU's useful range.
     const scale=Math.min(1000,(1250+14*Math.log1p(d))/Math.max(d,r))
@@ -535,7 +570,11 @@ export function createWorld(scene,camera,mobile){
     g.userData.tick?.(t)
   }
   let phase=0
-  return {draw,load,update(t,xr,gloves,dt,thrust,warp,heading){
+  function prepare(b){
+    if(!b.obj)load(b)
+    sharpen(b.obj.userData.maps)
+  }
+  return {draw,prepare,update(t,xr,gloves,dt,thrust,warp,heading){
     body.visible=xr.active||!camera.userData.suit
     if(body.visible)body.userData.pose(xr.active?xr.head:camera.position,
       xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust)

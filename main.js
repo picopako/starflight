@@ -201,7 +201,7 @@ function goto(b,detail=false,guided=false){
   if(!guided)endTour()
   close();release();selected=b
   flight.goto(b,detail)
-  if(!b.obj)world.load(b)
+  world.prepare(b)
   $('path').hidden=guided;$('target').textContent='飞往 '+b.name
   $('special').replaceChildren();specialId=''
 }
