@@ -1,7 +1,15 @@
 import {sites} from './lunar.js'
 import {V,byId,orbitScale} from './universe.js'
 export const clock={rate:1,time:0}
-export const rates=[0,.25,1,4,12,36]
+let savedRate=1
+export const multiplier={
+  get value(){return clock.rate||savedRate},
+  get label(){return Number(this.value.toPrecision(4))+'×'},
+  get fraction(){return (Math.log10(this.value)+2)/4},
+  set(f){clock.rate=savedRate=10**(Math.max(0,Math.min(1,f))*4-2)},
+  nudge(dir){this.set(this.fraction+dir/400)},
+  pause(){clock.rate=clock.rate?0:savedRate}
+}
 export const planets=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune']
 const up=V(0,1,0)
 const paths=[]
@@ -50,7 +58,7 @@ export const stops={
  lab:['进入智子实验场','tri'],
  galaxy:['银河与猎户臂','milky'],
  core:['银心黑洞','hole'],
- photon:['靠近光子环','hole',()=>V(0,0,byId.hole.r*4.23)],
+ photon:['靠近光子环','hole',()=>V(0,0,byId.hole.r*5.1)],
  disk:['俯瞰吸积盘','hole',()=>V(0,4.3,6.3).multiplyScalar(byId.hole.r)],
  home:['返回舱外','station']
 }

@@ -1,3 +1,4 @@
+import {lightPaths,lensShader} from './blackhole.js'
 import {weather,auroras,prominences} from './activity.js'
 import {asteroidBelt,ringField} from './rocks.js'
 import {solarDepth} from './depth.js'
@@ -483,84 +484,13 @@ function star(g,b){
 }
 
 function blackHole(g){
-  // Apparent impact parameter in shadow radii. The two intersections of a
-  // bent ray with the disk are approximated separately from the direct image.
-  const inclination={value:.13}
-  const disk=mesh(g,plane,shader({noise:{value:map('sun')},sky:{value:map('stars_milky_way')},inclination},`
-    uniform sampler2D noise,sky;
-    uniform float inclination;
-    float dust(float r,float a){
-      float shift=time*1.15/pow(max(1.,r),1.5);
-      vec2 v=vec2(a*.159155-shift*.066,.26+r*.087);
-      float n=texture2D(noise,v).g;
-      float eddy=texture2D(noise,vec2(v.x*3.+n*.052,fract(r*.35))).r;
-      float spiral=r*94.+3.*sin(2.*a-shift)+n*3.+1.2*eddy;
-      float lines=.5+.5*cos(spiral)*(1.-smoothstep(.4,3.,fwidth(spiral)));
-      float fine=.5+.5*cos(spiral*2.71+2.*n)*(1.-smoothstep(.1,1.2,fwidth(spiral)));
-      float breakup=.5+.5*sin(a*9.-shift*4.+2.*r+eddy*8.);
-      return (.43+1.63*n+.68*eddy)*(.45+.41*lines+.21*fine+.36*breakup);
-    }
-    vec3 heat(float x){
-      return vec3(1.,.32,.063)*x+vec3(.36,.56,.51)*x*x*.42+vec3(.05,.08,.14)*x*x*x;
-    }
-    void paintSurface(){
-      vec2 p=(vUv-.5)*14.;
-      p=mat2(.996,-.089,.089,.996)*p;
-      float r=length(p),a=atan(p.y,p.x);
-      float rim=max(.00001,r-1.);
-      float bend=1.08/max(r,.42)+.35*log(1.+.48/rim);
-      vec3 incoming=normalize(-E);
-      vec3 axis=normalize(N);
-      vec3 normal=normalize(cross(axis,cross(incoming,axis))+vec3(.00001));
-      vec3 ray=incoming*cos(bend)-normal*sin(bend);
-      vec2 uv=vec2(.5+atan(ray.z,ray.x)*.159155,.5+asin(clamp(ray.y,-1.,1.))*.31831);
-      vec3 stars=texture2D(sky,uv).rgb;
-      float hole=smoothstep(.995,1.006,r);
-      float beam=clamp(1.-.46*p.x/max(r,.25),.43,1.55);
-      float tilt=inclination;
-      float y=p.y;
-      float vertical=abs(y)/max(r,.001);
-      float height=y>0.?1.:.52;
-      float compression=height*(1.-.67*tilt)*(.48+.52*vertical);
-      float radial=(r-1.)/max(.09,compression);
-      float shell=1.14+max(0.,radial)*2.31;
-      float glow=exp(-rim*2.6);
-      vec3 col=stars*1.42+vec3(.085,.031,.009)*glow;
-      // The rear image folds above the shadow, its underside below it.
-      float arc=smoothstep(.045,.18,radial)*(1.-smoothstep(.26,1.14,radial));
-      float farSide=arc*exp(-max(0.,radial-.16)*2.7)*(.6+.6*vertical);
-      float emit=farSide*dust(shell,2.*a)*beam*(y>0.?2.5:1.36);
-      float secondary=exp(-abs(rim-.038)*103.)*(.55+.45*cos(5.*a+time));
-      emit+=secondary*beam*1.55;
-      col+=heat(emit)+vec3(.86,.35,.105)*glow*.19;
-      col*=hole;
-      float ring=abs(r-1.);
-      col+=vec3(1.,.65,.32)*beam*(1.85*exp(-ring*160.)+.29*exp(-ring*24.));
-      // The approaching side is hotter. Near material crosses in front
-      // of the silhouette, leaving the upper half of the shadow exposed.
-      float shifted=y+.058*exp(-p.x*p.x*.55);
-      float d=length(vec2(p.x,shifted/tilt));
-      float diskR=max(1.27,d);
-      float band=smoothstep(1.20,1.46,d)*(1.-smoothstep(4.35,6.8,d));
-      // At high inclination the rear disk clears the shadow above it.
-      // Mask by the projected radius, not a vertical strip through the disk.
-      band*=1.-smoothstep(-.03,.075,shifted)*(1.-smoothstep(1.19,1.84,r));
-      float direct=band*pow(1.5/diskR,1.38)*beam*dust(diskR,atan(shifted/tilt,p.x))*2.6;
-      float haze=exp(-abs(shifted)*3.1)*exp(-abs(p.x)*.32);
-      float edge=exp(-abs(shifted+tilt*sqrt(max(0.,1.76-p.x*p.x)))*22.);
-      col=mix(col,vec3(0.),band*.91)+heat(direct);
-      col+=vec3(1.,.41,.13)*(.088*haze*hole+.31*edge*exp(-abs(p.x)*.32));
-      col+=vec3(1.,.58,.27)*exp(-abs(shifted+.16)*49.)*.22*(1.-smoothstep(.15,.52,tilt));
-      col=vec3(1.)-exp(-col*1.1);
-      gl_FragColor=vec4(col,1.-smoothstep(4.9,6.98,r));
-      #include <colorspace_fragment>
-    }`,{transparent:true}))
-  disk.scale.setScalar(7)
-  disk.renderOrder=80
-  g.userData.tick=()=>{
-    disk.lookAt(0,0,0)
-    inclination.value=T.MathUtils.clamp(.108+.86*Math.abs(g.position.y)/g.position.length(),.095,.92)
-  }
+  const unit={value:1}
+  const lens=mesh(g,sphere,shader({paths:{value:lightPaths()},noise:{value:map('sun')},
+    sky:{value:map('stars_milky_way')},origin:{value:g.position},unit},lensShader,
+    {transparent:true,side:T.BackSide,depthWrite:false}))
+  lens.scale.setScalar(12.1)
+  lens.renderOrder=80
+  g.userData.tick=()=>{unit.value=g.scale.x}
 }
 // A separate, illustrative deep field. Position is a reversible function of
 // heliocentric coordinates, so reversing a burn retraces the same background.
@@ -903,10 +833,11 @@ export function createWorld(scene,camera,mobile,root=scene){
       const outer=station()
       let inner
       g.add(outer)
-      g.userData.tick=()=>{
+      g.userData.tick=t=>{
         outer.visible=!camera.userData.cabin
         if(!outer.visible&&!inner){inner=cabin();g.add(inner)}
         if(inner)inner.visible=!outer.visible
+        if(inner?.visible)inner.userData.tick(t)
       }
     }
     else if(b.id==='voyager')g.add(voyager(texture('record.jpg')))
@@ -984,7 +915,7 @@ export function createWorld(scene,camera,mobile,root=scene){
   function pose(xr,gloves,thrust){
     body.visible=!camera.userData.hideBody&&!xr.menu&&(xr.active||!camera.userData.suit)
     if(body.visible)body.userData.pose(xr.active?xr.head:camera.position,
-      xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust)
+      xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust,xr.active?xr.suitRotation:null)
   }
   return {draw,prepare,pose,update(t,xr,gloves,dt,thrust,warp,heading,speed=0,path=null){
     route=path

@@ -21,9 +21,11 @@ try{
     const views=['left','right'].map((eye,i)=>({eye,transform:pose((i-.5)*.064),projectionMatrix:[1,0,0,0,0,1,0,0,0,0,-1.000015,-1,0,0,-.0900007,0]}))
     const pad={targetRayMode:'tracked-pointer',handedness:'left',targetRaySpace:{},gamepad:{buttons:Array.from({length:6},()=>({pressed:false})),axes:[0,0,0,0]}}
     window.pad=pad
+    window.captions=[]
     window.titles=[]
     const fill=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+      if(this.canvas.width===1024&&this.canvas.height===232)window.captions.push(text)
       if(this.canvas.width===1712&&args[1]===61)window.titles.push(text)
       return fill.call(this,text,...args)
     }
@@ -105,6 +107,48 @@ try{
       await page.waitForTimeout(650)
     }else await page.waitForFunction(title=>window.titles.some(s=>s.includes(title)),title,{timeout:4000})
     await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
+  }
+  if(process.env.GUIDED){
+    await pick(1,2,'自转与公转')
+    await page.screenshot({path:'/tmp/sg-rate.jpg'})
+    await pick(.45,0,'自转与公转')
+    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+    await page.waitForTimeout(150)
+    await page.evaluate(()=>{
+      const x=(280+195)*1.08/1152,y=(456-167)*1.08/1152
+      const w=Math.hypot(x,y,1.25)+1.25,d=Math.hypot(x,y,w)
+      window.handRay.orientation={x:y/d,y:-x/d,z:0,w:w/d}
+    })
+    await page.waitForTimeout(270)
+    assert(await page.evaluate(()=>parseFloat(window.titles.at(-1).split('转').at(-1))>10))
+    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
+    await pick(1,1,'1×')
+    await pick(2,1,'天宫空间站')
+    await pick(0,2,'行程目录')
+    await page.screenshot({path:'/tmp/sg-legs.jpg'})
+    await pick(2,0,null)
+    await page.waitForFunction(()=>window.captions.some(t=>t.includes('月海')))
+    await page.screenshot({path:'/tmp/sg-narration.jpg'})
+    const toggle=async()=>{
+      await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=true)
+      await page.waitForTimeout(280)
+      await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=false)
+      await page.waitForTimeout(180)
+    }
+    await toggle()
+    await pick(0,0,null)
+    await page.waitForFunction(()=>window.captions.some(t=>t.includes('已暂停')))
+    await toggle()
+    await pick(2,0,null)
+    assert.equal(await page.evaluate(()=>localStorage.getItem('starflight.stop')),'1')
+    await toggle()
+    await pick(0,2,'行程目录')
+    await pick(0,0,null)
+    await page.waitForFunction(()=>window.captions.slice(-3).some(t=>t.includes('前往途中')))
+    await toggle()
+    await pick(2,0,null)
+    await toggle()
+    console.log('XR slider drag, tour, captions, pause, interrupt and resume passed')
   }
   await pick(2,0,'操作帮助')
   await pick(0,0,'36 个地点')

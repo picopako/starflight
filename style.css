@@ -107,3 +107,12 @@ p{line-height:1.9;color:#d4e2f2;user-select:text}
 .lunarMap{cursor:crosshair}
 .lunarMap:after{position:absolute;content:"";pointer-events:none;left:var(--u);top:var(--v);transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid #ffce71;border-radius:50%;background:radial-gradient(circle,#ffce71 2px,transparent 3px);box-shadow:0 0 6px #151617}
 #choosePoint{color:#071924;background:var(--mint)}
+.rateHead,.rateRow,.rateScale{display:flex;align-items:center;justify-content:space-between}
+.rateHead output{font:600 19px ui-monospace,monospace;color:var(--mint)}
+.rateHead h3{margin:18px 0}
+.rateRow{gap:16px}
+.rateRow>div{flex:1}
+.rateRow button{border:1px solid #80cfd555;width:42px;height:42px;justify-content:center;border-radius:14px;color:var(--mint);font-size:24px;background:#102e40}
+#orbitRate{height:28px;cursor:pointer;background-size:100% 5px;background-repeat:no-repeat;background-position:center;touch-action:none}
+#orbitRate::-webkit-slider-thumb{height:16px;width:16px;border-radius:50%}
+.rateScale{color:#9bbbc9;font-size:12px}

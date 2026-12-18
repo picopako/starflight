@@ -98,3 +98,11 @@ https://science.nasa.gov/wp-content/uploads/2023/04/Hertz.pdf#page=7
 太阳暗条喷发 · NASA APOD / SDO
 https://apod.nasa.gov/apod/ap120917.html
 背景音乐与音效使用 Web Audio 实时合成。
+
+银心黑洞的视觉与技术参考
+Pim Schreurs · Interstellar
+https://sirxemic.github.io/Interstellar/
+https://github.com/sirxemic/Interstellar
+Eric Bruneton · A Real-time High-quality Black Hole Shader
+https://ebruneton.github.io/black_hole_shader/
+本作自行计算无自旋黑洞的光路，使用项目已有的天空和太阳纹理生成视觉效果。

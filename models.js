@@ -234,6 +234,11 @@ export function cabinSuit(){
   const {box,pad,cyl,ball,rod,end}=parts()
   const cyan=basic(0x51ecff)
   pad(white,.46,.54,.31,.10,0,-.455,.10)
+  pad(silver,.43,.58,.24,.046,0,-.45,.31)
+  for(const s of [-1,1]){
+    cyl(white,.079,.49,.236*s,-.47,.32)
+    cyl(dark,.06,.062,.236*s,-.742,.32)
+  }
   pad(dark,.39,.20,.145,.04,0,-.36,-.075)
   pad(silver,.36,.165,.135,.023,0,-.36,-.097)
   pad(dark,.228,.15,.092,.019,0,-.335,-.14)
@@ -278,15 +283,18 @@ export function cabinSuit(){
     temp.updateMatrix()
     sleeves.setMatrixAt(n,temp.matrix);sleeves.setColorAt(n++,c.setHex(color))
   }
-  torso.userData.pose=(head,look,gloves,thrust)=>{
-    torso.position.copy(head)
-    if(Math.hypot(look.x,look.z)>.15)torso.rotation.y=Math.atan2(-look.x,-look.z)
-    const lean=T.MathUtils.smoothstep(-look.y,.32,.99)
-    const back=.155+.25*lean
-    torso.position.x+=back*Math.sin(torso.rotation.y)
-    torso.position.z+=back*Math.cos(torso.rotation.y)
-    torso.rotation.x=.085+thrust*.045
-    torso.rotation.order='YXZ'
+  const backOffset=V(),inverse=new T.Quaternion()
+  torso.userData.pose=(head,look,gloves,thrust,rotation)=>{
+    // Only physical head motion contributes to looking down inside the suit.
+    // The joystick rotates the entire rig, including its offsets, in space.
+    if(rotation)torso.quaternion.copy(rotation)
+    else if(Math.hypot(look.x,look.z)>.15)torso.rotation.set(0,Math.atan2(-look.x,-look.z),0,'YXZ')
+    else torso.rotation.x=0
+    const localLook=axis.copy(look).applyQuaternion(inverse.copy(torso.quaternion).invert())
+    const lean=T.MathUtils.smoothstep(-localLook.y,.32,.99)
+    backOffset.set(0,0,.155+.25*lean).applyQuaternion(torso.quaternion)
+    torso.position.copy(head).add(backOffset)
+    torso.rotateX(.085+thrust*.045)
     torso.updateMatrixWorld(true)
     n=0
     for(let i=0;i<2;i++){
@@ -318,6 +326,110 @@ export function cabinSuit(){
 }
 
 // A walkable interpretation of Tianhe. Model dimensions are in metres.
+// One shared atlas for the equipment faces. Labels, vents and inset panel
+// shadows stay sharp at arm's length without a mesh per switch or screw.
+function fittings(put){
+  const map=canvasMap(2048,2048,c=>{
+    function rect(x,y,w,h,color){
+      c.fillStyle=color;c.fillRect(x,y,w,h)
+    }
+    function words(str,x,y,n,color){
+      c.fillStyle=color;c.font='bold '+n+'px system-ui';c.fillText(str,x,y)
+    }
+    function vent(x,y,w,count){
+      for(let i=0;i<count;i++){
+        rect(x,y+9*i,w,6,'#63717e');rect(x,y+9*i,w,2,'#2a3544')
+        for(let k=32;k<w;k+=44)rect(x+k,y+9*i,4,6,'#acb9bf')
+      }
+    }
+    function panel(x,y,w,h){
+      rect(x,y,w,h,'#71808c')
+      rect(x+2,y+3,w-4,h-5,'#faf9f5')
+      const grad=c.createLinearGradient(0,y,0,y+h)
+      for(const [a,col] of [[0,'#aebbc5'],[.05,'#f5f5ef'],[.88,'#dfe4e6'],[1,'#a9b5c2']])grad.addColorStop(a,col)
+      rect(x+4,y+6,w-8,h-9,grad)
+      for(const a of [x+12,x+w-12])for(const b of [y+13,y+h-14]){
+        c.beginPath();c.arc(a,b,4,0,Math.PI*2)
+        c.fillStyle='#869298';c.fill();rect(a-2,b-1,5,2,'#40505b')
+      }
+    }
+    const names=['环境控制','热控系统','在轨维护','空间材料','生物培养','科学载荷','应急设备','通信系统','饮水装置','医监医保','食品储存','乘组用品']
+    for(let i=0;i<16;i++){
+      c.save();c.translate(i%4*512,Math.floor(i/4)*512)
+      rect(0,0,512,512,'#647684')
+      if(i<12){
+        panel(2,2,508,508)
+        const color=i===6?'#c43d29':i>7?'#167d84':'#215b96'
+        rect(21,23,470,52,color)
+        words('TH  '+(i+1).toString().padStart(2,'0')+'   /   '+names[i],31,60,28,'white')
+        if(i%3===0){
+          for(let j=0;j<3;j++){
+            panel(19,88+j*121,306,115)
+            vent(45,114+j*121,110,6)
+            rect(188,133+j*121,85,20,'#536778')
+            rect(192,136+j*121,77,9,'#aec4d3')
+          }
+        }else if(i%3===1){
+          rect(32,96,291,337,'#8a959e')
+          for(let j=0;j<4;j++)for(let k=0;k<3;k++){
+            const x=44+j*69,y=116+k*102
+            rect(x,y,55,69,'#1e3043');rect(x+9,y+14,38,14,k===2?'#e6a13b':'#68ecc6')
+            words('K'+(k*4+j+1),x+9,y+55,18,'#dcecf6')
+          }
+        }else{
+          panel(19,91,306,346)
+          rect(55,130,214,172,'#f6f6ef')
+          words('操作规程',73,165,22,color)
+          for(let j=0;j<8;j++)rect(75,179+j*14,164-j%3*20,4,'#94a2ad')
+          vent(60,337,211,7)
+        }
+        panel(337,91,154,348)
+        vent(359,122,106,9)
+        for(let j=0;j<2;j++){
+          const y=263+j*102
+          rect(355,y,118,50,'#4a5a69');rect(363,y+8,102,16,'#adbabe')
+          words(j?'备用':'电源',396,y-8,17,'#314763')
+        }
+        for(let k=0;k<53;k++)rect(346+k*2.4,456,k%3===0?3:1,25,'#354656')
+        words('CSS  /  '+(i+21)+'B',31,485,18,'#536377')
+      }else if(i<14){
+        for(let j=0;j<3;j++){
+          panel(2+j*170,2,168,508)
+          for(const y of [41,370])vent(20+j*170,y,131,11)
+          rect(32+j*170,223,106,56,'#a0acb8')
+          rect(44+j*170,234,82,23,'#4d5e6d')
+          rect(44+j*170,247,82,16,'#dbe3e5')
+        }
+        if(i===13)for(let k=0;k<32;k++)rect(0,k*16,512,7,'#72879d70')
+      }else if(i===14){
+        rect(0,0,512,512,'#dddace')
+        for(let k=0;k<512;k+=12){
+          rect(k,0,1,512,'#c9c6ba');rect(0,k,512,2,'#e9e6d8')
+        }
+        rect(74,105,364,306,'#f6f4ed')
+        rect(82,113,348,290,'#2d5481')
+        rect(88,121,336,273,'#f6f4ed')
+        words('天和   /   TIANHE',116,190,32,'#1e4774')
+        words('在轨物资',116,273,56,'#1e4774')
+        for(let k=0;k<69;k++)rect(118+k*4,300,k%3===0?5:2,60,'#26394d')
+      }else{
+        rect(0,0,512,512,'#d1dae2')
+        for(let j=0;j<6;j++)for(let k=0;k<14;k++){
+          const x=k*36+5,y=j*79+24
+          rect(x,y,32,66,'#1d2c3a');rect(x+2,y+2,28,56,'#455361')
+          words(String.fromCharCode(65+(j*14+k)%26),x+7,y+36,18,'white')
+        }
+      }
+      c.restore()
+    }
+  })
+  const face=new T.MeshBasicMaterial({map})
+  return (i,w,h,...pose)=>{
+    const geo=new T.PlaneGeometry(w,h),uv=geo.attributes.uv
+    for(let k=0;k<uv.count;k++)uv.setXY(k,(i%4+.008+.984*uv.getX(k))/4,(3-Math.floor(i/4)+.008+.984*uv.getY(k))/4)
+    put(geo,face,...pose)
+  }
+}
 export function cabin(){
   const {box,put,rod,cyl,pad,end}=parts()
   const blue=0x205496,lit=basic(0xe2faff),led=basic(0x3bfdd8)
@@ -336,38 +448,138 @@ export function cabin(){
     c.fillStyle='#132d54';c.fillRect(0,0,512,100);flag(c,15,12,110)
     c.fillStyle='white';c.font='bold 42px sans-serif';c.fillText('天和   TIANHE',160,65)
   })})
-  for(let side of [-1,1]){
-    box(white,.08,3.28,18,side*1.74,0,-3)
-    box(white,3.46,.08,18,0,side*1.61,-3)
+  const face=fittings(put),orange=0xe2742e,pipe=0x5b687b,cloth=0xd8d5c7
+  const monitor=new T.MeshBasicMaterial({map:canvasMap(768,480,c=>{
+    c.fillStyle='#092438';c.fillRect(0,0,768,480)
+    c.fillStyle='#17799e';c.fillRect(0,0,768,60)
+    c.font='bold 30px sans-serif';c.fillStyle='#fff';c.fillText('轨道跟踪     /     TIANHE     +  410 km',26,42)
+    for(let i=0;i<23;i++)for(let j=0;j<11;j++){
+      c.fillStyle='#16526c';c.fillRect(22+32*i,80+32*j,30,30)
+    }
+    for(let i=0;i<720;i++){
+      const y=240-126*Math.sin(i*.012)
+      c.fillStyle='#ffca60';c.fillRect(22+i,y,4,5)
+      c.fillStyle='#7bdcd0';c.fillRect(22+i,240-126*Math.sin(i*.012+1.7),3,4)
+    }
+    c.fillStyle='white';c.fillRect(367,337,19,19)
+    c.fillText('遥测正常        7.67 km/s       41.5°',26,460)
+  })})
+  const wire=(m,r,...points)=>put(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>V(...a))),22,r,6,false),m,0,0,0)
+  for(const side of [-1,1]){
+    box(pipe,.08,3.28,18,side*1.74,0,-3)
+    box(pipe,3.46,.08,18,0,side*1.61,-3)
     for(const h of [-1,1]){
       box(silver,.52,.54,18,side*1.49,h*1.37,-3,0,0,Math.PI/4)
-      box(h>0?lit:blue,.14,.06,18,side*1.12,h*1.394,-3,0,0,-side*h*.6)
-      rod(blue,.023,[side*1.19,h*1.11,6],[side*1.19,h*1.11,-12])
+      for(let j=0;j<3;j++){
+        const x=side*(1.19+j*.064),y=h*(1.14-j*.054)
+        rod([blue,white,pipe][j],.023,[x,y,6],[x,y,-12])
+      }
     }
     for(let i=0;i<10;i++){
       const z=5-i*1.69
+      const bay=i<2?0:i<5?1:2
+      const bag=i===1&&side===1||i===3&&side>0||i===6&&side<0||i===9
+      const laptop=side<0?i===2||i===8:i===4||i===6
       for(let j=0;j<3;j++){
         const y=(j-1)*.76
-        box(i%3?white:0xd8e1e7,.14,.727,1.61,side*1.59,y,z)
-        box(j===1?blue:silver,.04,.045,1.61,side*1.50,y+.303,z)
-        box(dark,.024,.22,.4,side*1.495,y+.10,z-.42)
-        for(let k=0;k<5;k++)box(k===3?led:gold,.03,.049,.035,side*1.469,y+.12,z-.55+k*.062)
-        for(const d of [-1,1])box(blue,.06,.22,.04,side*1.46,y-.08,z+.45+d*.13)
-        box(blue,.05,.035,.27,side*1.43,y-.18,z+.45)
+        for(let k=0;k<2;k++){
+          const a=z+(k-.5)*.807
+          box(white,.14,.738,.795,side*1.59,y,a)
+          face(4*bay+(i+j+2*k+(side===1?1:0))%4,.783,.722,side*1.517,y,a,0,-side*half)
+          for(const d of [-1,1])box(silver,.084,.037,.035,side*1.476,y+d*.095,a+.29)
+          box(blue,.04,.224,.04,side*1.424,y,a+.29)
+        }
+        if(j===1){
+          box(silver,.11,.235,.38,side*1.462,y+.095,z-.40)
+          box(dark,.04,.20,.34,side*1.392,y+.095,z-.40)
+          for(let k=0;k<4;k++){
+            box(k===3?led:orange,.033,.029,.043,side*1.363,y+.155,z-.50+k*.068)
+            cyl(silver,.02,.04,side*1.355,y+.058,z-.5+k*.068,0,0,half)
+          }
+        }
       }
       box(0xc7d3d9,2.16,.07,1.61,0,side*1.535,z)
-      for(let k=0;k<6;k++)box(silver,.012,.015,1.56,(k-2.5)*.33,side*1.49,z)
-      if(i%3===1){
-        pad(0xd4cbbb,.46,.59,.84,.068,side*1.28,-.64,z)
-        for(const a of [-1,1])box(white,.48,.60,.045,side*1.28,-.64,z+.22*a)
+      face(side>0?12:13,2.14,1.626,0,side*1.496,z,side*half)
+      for(const h of [-1,1]){
+        box(h>0?lit:blue,.158,.06,1.59,side*1.07,h*1.394,z,0,0,-side*h*.6)
+        box(white,.115,.10,.065,side*1.19,h*1.15,z-.58)
+        rod(blue,.023,[side*.88,h*1.356,z-.5],[side*.88,h*1.356,z+.5])
+        for(const d of [-1,1])rod(silver,.025,[side*.88,h*1.355,z+d*.49],[side*.88,h*1.50,z+d*.49])
       }
-      if(i%3===2){
-        box(dark,.58,.39,.04,side*1.17,.04,z,0,-side*.82)
-        put(new T.PlaneGeometry(.54,.35),panel,side*1.15,.04,z+.022,0,-side*.82)
-        box(silver,.59,.03,.34,side*1.04,-.19,z+.126,0,-side*.82)
-        for(let k=0;k<5;k++)box(dark,.50,.012,.032,side*(1.067-k*.028),-.168,z+.10+k*.027,0,-side*.82)
+      if(bag){
+        for(let k=0;k<(i===3?2:1);k++){
+          const y=-.78+k*.625
+          pad(cloth,.39,.6,.80,.055,side*1.298,y,z)
+          face(14,.63,.44,side*1.1,y,z,0,-side*half)
+          face(14,.304,.38,side*1.30,y,z+.401)
+          for(const a of [-1,1])box(white,.42,.61,.055,side*1.298,y,z+.265*a)
+          box(blue,.032,.08,.38,side*1.081,y+.22,z)
+        }
       }
-      for(let j=0;j<2;j++)rod(j?blue:gold,.011,[side*1.27,1.04,z+.8],[side*1.42,.62+j*.08,z-.5])
+      if(side<0&&i===3){
+        // A clear growth chamber with seed trays and a blue inspection lamp.
+        pad(white,.415,.77,1.18,.044,-1.303,-.23,z)
+        box(0x17344b,.061,.56,1.03,-1.091,-.21,z)
+        box(lit,.23,.034,1.03,-1.015,.065,z)
+        for(const d of [-1,1])box(silver,.25,.61,.033,-1.01,-.216,z+d*.517)
+        for(let j=0;j<5;j++){
+          const a=z+(j-2)*.187
+          cyl(blue,.079,.115,-.976,-.419,a)
+          for(let k=0;k<4;k++){
+            const t=k*1.571+j
+            const tip=[-.977+Math.cos(t)*.05,-.175+.067*Math.sin(j*3+k),a+.07*Math.sin(t)]
+            rod(0x6fa347,.007,[-.976,-.36,a],tip)
+            put(new T.SphereGeometry(1,8,5).scale(.055,.014,.033),k%2?0x8ec85f:0x57ad69,...tip,0,t,.53)
+          }
+        }
+        box(white,.258,.063,1.08,-1.01,-.51,z)
+        box(blue,.026,.039,1.07,-.884,-.356,z)
+      }
+      if(laptop){
+        const rot=-side*.83
+        box(dark,.62,.423,.046,side*1.192,.102,z,0,rot)
+        put(new T.PlaneGeometry(.58,.373),side>0?monitor:panel,side*1.173,.105,z+.019,0,rot)
+        box(silver,.61,.034,.362,side*1.051,-.124,z+.13,0,rot)
+        face(15,.551,.22,side*1.042,-.104,z+.131,-half,rot)
+        wire(dark,.012,[side*1.29,-.12,z+.2],[side*1.305,-.38,z+.42],[side*1.22,-.48,z+.21],[side*1.397,.06,z-.42])
+      }
+      if(i%3!==0)for(let j=0;j<3;j++){
+        wire([pipe,white,orange][j],.014,[side*1.32,1.07,z+.805],[side*(1.21+j*.05),.89-j*.08,z+.29],
+          [side*(1.22+j*.06),.72-j*.084,z-.17],[side*1.45,.906-j*.074,z-.58])
+      }
+      if(i===2&&side>0||i===7&&side<0){
+        // Service manifold, quick disconnects and restrained flexible hoses.
+        pad(white,.19,.63,.88,.028,side*1.395,.20,z)
+        for(let k=0;k<3;k++){
+          const a=z+.235*(k-1)
+          cyl(pipe,.085,.17,side*1.276,.26,a,0,0,half)
+          cyl([blue,orange,silver][k],.078,.10,side*1.181,.26,a,0,0,half)
+          wire(k===1?blue:cloth,.033,[side*1.13,.26,a],[side*1.03,.18,a],[side*1.07,-.33-k*.07,a-.18],[side*1.43,-.57,a-.22])
+        }
+      }
+      if(i===7&&side<0){
+        // Soft sleeping berth with sewn restraint webbing.
+        pad(0x6184ab,.31,1.72,1.27,.117,-1.316,-.104,z)
+        pad(white,.18,.38,.79,.08,-1.17,.467,z)
+        for(let k=0;k<7;k++){
+          pad(0xc5d1db,.18,.149,.83,.045,-1.15,.169-k*.157,z)
+        }
+        for(const d of [-1,1]){
+          box(blue,.04,1.3,.062,-1.042,-.246,z+d*.313)
+          box(orange,.039,.095,.113,-1.02,-.15,z+d*.313)
+        }
+      }
+      if(i===4&&side<0||i===7&&side>0){
+        // Folding work surface, sample canisters and retaining bands.
+        pad(white,.55,.063,.98,.019,side*1.236,-.36,z)
+        for(let j=0;j<4;j++){
+          const a=z+(j-1.5)*.207
+          cyl(silver,.074,.24,side*1.21,-.20,a)
+          cyl(j%2?blue:orange,.078,.039,side*1.21,-.065,a)
+          cyl(white,.075,.097,side*1.21,-.195,a)
+        }
+        rod(blue,.015,[side*1.103,-.17,z-.46],[side*1.103,-.17,z+.46])
+      }
     }
   }
   for(const z of [5.68,-3.2,-11.6]){
@@ -376,13 +588,43 @@ export function cabin(){
       box(white,2.42,.57,.18,0,d*1.37,z)
     }
     for(let j=0;j<4;j++)put(new T.TorusGeometry(1.05+j*.075,.061,8,56),[blue,white,silver,white][j],0,0,z)
-    for(let j=0;j<12;j++)cyl(dark,.034,.12,1.136*Math.cos(j*.524),1.136*Math.sin(j*.524),z+.055,half)
+    for(let j=0;j<24;j++){
+      const a=j*Math.PI/12,x=Math.cos(a),y=Math.sin(a)
+      cyl(pipe,.035,.17,1.136*x,1.136*y,z+.063,half)
+      cyl(white,.019,.025,1.136*x,1.136*y,z+.154,half)
+      if(j%3===1){
+        box(silver,.095,.139,.151,1.024*x,1.024*y,z+.071,0,0,a)
+        box(orange,.058,.109,.074,1.017*x,1.017*y,z+.175,0,0,a)
+      }
+    }
+    for(const d of [-1,1]){
+      put(new T.TorusGeometry(.932,.028,6,19,.66),blue,0,0,z+.216,0,0,d===1?-.33:Math.PI-.33)
+      for(const y of [-.297,.297])rod(silver,.022,[.89*d,y,z+.216],[1.06*d,y,z+.08])
+      for(let j=0;j<3;j++)box(j===2?led:lit,.065,.09,.04,d*(1.07+j*.093),.74,z+.11)
+    }
     put(new T.PlaneGeometry(1.13,.219),sign,0,1.285,z+.16)
   }
   cyl(silver,1.7,.08,0,0,-11.81,half)
   cyl(blue,.7,.09,0,0,-11.7,half)
   cyl(dark,.6,.1,0,0,-11.64,half)
-  return end()
+  put(new T.PlaneGeometry(.78,.48),monitor,0,0,-11.565)
+  for(let i=0;i<2;i++){
+    // A pair of foot restraints ahead of the workstations.
+    const z=i?-5.61:.54
+    for(const side of [-1,1]){
+      const x=side*.24
+      box(pipe,.32,.078,.52,x,-1.442,z)
+      wire(blue,.034,[x-.13,-1.4,z],[x-.12,-1.27,z],[x+.12,-1.27,z],[x+.13,-1.4,z])
+    }
+  }
+  const interior=end()
+  const status=new T.Mesh(new T.SphereGeometry(.014,8,6),led)
+  interior.add(status)
+  interior.userData.tick=t=>{
+    const x=(t*.052%1)*720
+    status.position.set((x-362)*.78/768,.126*Math.sin(x*.012),-11.549)
+  }
+  return interior
 }
 
 // Quiet, upright figures. A rigid ceramic mantle surrounds a softly lit

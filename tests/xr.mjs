@@ -2,6 +2,7 @@
 // This covers state and timing. See references/xr-controls.md for physical-device checks.
 import * as T from 'three'
 import {labelDistance} from '../xr/target.mjs'
+import {cabinSuit} from '../models.js'
 import {createGloves} from '../xr/gloves.mjs'
 let buttonElement
 const ctx=new Proxy({}, {get:()=>()=>{}})
@@ -202,5 +203,17 @@ hold(900)
 const pausedTurn=v.turn
 hold(500)
 assert(Math.abs(v.turn-pausedTurn)<.0001,'released stick settles')
+const body=cabinSuit()
+const poseSuit=()=>body.userData.pose(v.head,v.look,null,0,v.suitRotation)
+poseSuit()
+const suit=body.quaternion.clone(),reference=v.suitRotation.clone()
+const foot=body.localToWorld(new T.Vector3(.216,-1.445,-.525))
+head={...ray(.7,-.2),position:head.position};tick(20);poseSuit()
+assert(body.quaternion.angleTo(suit)<1e-6&&v.look.angleTo(front.clone().applyQuaternion(reference))>.3,'head can look around independently')
+stick.gamepad.axes=[0,0,.75,-.86];hold(600);poseSuit()
+const correction=v.suitRotation.clone().multiply(reference.invert())
+assert(body.quaternion.angleTo(suit.premultiply(correction))<1e-6,'suit shares yaw and pitch')
+assert(body.localToWorld(new T.Vector3(.216,-1.445,-.525)).distanceTo(foot.applyQuaternion(correction))<1e-5,'boots pivot with rig')
+assert(v.stickFlight&&front.clone().applyQuaternion(v.suitRotation).y>.1,'stick movement follows pitched rig')
 await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')

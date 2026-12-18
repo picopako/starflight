@@ -52,12 +52,18 @@ for(const id of ['station','moon','jupiter','milky','voyager']){
 }
 console.log('Earthrise and accelerating/braking speed profiles passed')
 
-const {clock,rates,stops,planets}=await import('../orbits.js')
+const {clock,multiplier,stops,planets}=await import('../orbits.js')
 const initial=byId.earth.p.clone()
 clock.rate=0
 f.tick(10)
 assert.equal(byId.earth.p.distanceTo(initial),0)
-for(const n of rates){
+for(const f of [0,.187,.5,.573,1]){
+  multiplier.set(f)
+  assert(Math.abs(multiplier.fraction-f)<1e-8)
+  multiplier.pause();assert.equal(clock.rate,0)
+  multiplier.pause();assert.equal(clock.rate,10**(4*f-2))
+}
+for(const n of [0,.01,.378,1,4.68,100,1]){
   clock.rate=n
   const t=clock.time
   f.tick(.5)

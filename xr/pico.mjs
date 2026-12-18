@@ -53,7 +53,7 @@ export function installXR(T, renderer, scene, base, opts) {
   const keys = new Map(), controllers=controllerMode()
   let controllerSelect=null
   const state = {
-    head:vector(),look:vector(),orientation:new T.Quaternion(),rayOrigin:vector(),rayDirection:vector(),
+    head:vector(),look:vector(),suitRotation:rot,stickFlight:false,orientation:new T.Quaternion(),rayOrigin:vector(),rayDirection:vector(),
     active:false, menu:false, x:0, y:0, drive:0, steer:0, thrust:0, aim:0, elevation:0,
     action:false, pressed:false, grip:false, dt:0, source:'head', turn:0, pitch:0, begin, draw
   }
@@ -250,7 +250,8 @@ export function installXR(T, renderer, scene, base, opts) {
   const buttons = actions.map(([text,run],i)=>({
     text:tr(text),run,x:split+36+(i%3)*364,y:tall?[106,246,520,660][Math.floor(i/3)]:i<3?116:372,w:352,h:tall?122:136
   }))
-  let paintKey='',chartMode=false
+  let paintKey='',chartMode=false,sliderMode=false,dragging=false
+  const trackX=split+212,trackWidth=728
   const chartX=split+176,chartY=91
   function paint(hit) {
     const page=opts.page?.()
@@ -259,6 +260,7 @@ export function installXR(T, renderer, scene, base, opts) {
       buttons[i].run=run
     }
     chartMode=!!page?.chart
+    sliderMode=page?.slider!=null
     center.m.visible=!chartMode
     const key=String(page?.chart?.image.naturalWidth)+hit+state.source+(page?.object?.id??'')+(page?.range??'')+(page?.title??'')+(page?.hint??'')+buttons.map(b=>b.text).join()
     if(paintKey===key)return
@@ -308,7 +310,20 @@ export function installXR(T, renderer, scene, base, opts) {
         if(s===point)c.stroke();else c.fill()
       }
     }
+    if(sliderMode){
+      for(const [i,x] of [[0,split+36],[2,split+980]]){
+        box(x,106,136,122,28,i===hit?ink:dark,ink)
+        text(buttons[i].text,x+68,167,55,i===hit?dark:light,110)
+      }
+      box(trackX,146,trackWidth,9,5,'#244d61','#244d61')
+      const k=page.slider*trackWidth
+      c.fillStyle=ink;c.fillRect(trackX,146,k,9)
+      c.beginPath();c.arc(trackX+k,150,hit===1?21:16,0,tau);c.fill()
+      for(const [i,label] of ['0.01×','0.1×','1×','10×','100×'].entries())
+        text(label,trackX+i*trackWidth/4,205,27,light,105)
+    }
     for(const [i,b] of buttons.entries()){
+      if(sliderMode&&i<3)continue
       if(chartMode&&i<6)continue
       if(!b.text)continue
       box(b.x,b.y,b.w,b.h,opts.sides===4?8:36,i===hit?ink:dark,i===hit?light:ink)
@@ -341,6 +356,13 @@ export function installXR(T, renderer, scene, base, opts) {
     if(target===seal) return point.lengthSq()<.0225 ? 6 : -2
     const x=(point.x/width+.5)*pw, y=(.5-point.y/height)*ph
     if(x<0 || y<0 || x>pw || y>ph)return -2
+    if(sliderMode&&(dragging||y>=106&&y<=228)){
+      state.fraction=Math.max(0,Math.min(1,(x-trackX)/trackWidth))
+      if(dragging||x>=trackX-32&&x<=trackX+trackWidth+32)return 1
+      if(x>=split+36&&x<=split+172)return 0
+      if(x>=split+980&&x<=split+1116)return 2
+      return -1
+    }
     if(chartMode&&y<512){
       state.mapX=(x-chartX)/800;state.mapY=(y-chartY)/400
       return state.mapX>=0&&state.mapX<=1&&state.mapY>=0&&state.mapY<=1?0:-1
@@ -353,6 +375,7 @@ export function installXR(T, renderer, scene, base, opts) {
   }
   function close() {
     state.menu=false
+    dragging=false
     blocked=true
     focus(null,0);away(null,0)
     current=-1
@@ -431,6 +454,7 @@ export function installXR(T, renderer, scene, base, opts) {
     menuKey=menu
     const pose=pointer?.ray||transient||gaze||view
     state.source=pointer?'controller':transient?'select':gaze?'gaze':'head'
+    if(!down)dragging=false
     const h=pointer&&!state.menu?-2:hit(target,pose)
     const inside=h!==-2
     const confirm=(edge||click)&&(!blocked||changed&&!!pointer)
@@ -441,7 +465,9 @@ export function installXR(T, renderer, scene, base, opts) {
       if(hands.open)open(view)
       else if(tick.fire)open(pose)
     }else if(away(inside?null:'away',now).fire)close()
+    else if(dragging&&h===1)buttons[1].run()
     else if(h>=0&&(pointer?confirm:tick.fire)){
+      dragging=sliderMode&&h===1&&down
       opts.feedback?.()
       activatedAt=now
       buttons[h].run()
@@ -502,6 +528,7 @@ export function installXR(T, renderer, scene, base, opts) {
     state.action=free&&(left||inspect||state.source==='select')
     state.pressed=!trigger&&free&&(primaryEdge||state.source==='select')
     state.grip=free&&grip
+    state.stickFlight=free&&!!pointer&&!trigger
     state.steer=free&&!trigger?sx:0
     state.thrust=free?(trigger?1:right?.65:sy):0
     const c=Math.cos(state.aim),s=Math.sin(state.aim)

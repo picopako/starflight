@@ -152,9 +152,13 @@ export class Flight {
     }
     this.offset.addScaledVector(dir,length)
     if(this.cabin&&this.anchor===byId.station){
-      this.offset.x=MathUtils.clamp(this.offset.x,-.00108,.00108)
+      this.offset.x=MathUtils.clamp(this.offset.x,-.000735,.000735)
       this.offset.y=MathUtils.clamp(this.offset.y,-.00108,.00108)
       this.offset.z=Math.max(-.0105,this.offset.z)
+      const clearance=Math.min(Math.abs(this.offset.z+.0032),Math.abs(this.offset.z-.00568))
+      const limit=.00075+.0006*MathUtils.smoothstep(clearance,.00024,.00095)
+      const scale=limit/Math.hypot(this.offset.x,this.offset.y)
+      if(scale<1){this.offset.x*=scale;this.offset.y*=scale}
     }
     this.speed=length/(dt||1)
     this.locate()
