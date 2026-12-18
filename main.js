@@ -1,4 +1,5 @@
-import {sites,lunarSurface} from './lunar.js'
+import {soundtrack} from './music.js'
+import {sites,lunarSurface,lunarPoint,signpost} from './lunar.js'
 import {clock,rates,stops} from './orbits.js'
 import * as T from 'three'
 import {catalog,byId,V,AU,LY,C,categories,distance} from './universe.js'
@@ -103,7 +104,7 @@ function toggleSuit(){
 function toggleLabels(){marking=!marking;$('labels').classList.toggle('active',marking)}
 tool('labels','天体标注',toggleLabels,true)
 tool('suit','切换第一 / 第三人称 (V)',toggleSuit,true)
-tool('sound','太空氛围音',sound)
+tool('sound','背景音乐与音效',sound,true)
 tool('settings','飞行设置',()=>{
   open('<small>SIMULATION</small><h2>飞行设置</h2><h3>天体运转倍率</h3><p>调节行星自转和公转。自动航行时锁定轨道，抵达后恢复。背包速度由主界面下方滑杆控制。</p><div class="quick">'+rates.map(n=>'<button data-rate="'+n+'">'+(n?'× '+n:'暂停')+'</button>').join('')+'</div><button class="secondary" id="body">切换第一人称身体显隐</button>')
   const buttons=document.querySelectorAll('[data-rate]')
@@ -119,28 +120,22 @@ $('atlas').onclick=atlas
 $('here').onclick=()=>surface?open('<small>'+surface.site.coords+'</small><h2>'+surface.site.name+'</h2><p>'+surface.site.info+'</p>'+shortcuts(detailKeys(at))):info(at)
 $('stop').onclick=stop
 $('close').onclick=close
-let audio,master,engine,audible=false
+let music,audible=true
+function unlock(){
+  if(!audible||!window.AudioContext)return
+  if(!music)music=soundtrack()
+  music.enable(true)
+}
 function sound(){
-  if(!audio){
-    audio=new AudioContext()
-    master=audio.createGain();master.gain.value=0;master.connect(audio.destination)
-    for(let f of [55,82.51,110.22,164.96,220.21,329.38]){
-      const osc=audio.createOscillator(),gain=audio.createGain()
-      osc.frequency.value=f;osc.connect(gain);gain.gain.value=3/f
-      gain.connect(master);osc.start()
-    }
-    const noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
-    const samples=noise.getChannelData(0)
-    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
-    const src=audio.createBufferSource(),low=audio.createBiquadFilter()
-    low.frequency.value=490;src.loop=true;src.buffer=noise;engine=audio.createGain();engine.gain.value=0
-    src.connect(low).connect(engine).connect(master);src.start()
-  }
   audible=!audible
-  audio.resume()
-  master.gain.setTargetAtTime(audible?.8:0,audio.currentTime,.18)
+  if(audible)unlock()
+  else music?.enable(false)
   $('sound').classList.toggle('active',audible)
 }
+window.addEventListener('pointerdown',e=>{if(!e.target.closest('#sound'))unlock()},{capture:true,once:true})
+window.addEventListener('keydown',unlock,{once:true})
+document.addEventListener('visibilitychange',()=>music?.enable(!document.hidden&&audible))
+document.addEventListener('click',e=>{if(e.target.closest('button'))music?.cue('click')})
 function open(html){
   release();$('panel').hidden=false;$('content').innerHTML=html;$('panel').scrollTop=0
   for(const el of document.querySelectorAll('[data-stop]'))el.onclick=()=>visit(el.dataset.stop)
@@ -148,25 +143,48 @@ function open(html){
 function close(){$('panel').hidden=true}
 function visit(key){
   if(key==='landing')return landings()
-  if(key==='reset'){close();surface.reset();camera.rotation.set(0,0,0);xr.turn=0;return}
+  if(key==='reset'){close();surface.reset();camera.rotation.set(0,0,0);xr.turn=xr.pitch=0;return}
   const [,id,end]=stops[key]
   goto(byId[id],end?key:false)
 }
 function shortcuts(keys){
   return '<div class="quick">'+keys.map(k=>'<button data-stop="'+k+'">'+stops[k][0]+'</button>').join('')+'</div>'
 }
+let point=lunarPoint(14,36)
+const chartImage=new Image()
+function lunarChart(){
+  if(!chartImage.src)chartImage.src='./maps/2k_moon.jpg'
+  return {image:chartImage,point,sites}
+}
+function randomLanding(){point=lunarPoint(Math.asin(2*Math.random()-1)*180/Math.PI,360*Math.random()-180)}
 function landings(){
-  open('<button class="back">‹ 星图导航</button><small>LUNAR EXPLORER</small><h2>月面着陆</h2>'+
+  open('<button class="back">‹ 星图导航</button><small>LUNAR EXPLORER</small><h2>月面着陆</h2><p>点选月图上的任意位置，或选择下方的任务路标。</p>'+
     '<div class="lunarMap">'+sites.map((s,i)=>'<button data-pin="'+i+'" aria-label="'+s.name+'" style="left:'+(50+s.lon/3.6)+'%;top:'+(50-s.lat/1.8)+'%"></button>').join('')+'</div>'+
-    '<p>选择着陆点，回到任务现场。月图按经纬度标记，地形和设备布局为模拟重建。</p>'+
-    sites.map((s,i)=>'<button class="mission" data-site="'+s.id+'"><b>'+s.name+'</b>　'+s.kind+'<small>'+s.year+'　 ·　 '+s.coords+'</small></button>').join(''))
+    '<div class="quick"><button id="choosePoint">在此着陆</button><button id="randomPoint">随机选址</button></div><h3 id="coordinates"></h3>'+
+    '<h3>'+(surface?'月面路标 · 按方位飞往任务现场':'历史任务 · 模拟重建')+'</h3>'+
+    sites.map((s,i)=>'<button class="mission" data-site="'+s.id+'"><b>'+s.name+'</b>　'+s.kind+'<small>'+(surface?signpost(surface.location,s).text:s.year+'　 ·　 '+s.coords)+'</small></button>').join(''))
   document.querySelector('.back').onclick=atlas
+  const chart=document.querySelector('.lunarMap')
+  function pin(){
+    chart.style.setProperty('--u',(50+point.lon/3.6)+'%')
+    chart.style.setProperty('--v',(50-point.lat/1.8)+'%')
+    $('coordinates').textContent='选址　'+point.coords
+  }
+  pin()
+  chart.onclick=e=>{
+    if(e.target!==chart)return
+    const rect=chart.getBoundingClientRect()
+    point=lunarPoint(90-180*(e.clientY-rect.top)/rect.height,360*(e.clientX-rect.left)/rect.width-180)
+    pin()
+  }
+  $('randomPoint').onclick=()=>{randomLanding();pin()}
+  $('choosePoint').onclick=()=>land(point)
   sites.forEach((s,i)=>{
     document.querySelector('[data-pin="'+i+'"]').onclick=()=>land(s)
     document.querySelector('[data-site="'+s.id+'"]').onclick=()=>land(s)
   })
 }
-function land(s){goto(byId.moon,s.id)}
+function land(s){goto(byId.moon,s.custom?s:s.id)}
 function depart(){
   if(!surface)return
   surface.dispose()
@@ -201,7 +219,7 @@ function guide(){
   <p>滚轮或滑杆调节速度倍率。远离天体会自动加速，靠近时减速。速度可以超过光速。</p>
   <h3>探索与观察</h3><p>M 打开星图，点击标注查看介绍。空格中止自动航行，Home 返回天宫。V 切换人称，H 隐藏或恢复界面，F 显示帧率。旅途中可以随时接管方向。</p>
   <h3>月面着陆</h3><p>从星图选择着陆点。抵达后可在着陆器周围低空漫游，按 E 抬升，Q 降低，或用手柄指向飞行方向。选择「返回月轨」离开。</p>
-  <h3>全空间</h3><p>右手捏合沿视线飞，左手捏合选取标注。翻掌或注视右下角徽记一秒打开导航。A / X 开关面板。面板内用扳机确认，面板外按住扳机前进，侧握加速，B / Y 查看目标。</p>
+  <h3>全空间</h3><p>右手捏合沿视线飞，左手捏合选取标注。翻掌或注视右下角徽记一秒打开导航。左摇杆移动，右摇杆连续转向和抬头低头。A / X 开关面板。面板内用扳机确认，面板外按住扳机前进，侧握加速，B / Y 查看目标。</p>
   <p>太阳系内的航程和标注距离经过压缩，方便观察相邻星球。三体实验为虚构，旅行者通信是本地模拟。</p>
   <button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank" rel="noopener">查看影像与软件来源</a></p>`)
   $('home').onclick=()=>goto(byId.station)
@@ -247,9 +265,11 @@ function stop(){
 function goto(b,detail=false,guided=false){
   if(!guided)endTour()
   depart();close();release();selected=b
+  music?.cue('launch')
   flight.goto(b,detail)
-  const site=sites.find(s=>s.id===detail)
-  world.prepare(b,detail)
+  flight.route.startYaw=camera.rotation.y
+  const site=detail?.custom?detail:sites.find(s=>s.id===detail)
+  world.prepare(b,detail,flight.route)
   if(site)b.obj.userData.focus=[.5+site.lon/360,.5+site.lat/180]
   $('path').hidden=guided;$('target').textContent='飞往 '+(site?.name||b.name)
   $('special').replaceChildren();specialId=''
@@ -271,14 +291,7 @@ function ping(output){
   const report=s=>{lastSignal=s;if(output)output.textContent=s;else notify(s)}
   report('上行信号已发送 · 等待模拟回波…')
   const range=distance(byId.voyager.d)
-  if(audible){
-    for(const [delay,freq] of [[0,740],[.11,990],[1.45,1100],[1.58,830]]){
-      const osc=audio.createOscillator(),amp=audio.createGain(),t=audio.currentTime+delay
-      osc.frequency.value=freq;osc.connect(amp).connect(master)
-      amp.gain.setValueAtTime(.07,t);amp.gain.exponentialRampToValueAtTime(.001,t+.13)
-      osc.start(t);osc.stop(t+.15)
-    }
-  }
+  music?.cue('ping')
   setTimeout(()=>report('收到模拟遥测 · 日心速度 17 km/s · 相距 '+range),1450)
 }
 let stats='',specialId=''
@@ -286,7 +299,7 @@ function updateLocation(){
   const b=at
   const site=surface?.site
   if(site){
-    $('region').textContent=site.year+'  /  '+site.kind+' · 任务重建'
+    $('region').textContent=site.custom?'月球  /  自由探索':site.year+'  /  '+site.kind+' · 任务重建'
     $('place').textContent=site.name
     $('meta').textContent=site.coords+' · 高度 '+surface.altitude.toFixed(1)+' m'+(showStats?' · '+stats:'')
   }else{
@@ -300,7 +313,7 @@ function updateLocation(){
       specialId=id
       $('special').replaceChildren()
       if(id)for(const key of detailKeys(b)){
-        const el=document.createElement('button');el.textContent=stops[key][0];el.onclick=()=>visit(key);$('special').append(el)
+        const el=document.createElement('button');el.textContent=site&&key==='landing'?'月面路标':stops[key][0];el.onclick=()=>visit(key);$('special').append(el)
       }
       if(id==='voyager'||id==='tri'){
         const a=document.createElement('button');a.textContent=id==='tri'?'展开 / 收回智子':'查看金唱片 · 模拟通信'
@@ -321,7 +334,7 @@ const leave=fn=>()=>{dismiss=true;fn()}
 const jump=k=>k==='landing'?['月面着陆',show('landing')]:[stops[k][0],leave(()=>visit(k))]
 const detailKeys=b=>({
   station:[flight.cabin?'home':'cabin'],sun:['activeSun','sun','system'],earth:['aurora','typhoon','earthMoon','earth'],moon:surface?['landing','reset','orbit']:['landing','moon','earthMoon'],
-  tris:['lab','tris'],saturn:['rings','saturn'],jupiter:['storm','jupiter'],milky:['core'],heic0506a:['arm']
+  hole:['photon','disk','core'],tris:['lab','tris'],saturn:['rings','saturn'],jupiter:['storm','jupiter'],milky:['core'],heic0506a:['arm']
 })[b.id]||[]
 function menu(){
   const b=catalog[index],pad=x=>Array.from({length:9},(_,i)=>x[i]||['',()=>{}])
@@ -331,13 +344,19 @@ function menu(){
   const here=at.id==='tri'?[['展开 / 收回',leave(()=>feature(at))],jump('outside')]:at.id==='voyager'?
     [['近看唱片',leave(()=>feature(at))],['模拟通信',()=>ping()]]:detailKeys(at).map(jump)
   const control=xr.source==='controller'
-  const help=control?'面板内扳机确认 · 收起后扳机前进 · A / X 导航 · B / Y 查看':'翻掌一秒开星图 · 右捏飞行 · 左捏选取 · 注视按钮一秒确认'
+  const help=control?'左摇杆移动 · 右摇杆转向和俯仰 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看':'翻掌一秒开星图 · 右捏飞行 · 左捏选取 · 注视按钮一秒确认'
   const view=(title,hint,actions,article=false)=>{
     const object=article?b:surface?.site||at
     return {title,hint,actions:pad(actions),article,object,color:color(object.coords?byId.moon:object),range:object.coords||distance(object.d)}
   }
-  if(page==='landing')return view('月面着陆  /  8 处任务现场','选择任务进入着陆点。经纬度按公开资料标注，地形与设备位置为模拟重建。',[
-    ...sites.map(site=>[site.name,leave(()=>land(site))]),back])
+  if(page==='chart'){
+    const chart=lunarChart()
+    return {...view('自由选址  /  '+point.coords,'先在月图上选点，再按「在此着陆」。发光圆点标出历史任务位置。',[
+      ['选址',()=>{point=lunarPoint(90-xr.mapY*180,xr.mapX*360-180)}],null,null,null,null,null,
+      ['在此着陆',leave(()=>land(point))],['随机选址',randomLanding],['月面路标',show('landing')]]),chart}
+  }
+  if(page==='landing')return view(surface?'月面路标  /  从当前位置出发':'月面着陆  /  8 处任务现场','选择任务自动飞往着陆点，或用「自由选址」在月面任意位置着陆。',[
+    ...sites.map(site=>[site.name+(surface?'\n'+signpost(surface.location,site).text:''),leave(()=>land(site))]),['自由选址',show('chart')]])
   if(page==='groups')return view('星图导航   /   '+catalog.length+' 个地点','点天体看介绍。俯瞰太阳系或地月公转时，请低头看轨道，打开飞行设置调节运转速度。',[
     ...categories.map((name,i)=>[name,()=>{group=i;offset=0;page='catalog'}]),jump('system'),jump('galaxy'),jump('core'),back])
   if(page==='catalog'){
@@ -354,11 +373,11 @@ function menu(){
     ['推力 ÷ 10',()=>adjust(Number($('power').value)-1)],['推力 × 10',()=>adjust(Number($('power').value)+1)],back])
   if(page==='help')return view('操作帮助  /  '+(control?'手柄':'手势'),help+'。从星图选地点看介绍，抵达后再开面板进入近景。',[
     map,local,settings,[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody],
-    [marking?'关闭标注':'开启标注',toggleLabels],back,jump('cabin'),jump('rings'),jump('lab')])
+    [marking?'关闭标注':'开启标注',toggleLabels],back,[audible?'关闭声音':'开启声音',sound],jump('rings'),jump('lab')])
   if(tour>=0)return view('自动漫游  '+(tour+1)+' / '+itinerary.length,itinerary[tour][1],[
     [paused?'继续':'暂停',leave(pauseTour)],['下一站',leave(nextStop)],['自由飞行',leave(stop)],map,local,manual,...here])
-  if(surface)return view('月面漫游  /  '+surface.site.kind+' · '+surface.site.year,'指向目的地推进，向上抬升，向下接近月面。'+help,[
-    map,jump('landing'),jump('orbit'),jump('reset'),manual,settings,['自动漫游',leave(nextStop)],jump('cabin'),jump('system')])
+  if(surface)return view('月面漫游  /  '+surface.site.kind+' · '+(surface.site.year||'自由探索'),'指向目的地推进，向上抬升，向下接近月面。'+help,[
+    map,['月面路标',show('landing')],jump('orbit'),jump('reset'),manual,settings,['自动漫游',leave(nextStop)],jump('cabin'),jump('system')])
   return view('星图导航  /  '+(flight.cabin?'天和核心舱':at.name),at.id==='voyager'&&lastSignal||help,[
     map,local,manual,here[0]||jump('system'),here[1]||jump('galaxy'),at.id==='milky'?jump('arm'):at.id==='moon'?jump('earthMoon'):jump('landing'),
     [flight.route?'停止航行':'自动漫游',leave(flight.route?stop:nextStop)],settings,[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody]])
@@ -368,8 +387,8 @@ const xr=installXR(T,renderer,scene,camera,{
   title:'星海漫游',atlas:true,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'右捏飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
-  page:menu,menuOpen:()=>{page='main'},dismiss:()=>{const d=dismiss;dismiss=false;return d},
-  enter:()=>{close();release();page='main';camera.rotation.set(0,0,0);$('hud').hidden=true},
+  page:menu,feedback:()=>music?.cue('click'),menuOpen:()=>{page='main'},dismiss:()=>{const d=dismiss;dismiss=false;return d},
+  enter:()=>{unlock();close();release();page='main';camera.rotation.set(0,0,0);$('hud').hidden=true},
   leave:()=>{$('hud').hidden=false;resize()},release,
   resolution:.81
 })
@@ -541,43 +560,49 @@ function frame(ms,frame){
   if(flying&&!surface)flight.tick(dt)
   if(flying&&tour>=0&&!flight.route&&(dwell-=dt)<=0)nextStop()
   if(flight.route&&flying){
-    const {detail:view,yaw}=flight.route
+    const route=flight.route
+    const {detail:view,yaw,startYaw}=route
     const arrival=flight.cruise(dt)
+    if(xr.active){
+      const dy=Math.atan2(Math.sin(yaw-startYaw),Math.cos(yaw-startYaw))
+      camera.rotation.set(0,startYaw+dy*T.MathUtils.smoothstep(route.p,0,1),0)
+    }
     if(!xr.active){
       const target=arrival||flight.route.target
       const facing=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(V(),target.delta,up))
-      camera.quaternion.slerp(facing,arrival?1:1-Math.exp(-dt*9))
+      camera.quaternion.slerp(facing,arrival?1:1-Math.exp(-dt*6))
     }
     if(arrival){
+      music?.cue('arrive')
       at=arrival;selected=arrival
       if(tour>=0){
         dwell=arrival===byId.tri?11:5.8
         if(arrival===byId.tri)arrival.obj.userData.start=now
       }
       $('path').hidden=true
-      camera.rotation.set(0,yaw,0)
-      if(!xr.active&&['system','earthMoon','rings','arm'].includes(view))camera.lookAt(at.delta)
-      const site=sites.find(s=>s.id===view)
+      const site=view?.custom?view:sites.find(s=>s.id===view)
       if(site){
         surface=lunarSurface(scene,renderer,site,mobile)
         space.visible=false
         scene.background=new T.Color(0x010206)
-        if(!xr.active)camera.rotation.x=site.china?-.063:.045
-        if(!xr.active)notify(site.kind+' · '+site.year+' 年任务现场')
+        if(!xr.active)camera.rotation.x=site.custom?-.31:site.china?-.063:.045
+        if(!xr.active)notify(site.custom?'自由着陆 · 选择月面路标前往历史任务现场':site.kind+' · '+site.year+' 年任务现场')
       }
     }
   }else if(surface){
+    const descending=surface.descent
     if(flying)surface.update(dt,motion,flight.throttle*(xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1))
+    if(descending&&!surface.descent&&surface.altitude<1.7)music?.cue('touchdown')
     flight.speed=surface.speed
   }else if(flying)flight.move(motion,dt,xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight'))
   if(!surface&&!flight.route&&flight.speed>0&&at.d>at.r*5&&at!==flight.nearest)at=flight.nearest
   const thrust=Number(flying&&flight.speed>0)
-  if(engine&&engine.playing!==thrust){engine.playing=thrust;engine.gain.setTargetAtTime(thrust*.34,audio.currentTime,.09)}
   const warp=!flying?0:flight.route?Math.sin(flight.route.p*Math.PI)**2:thrust*(.26+.74*Math.min(1,Math.log1p(flight.speed/C)*.25))
+  music?.update(warp,T.MathUtils.smoothstep(byId.hole.r/byId.hole.d,.012,.22))
   gloves.group.visible=!camera.userData.hideBody&&!xr.menu
   camera.userData.cabin=flight.cabin
   if(!surface){
-    world.update(now,xr,gloves.group,dt,thrust,warp,flight.heading,flight.speed)
+    world.update(now,xr,gloves.group,dt,thrust,warp,flight.heading,flight.speed,flight.route)
     for(const b of catalog)world.draw(b,now)
   }else world.pose(xr,gloves.group,thrust)
   if(!xr.active&&ms-lastLabels>45){markers();lastLabels=ms}

@@ -4,12 +4,13 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try {
   const p=await browser.newPage()
-  await p.route('**/main.js*',r=>r.fulfill({contentType:'text/javascript',body:''}))
+  await p.route('**/main.js*',async r=>{
+   const imports=(await (await r.fetch()).text()).split('const $=')[0]
+   return r.fulfill({contentType:'text/javascript',body:imports+'window.modules={T,createWorld,Flight,byId,catalog}'})
+ })
   await p.goto(process.env.URL||'http://localhost:5286/')
   const results=await p.evaluate(async()=>{
-    const T=await import('/node_modules/three/build/three.module.js')
-    const {createWorld}=await import('/worlds.js')
-    const {byId:{earth,sun,moon},catalog}=await import('/universe.js')
+    const {T,createWorld,byId:{earth,sun,moon},catalog}=window.modules
     for(const b of catalog)b.d=Infinity
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.036,6000)
     const renderer=new T.WebGLRenderer({logarithmicDepthBuffer:true})

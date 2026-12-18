@@ -187,4 +187,20 @@ for(const hand of [-1,1]){
 }
 assert(v.look.distanceTo(front)<1e-6,'DOMPoint orientation stays finite')
 await session.end()
+await start()
+const stick={...pad,handedness:'right'}
+session.inputSources=[stick]
+stick.gamepad.axes=[0,0,.51,-.46]
+tick(16);hold(300)
+assert(v.turn<0&&v.turn>-.22&&v.pitch>0&&v.pitch<.2,'partial right stick smoothly rotates both axes')
+assert(!v.thrust&&!v.steer,'right stick alone is not translation')
+const angle=v.turn
+hold(200)
+assert(v.turn<angle,'holding stick keeps rotating')
+stick.gamepad.axes=[0,0,0,0]
+hold(900)
+const pausedTurn=v.turn
+hold(500)
+assert(Math.abs(v.turn-pausedTurn)<.0001,'released stick settles')
+await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')

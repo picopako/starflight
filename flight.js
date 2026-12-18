@@ -49,7 +49,7 @@ export class Flight {
     }
   }
   goto(target,detail=false){
-    const end=stops[detail]?.[2]?.()??(detail===true?V(0,.00005,.00169):V(0,0,target.r*target.view))
+    const end=detail?.custom?V(0,0,target.r*1.008):stops[detail]?.[2]?.()??(detail===true?V(0,.00005,.00169):V(0,0,target.r*target.view))
     // Approach the Moon from the Earth-facing composition even after its orbit advances.
     const yaw=target.id==='moon'&&!detail?target.orbit.angle:0
     if(yaw)end.applyAxisAngle(V(0,1,0),yaw)
@@ -57,44 +57,71 @@ export class Flight {
 
     const span=Math.max(D,end.length())
     const start=Math.min(span,Math.max(.0005,this.nearest.d*.19))
-    const lift=Math.min(span*.4,Math.max(this.nearest.r,target.r)*1.5+span*.12)
-    const mid=target.delta.clone().multiplyScalar(.5).add(V(0,lift,0)).addScaledVector(end,.5)
-    // Test both halves in local coordinates so even a return from M31 can clear Earth.
+    const chord=target.delta.clone().add(end)
+    const mid=chord.clone().multiplyScalar(.5)
+    const finish=V()
+    // Test in each endpoint's own reference frame. Subtracting an intergalactic
+    // position at the end of a flight would erase a metre-scale arrival.
     const safe=(leg,relative)=>{
       const unit=leg.clone().normalize(),len=leg.length()
       for(const body of catalog){
         if(!solid(body))continue
         const to=relative?V().subVectors(body.p,target.p).sub(end):body.delta.clone()
         const edge=body.r*(body.id==='haumea'?1.4:1.002)
-        if(to.addScaledVector(unit,-MathUtils.clamp(to.dot(unit),0,len)).length()<edge*.999999) return false
+        if(to.addScaledVector(unit,-MathUtils.clamp(to.dot(unit),0,len)).length()<edge*.999999)return false
       }
       return true
     }
-    for(let i=0;i<80;i++){
-      if(safe(mid,false)&&safe(mid.clone().sub(target.delta).sub(end),true))break
-      const h=1-2*((i*31)%80)/80
-      mid.setFromSphericalCoords(span*.88,Math.acos(h),i*2.4)
-        .addScaledVector(target.delta,.5).addScaledVector(end,.5)
+    const axis=chord.clone().normalize()
+    const normal=V().crossVectors(axis,Math.abs(axis.y)<.9?V(0,1,0):V(1,0,0)).normalize()
+    // Try the direct path first, then search sideways with increasing clearance.
+    for(let i=0;i<256;i++){
+      finish.subVectors(mid,chord)
+      if(safe(mid,false)&&safe(finish,true))break
+      const radius=span*.035*1.77**Math.floor(i/32)
+      mid.copy(chord).multiplyScalar(.5).addScaledVector(normal.clone().applyAxisAngle(axis,i*2.4),radius)
     }
-    const finalLeg=mid.clone().sub(target.delta).sub(end)
-    const length=mid.length()+finalLeg.length()
+    finish.subVectors(mid,chord)
+    const a=mid.length(),b=finish.length(),u=mid.normalize(),v=finish.normalize().negate()
+    // The whole rounded corner lies inside this obstacle-free ball (convex
+    // hull of its three Bezier controls). Both straight joins are tangent.
+    let cut=Math.min(a,b)*.91
+    for(const body of catalog)if(solid(body)){
+      const gap=body.delta.clone().addScaledVector(u,-a).length()-body.r*(body.id==='haumea'?1.4:1.002)
+      cut=Math.min(cut,Math.max(0,gap*.97))
+    }
+    const arc=[0]
+    for(let i=0;i<80;i++){
+      const t=(i+.5)/80
+      arc.push(arc[i]+2*cut/80*V().lerpVectors(u,v,t).length())
+    }
+    const first=a-cut,last=b-cut,length=first+arc[80]+last
     const orders=Math.log10(1+length/Math.min(start,end.length()))
-    this.route={detail,yaw,target,end,mid,origin:this.anchor,from:this.offset.clone(),finalLeg,length,
-      split:mid.length()/(length||1),duration:MathUtils.clamp(3.1+orders*.36,3.1,10.5),p:0}
+    this.route={detail,yaw,target,end,origin:this.anchor,from:this.offset.clone(),u,v,arc,cut,first,last,length,
+      duration:MathUtils.clamp(3.1+orders*.36,3.1,10.5),p:0}
   }
   cruise(dt){
     const f=this.route
     f.p=Math.min(1,f.p+dt/f.duration)
     const part=travelled(f.p)
-    const t=f.p<.5?part:1-part
-    if(t<f.split){
-      this.anchor=f.origin
-      this.offset.copy(f.from).addScaledVector(f.mid,t/f.split)
-      this.heading.copy(f.mid).normalize()
-    }else{
+    const dist=(f.p<.5?part:1-part)*f.length
+    const remaining=(f.p>=.5?part:1-part)*f.length
+    if(remaining<=f.last||f.p===1){
       this.anchor=f.target
-      this.offset.copy(f.end).addScaledVector(f.finalLeg,(f.p>=.5?part:1-t)/(1-f.split||1))
-      this.heading.copy(f.finalLeg).normalize().negate()
+      this.offset.copy(f.end).addScaledVector(f.v,-remaining)
+      this.heading.copy(f.v)
+    }else{
+      this.anchor=f.origin
+      this.offset.copy(f.from).addScaledVector(f.u,Math.min(dist,f.first))
+      this.heading.copy(f.u)
+      if(dist>f.first){
+        const x=dist-f.first
+        let i=0
+        while(i<79&&f.arc[i+1]<x)i++
+        const t=(i+(x-f.arc[i])/(f.arc[i+1]-f.arc[i]||1))/80
+        this.offset.addScaledVector(f.u,f.cut*t*(2-t)).addScaledVector(f.v,f.cut*t*t)
+        this.heading.lerp(f.v,t).normalize()
+      }
     }
     const s=2*Math.min(f.p,1-f.p)
     this.speed=s>0?4*part*f.length/(f.duration*s*s):0

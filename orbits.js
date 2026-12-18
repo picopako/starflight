@@ -50,6 +50,8 @@ export const stops={
  lab:['进入智子实验场','tri'],
  galaxy:['银河与猎户臂','milky'],
  core:['银心黑洞','hole'],
+ photon:['靠近光子环','hole',()=>V(0,0,byId.hole.r*4.23)],
+ disk:['俯瞰吸积盘','hole',()=>V(0,4.3,6.3).multiplyScalar(byId.hole.r)],
  home:['返回舱外','station']
 }
 for(const site of sites)stops[site.id]=[site.name,'moon',()=>V(0,0,byId.moon.r*1.008)]
@@ -59,23 +61,23 @@ for(const id of ['sun','earth','moon','saturn','jupiter','tris']){
 
 // Overview sizes are illustrative. Ease out of them when the observer enters a
 // planetary neighbourhood, without moving the physical centre or the flight path.
-export function apparentScale(b){
+export function apparentScale(b,range=o=>o.d){
   const fade=(d,inner,outer)=>{
     const x=Math.max(0,Math.min(1,(d-inner)/(outer-inner)))
     return 1-x*x*(3-2*x)
   }
   if(b===byId.earth||b===byId.moon){
     const earth=b===byId.earth,other=earth?byId.moon:byId.earth
-    return 1-(earth?.922:.72)*fade(other.d,other.r*3.2,other.r*3.2+12500)
+    return 1-(earth?.922:.72)*fade(range(other),other.r*3.2,other.r*3.2+12500)
   }
   if(b!==byId.sun)return 1
   let weight=0,limit=1
   for(const id of planets){
     const host=byId[id]
-    const influence=fade(host.d,Math.max(76000,host.r*6),Math.max(760000,host.r*18))
+    const influence=fade(range(host),Math.max(76000,host.r*6),Math.max(760000,host.r*18))
     if(influence>weight){
       weight=influence
-      limit=Math.min(1,.015*Math.sqrt(orbitScale/b.d)*b.d/b.r)
+      limit=Math.min(1,.015*Math.sqrt(orbitScale*range(b))/b.r)
     }
   }
   return 1-(1-limit)*weight

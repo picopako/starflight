@@ -373,15 +373,17 @@ function star(g,b){
       float a=atan(q.y,q.x);
       float r=length(q);
       if(r>1.5)return 1.;
-      float edge=.083*sin(a*3.+seed)+.053*sin(7.*a+seed*.7)+.035*cos(a*13.-time*.16);
+      float edge=.064*sin(a*3.+seed)+.043*sin(7.*a+seed*.7)+.03*cos(a*13.-time*.16);
       float f=rockNoise(vec3(q*5.,seed+time*.064));
-      float rays=rockNoise(vec3(normalize(q+vec2(.0001))*27.,r*3.-time*.38));
-      float band=(r+edge+.24*(f-.5))*(1.+.14*q.y);
+      vec2 spoke=normalize(q+.025*(f-.5)+vec2(.0001));
+      float rays=rockNoise(vec3(spoke*65.,r*8.-time*.13));
+      rays=mix(rays,rockNoise(vec3(spoke*139.,r*11.-time*.21)),.4);
+      float band=(r+edge+.16*(f-.5))*(1.+.14*q.y);
       float fibril=(rays-.5)*(1.-smoothstep(.035,.25,pixel));
-      float pen=.28+.19*band+fibril*.46;
-      float core=smoothstep(.37-pixel,.51+pixel,band+.08*fibril);
-      float light=mix(.014+.044*f,pen,core);
-      return mix(light,1.,smoothstep(.84-pixel,1.14+pixel,band+.35*fibril));
+      float pen=.052+.27*band+fibril*.51;
+      float core=smoothstep(.42-pixel,.54+pixel,band+.18*fibril);
+      float light=mix(.004+.011*f,pen,core);
+      return mix(light,1.,smoothstep(.89-pixel,1.07+pixel,band+.27*fibril));
     }
     void paintSurface(){
       vec2 uv=vUv;
@@ -396,9 +398,20 @@ function star(g,b){
         float flux=clamp(.47*convection.g+.31*medium+.38*grains,0.,1.);
         if(closeUp>.001){
           vec3 q3=normalize(N);
+          vec2 cell=uv*vec2(8240.,4120.);
+          cell+=vec2(rockNoise(q3*445.+time*.12),rockNoise(q3*621.-time*.09))*.84;
+          cell+=vec2(medium,grains)*.38;
+          float nearest=3.,second=3.;
+          for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+            vec2 b=vec2(float(i),float(j)),id=floor(cell)+b;
+            vec2 v=vec2(hash3(vec3(id,0.)),hash3(vec3(id,3.)));
+            float r=length(b+.5+.82*(v-.5)+.065*sin(time*.57+v*18.)-fract(cell));
+            second=min(second,max(nearest,r));nearest=min(nearest,r);
+          }
           float plasma=turbulence(q3*204.+3.*medium+time*.15);
+          float granule=smoothstep(.0,.36,second-nearest+.44*(plasma-.48)+.16*(grains-.5));
           float ridge=abs(turbulence(q3*712.+plasma*4.)-.53);
-          flux+=closeUp*((plasma-.5)*.77+smoothstep(.04,.17,ridge)*.155);
+          flux=mix(flux,.03+.24*granule+.48*plasma+.24*ridge+.21*grains,closeUp);
         }
         float activity=pow(convection.g,3.);
         float dark=1.,blaze=0.;
@@ -410,11 +423,11 @@ function star(g,b){
           float life=smoothstep(.015,.24,age)*(1.-smoothstep(.69,1.,age));
           float seed=i*5.+floor(cycle);
           vec2 center=vec2(fract(.15+i*.141+floor(cycle)*.381),.49+.131*sin(seed));
-          if(k==0)center=vec2(.25+.014*sin(seed),.503+.009*cos(seed));
+          if(k==0)center=vec2(.25+.003*sin(seed),.503+.001*cos(seed));
           vec2 d=uv-center;
           d.x=fract(d.x+.5)-.5;
           if(dot(d,d)<.009){
-            float radius=(k==0?.018:.009+.015*fract(i*.339+.61))*(.58+.42*life);
+            float radius=(k==0?.0085:.007+.008*fract(i*.339+.61))*(.58+.42*life);
             float a=.51*sin(seed);
             vec2 p=mat2(cos(a),sin(a),-sin(a),cos(a))*(d*vec2(1.87,1.))/radius;
             float px=min(.26,pixel/radius);
@@ -425,15 +438,17 @@ function star(g,b){
             float t=(age-.46)*18.;
             float burst=smoothstep(-.23,.02,t)*exp(-max(t,0.)*1.32);
             vec2 v=p-vec2(.81,.06);
-            float curl=v.y+.34*sin(v.x*3.+seed)+.12*sin(v.x*7.-time)+.27*(medium-.4);
+            float braid=rockNoise(vec3(v*6.,seed+time*.6));
+            float curl=v.y+.27*sin(v.x*2.+seed)+.19*sin(v.x*4.+seed)+.26*(braid-.5)+.08*(grains-.4);
             float ribbons=abs(abs(curl)-(.24+.23*clamp(t,0.,2.)));
-            float kern=exp(-abs(v.x)*1.67);
-            blaze+=burst*(exp(-ribbons*11.)*kern*(5.+grains*12.)+
-              exp(-length(v)*1.32)*3.9+exp(-.57*length(v))*.61);
+            float kern=exp(-abs(v.x)*.94);
+            blaze+=burst*(exp(-ribbons*12.)*kern*(7.+braid*18.)+
+              exp(-length(v)*1.41)*1.35+exp(-.68*length(v))*.81);
           }
         }
         vec3 c=mix(vec3(.43,.023,.001),vec3(1.5,.54,.042),smoothstep(.06,.73,flux));
         c+=vec3(.98,.77,.35)*(activity*.88+smoothstep(.65,1.,flux));
+        c=mix(c,vec3(1.28,.78,.24)*(.29+.95*flux)*(.59+flux),closeUp*.76);
         c*=dark*(.38+.62*pow(mu,.67));
         c+=vec3(1.,.57,.21)*blaze+vec3(.32,.62,1.)*max(0.,blaze-1.07);
         c+=vec3(1.,.49,.12)*pow(1.-mu,11.)*(.48+medium);
@@ -468,40 +483,85 @@ function star(g,b){
 }
 
 function blackHole(g){
-  // Screen-facing gravitational lens with two views of the far side of the disk.
-  const disk=mesh(g,plane,shader({noise:{value:map('sun')},sky:{value:map('stars_milky_way')}},`
+  // Apparent impact parameter in shadow radii. The two intersections of a
+  // bent ray with the disk are approximated separately from the direct image.
+  const inclination={value:.13}
+  const disk=mesh(g,plane,shader({noise:{value:map('sun')},sky:{value:map('stars_milky_way')},inclination},`
     uniform sampler2D noise,sky;
-    float bands(float r,float a){
-      float n=texture2D(noise,vec2(a*.08-time*.03,fract(r*.14))).r;
-      return .46+.33*sin(98.*r+3.*n+sin(5.*a-time))+.21*cos(r*153.+time+n)+.36*n;
+    uniform float inclination;
+    float dust(float r,float a){
+      float shift=time*1.15/pow(max(1.,r),1.5);
+      vec2 v=vec2(a*.159155-shift*.066,.26+r*.087);
+      float n=texture2D(noise,v).g;
+      float eddy=texture2D(noise,vec2(v.x*3.+n*.052,fract(r*.35))).r;
+      float spiral=r*94.+3.*sin(2.*a-shift)+n*3.+1.2*eddy;
+      float lines=.5+.5*cos(spiral)*(1.-smoothstep(.4,3.,fwidth(spiral)));
+      float fine=.5+.5*cos(spiral*2.71+2.*n)*(1.-smoothstep(.1,1.2,fwidth(spiral)));
+      float breakup=.5+.5*sin(a*9.-shift*4.+2.*r+eddy*8.);
+      return (.43+1.63*n+.68*eddy)*(.45+.41*lines+.21*fine+.36*breakup);
+    }
+    vec3 heat(float x){
+      return vec3(1.,.32,.063)*x+vec3(.36,.56,.51)*x*x*.42+vec3(.05,.08,.14)*x*x*x;
     }
     void paintSurface(){
-      vec2 p=(vUv-.5)*10.;
-      p=mat2(.989,.148,-.148,.989)*p;
-      float r=length(p), a=atan(p.y,p.x);
+      vec2 p=(vUv-.5)*14.;
+      p=mat2(.996,-.089,.089,.996)*p;
+      float r=length(p),a=atan(p.y,p.x);
+      float rim=max(.00001,r-1.);
+      float bend=1.08/max(r,.42)+.35*log(1.+.48/rim);
+      vec3 incoming=normalize(-E);
+      vec3 axis=normalize(N);
+      vec3 normal=normalize(cross(axis,cross(incoming,axis))+vec3(.00001));
+      vec3 ray=incoming*cos(bend)-normal*sin(bend);
+      vec2 uv=vec2(.5+atan(ray.z,ray.x)*.159155,.5+asin(clamp(ray.y,-1.,1.))*.31831);
+      vec3 stars=texture2D(sky,uv).rgb;
+      float hole=smoothstep(.995,1.006,r);
+      float beam=clamp(1.-.46*p.x/max(r,.25),.43,1.55);
+      float tilt=inclination;
+      float y=p.y;
+      float vertical=abs(y)/max(r,.001);
+      float height=y>0.?1.:.52;
+      float compression=height*(1.-.67*tilt)*(.48+.52*vertical);
+      float radial=(r-1.)/max(.09,compression);
+      float shell=1.14+max(0.,radial)*2.31;
+      float glow=exp(-rim*2.6);
+      vec3 col=stars*1.42+vec3(.085,.031,.009)*glow;
+      // The rear image folds above the shadow, its underside below it.
+      float arc=smoothstep(.045,.18,radial)*(1.-smoothstep(.26,1.14,radial));
+      float farSide=arc*exp(-max(0.,radial-.16)*2.7)*(.6+.6*vertical);
+      float emit=farSide*dust(shell,2.*a)*beam*(y>0.?2.5:1.36);
+      float secondary=exp(-abs(rim-.038)*103.)*(.55+.45*cos(5.*a+time));
+      emit+=secondary*beam*1.55;
+      col+=heat(emit)+vec3(.86,.35,.105)*glow*.19;
+      col*=hole;
       float ring=abs(r-1.);
-      float warp=1.-1.08/max(.01,r*r);
-      vec3 bg=texture2D(sky,fract(.5+p*.145*warp)).rgb;
-      vec3 c=bg*3.+vec3(.21,.105,.045)*exp(-ring*2.);
-      float doppler=clamp(1.-p.x*.22,.14,1.6);
-      float lensed=length(vec2(p.x*.61,p.y*(p.y>0.?1.:1.55)));
-      float arc=(lensed-1.)*1.85+1.;
-      float diskR=length(vec2(p.x,(p.y+.16/max(.8,r)) * 7.6));
-      float back=smoothstep(.0,.2,abs(p.y))*smoothstep(.94,1.05,r)*exp(-max(0.,arc-1.)*2.6)*smoothstep(.93,1.,arc);
-      float front=smoothstep(1.13,1.32,diskR)*exp(-max(0.,diskR-1.45)*.81)*(1.-smoothstep(-.1,.04,p.y)*(1.-smoothstep(.82,1.02,r)));
-      vec3 gold=vec3(1.,.43,.119);
-      float band=back*bands(arc,a)*1.45+front*bands(diskR,a);
-      float power=doppler*(band*2.55+.16*exp(-abs(p.y)*3.));
-      c*=smoothstep(.98,1.,r);
-      c+=gold*power+vec3(.48,.61,.77)*pow(max(0.,power*.52),3.);
-      c+=vec3(1.,.69,.38)*(.044/(ring+.014))*smoothstep(.94,1.,r);
-      gl_FragColor=vec4(c,1.-smoothstep(3.35,5.,r));
+      col+=vec3(1.,.65,.32)*beam*(1.85*exp(-ring*160.)+.29*exp(-ring*24.));
+      // The approaching side is hotter. Near material crosses in front
+      // of the silhouette, leaving the upper half of the shadow exposed.
+      float shifted=y+.058*exp(-p.x*p.x*.55);
+      float d=length(vec2(p.x,shifted/tilt));
+      float diskR=max(1.27,d);
+      float band=smoothstep(1.20,1.46,d)*(1.-smoothstep(4.35,6.8,d));
+      // At high inclination the rear disk clears the shadow above it.
+      // Mask by the projected radius, not a vertical strip through the disk.
+      band*=1.-smoothstep(-.03,.075,shifted)*(1.-smoothstep(1.19,1.84,r));
+      float direct=band*pow(1.5/diskR,1.38)*beam*dust(diskR,atan(shifted/tilt,p.x))*2.6;
+      float haze=exp(-abs(shifted)*3.1)*exp(-abs(p.x)*.32);
+      float edge=exp(-abs(shifted+tilt*sqrt(max(0.,1.76-p.x*p.x)))*22.);
+      col=mix(col,vec3(0.),band*.91)+heat(direct);
+      col+=vec3(1.,.41,.13)*(.088*haze*hole+.31*edge*exp(-abs(p.x)*.32));
+      col+=vec3(1.,.58,.27)*exp(-abs(shifted+.16)*49.)*.22*(1.-smoothstep(.15,.52,tilt));
+      col=vec3(1.)-exp(-col*1.1);
+      gl_FragColor=vec4(col,1.-smoothstep(4.9,6.98,r));
       #include <colorspace_fragment>
     }`,{transparent:true}))
-  disk.scale.setScalar(5)
-  g.userData.tick=()=>disk.lookAt(0,0,0)
+  disk.scale.setScalar(7)
+  disk.renderOrder=80
+  g.userData.tick=()=>{
+    disk.lookAt(0,0,0)
+    inclination.value=T.MathUtils.clamp(.108+.86*Math.abs(g.position.y)/g.position.length(),.095,.92)
+  }
 }
-
 // A separate, illustrative deep field. Position is a reversible function of
 // heliocentric coordinates, so reversing a burn retraces the same background.
 function deepField(scene){
@@ -523,7 +583,7 @@ function deepField(scene){
           float span=instanceMatrix[2].z;
           vec3 p=mod(center-eye+span*.5,span)-span*.5;
           float d=length(p)/span;
-          visibility=(1.-smoothstep(.35,.50,d))*smoothstep(.039,.136,d);
+          visibility=(1.-smoothstep(.35,.50,d))*smoothstep(.13,.265,d);
           st=uv;
           tint=instanceColor;
           vec3 n=normalize(p);
@@ -547,15 +607,15 @@ function deepField(scene){
           if(tilt)mask*=1.-smoothstep(.18,.49,abs(p.x*.83+p.y*.56));
           vec3 c=max(texture2D(pic,st).rgb-.003,vec3(0.));
           float lum=dot(c,vec3(.26,.64,.1));
-          gl_FragColor=vec4(c*tint*2.2,fade*visibility*mask*smoothstep(.002,.045,lum));
+          gl_FragColor=vec4(c*tint*1.38,fade*visibility*mask*smoothstep(.002,.045,lum));
           #include <colorspace_fragment>
           #include <logdepthbuf_fragment>
         }`})
       const cloud=new T.InstancedMesh(plane,material,128)
       cloud.frustumCulled=false
       for(let i=0;i<cloud.count;i++){
-        const span=i<25?24:i<65?64:195
-        const size=(i<25?.31:i<65?.117:.042)*(.5+rand()*.75)
+        const span=i<25?320:i<65?880:2400
+        const size=(i<25?.055:i<65?.027:.014)*(.5+rand()*.75)
         dummy.position.set(rand()*span,rand()*span,rand()*span)
         dummy.rotation.z=rand()*6.28
         dummy.scale.set(size,size*aspect*(.38+.62*rand()),span)
@@ -573,8 +633,8 @@ function deepField(scene){
     field.visible=gain>0
     if(!field.visible)return
     if(!field.children.length)init()
-    eye.copy(sun.delta).multiplyScalar(-radius*1.85/sun.d)
-    fade.value=gain*(.55+.43*warp)
+    eye.copy(sun.delta).multiplyScalar(-radius*1.14/sun.d)
+    fade.value=gain*(.59+.14*warp)
   }
 }
 
@@ -750,7 +810,7 @@ function laboratory(g){
   for(let i=0;i<3;i++){
     const s=observer([0x5ffff4,0xffb460,0xbb9dff][i],i)
     s.position.set((i-1)*.79,-.46,i===1?-.68:.36)
-    s.scale.setScalar(i===1?1.92:1.82)
+    s.scale.setScalar(i===1?1.83:1.64)
     g.add(s);scientists.push(s)
   }
   for(let i=0;i<9;i++){
@@ -791,7 +851,7 @@ function laboratory(g){
     const age=t-(g.userData.start??Infinity)
     const progress=T.MathUtils.smoothstep(age,0,2.2)
     scientists.forEach((s,i)=>{
-      s.rotation.y=(1-i)*.74+.11*Math.sin(t*.91+i)
+      s.rotation.y=(1-i)*.74+.018*Math.sin(t*.38+i)
       s.userData.animate(t,progress)
     })
     orbit.rotation.set(t*.51,t*.62,t*.19)
@@ -834,7 +894,7 @@ export function createWorld(scene,camera,mobile,root=scene){
   const lunar=orbitLines(macro)
   const moonPath=lunar.clone()
   scene.add(moonPath)
-  let diagram=0
+  let diagram=0,moonBoost=0,route=null
   const vSize=V(),vPos=V()
   const debris=asteroidBelt(scene,points,map('moon'))
   function load(b){
@@ -865,7 +925,7 @@ export function createWorld(scene,camera,mobile,root=scene){
   function draw(b,t){
     let {d,r,id}=b
     const illustrated=diagram>0&&(planets.includes(id)||id==='moon'||id==='sun')
-    const visible=!(diagram>.02&&!illustrated&&b.section<3)&&!(id==='milky'&&byId.sun.d<LY*12)&&(illustrated||(r/d>.0012 || (b.kind==='恒星'&&r/d>.00014)) && !(id==='milky'&&d<r*.06))
+    const visible=route?.target===b||!(diagram>.02&&!illustrated&&b.section<3)&&!(id==='milky'&&byId.sun.d<LY*12)&&(illustrated||(r/d>.0012 || (b.kind==='恒星'&&r/d>.00014)) && !(id==='milky'&&d<r*.06))
     if((b.section===4&&id!=='hole'&&r/d<.074)||!visible){if(b.obj)b.obj.visible=false;return}
     if(!b.obj)load(b)
     const g=b.obj
@@ -877,7 +937,7 @@ export function createWorld(scene,camera,mobile,root=scene){
     g.position.copy(b.delta).multiplyScalar(scale)
     const actual=b.section<3?apparentScale(b):1
     g.scale.setScalar(scale*(id==='station'||id==='voyager'?.001:r*actual))
-    if(id==='moon'&&moonPath.visible)g.scale.multiplyScalar(1.7)
+    if(id==='moon')g.scale.multiplyScalar(1+.7*moonBoost)
     if(illustrated){
       const enlarged=({sun:.21,jupiter:.16,saturn:.105,earth:.076,moon:.03,venus:.074,mercury:.047,mars:.059,neptune:.109,uranus:.111})[id]
       g.scale.lerp(vSize.setScalar(enlarged*macro.scale.x),diagram)
@@ -886,6 +946,14 @@ export function createWorld(scene,camera,mobile,root=scene){
         vPos.subVectors(b.p,byId.earth.p);vPos.y=0
         g.position.addScaledVector(vPos.normalize(),.177*macro.scale.x*diagram)
       }
+    }
+    if(route?.target===b&&route.disc){
+      const s=route.disc
+      const travel=T.MathUtils.smoothstep(route.p,0,1)
+      const ratio=Math.log(s.initial/d)/s.logDistance
+      const k=Number.isFinite(ratio)&&Math.abs(s.logDistance)>.2?T.MathUtils.clamp(ratio,0,1):travel
+      s.last=Math.max(s.last,.72*k+.28*travel)
+      g.scale.setScalar(g.position.length()*s.start*Math.exp(s.logAngle*s.last))
     }
     if(g.userData.kmPerUnit){
       g.userData.kmPerUnit.value=d/Math.max(1e-9,g.position.length())
@@ -896,7 +964,17 @@ export function createWorld(scene,camera,mobile,root=scene){
   }
   let phase=0
   let tracking
-  function prepare(b,detail){
+  function prepare(b,detail,path){
+    if(path){
+      path.diagram=diagram
+      path.moonBoost=moonBoost
+      if(b.section<3&&(planets.includes(b.id)||b.id==='moon'||b.id==='sun')&&detail!=='system'){
+        const range=o=>V().subVectors(o.p,b.p).sub(path.end).length()
+        const start=b.obj?.visible&&b.angularRadius||apparentScale(b)*b.r/b.d
+        const finish=apparentScale(b,range)*b.r/path.end.length()
+        path.disc={initial:b.d,start,logAngle:Math.log(finish/start),logDistance:Math.log(b.d/path.end.length()),last:0}
+      }
+    }
     if(tracking)tracking.userData.focus=null
     if(!b.obj)load(b)
     tracking=b.obj
@@ -908,7 +986,8 @@ export function createWorld(scene,camera,mobile,root=scene){
     if(body.visible)body.userData.pose(xr.active?xr.head:camera.position,
       xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust)
   }
-  return {draw,prepare,pose,update(t,xr,gloves,dt,thrust,warp,heading,speed=0){
+  return {draw,prepare,pose,update(t,xr,gloves,dt,thrust,warp,heading,speed=0,path=null){
+    route=path
     quiet=xr.active&&xr.source==='controller'
     pose(xr,gloves,thrust)
     trails.visible=warp>.012
@@ -950,7 +1029,14 @@ export function createWorld(scene,camera,mobile,root=scene){
     }
     diagram=T.MathUtils.smoothstep(Math.abs(byId.sun.delta.y)/orbitScale,.32,2.9)*(1-T.MathUtils.smoothstep(d,16,38))
     const earth=byId.earth,mo=byId.moon.orbit.offset
-    moonPath.visible=earth.d>48000&&earth.d<420000&&Math.abs(earth.delta.y)>29000
+    // A detour above the ecliptic must not turn into a diagram halfway through.
+    moonBoost=T.MathUtils.smoothstep(earth.d,48000,79000)*(1-T.MathUtils.smoothstep(earth.d,250000,420000))*T.MathUtils.smoothstep(Math.abs(earth.delta.y),29000,70000)
+    if(route){
+      const k=T.MathUtils.smoothstep(route.p,0,1)
+      diagram=route.diagram*(1-k)+(route.detail==='system'?k:0)
+      moonBoost=route.moonBoost*(1-k)+(route.detail==='earthMoon'?k:0)
+    }
+    moonPath.visible=moonBoost>.01
     if(moonPath.visible){
       const u=(1250+14*Math.log1p(earth.d))/earth.d
       moonPath.position.copy(earth.delta);moonPath.position.y+=mo.y

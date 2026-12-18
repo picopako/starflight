@@ -18,6 +18,24 @@ export const sites=[
   coords:Math.abs(lat).toFixed(3)+'°'+(lat<0?'S':'N')+'  '+Math.abs(lon).toFixed(3)+'°'+(lon<0?'W':'E')
 }))
 const pi=Math.PI,clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep
+export function lunarPoint(lat,lon){
+  lat=clamp(lat,-90,90)
+  lon=clamp(lon,-180,180)
+  const seed=Math.imul(Math.round((lat+90)*10000),73856093)^Math.imul(Math.round((lon+180)*10000),19349663)
+  return {id:'wild',custom:true,name:'自由着陆点',kind:'月面探测',lat,lon,seed,relief:1.4+((seed>>>0)%310)/100,
+    coords:Math.abs(lat).toFixed(3)+'°'+(lat<0?'S':'N')+'  '+Math.abs(lon).toFixed(3)+'°'+(lon<0?'W':'E'),
+    info:'点选月面路标查看方位与距离。环形山由此处的经纬度生成，重访时地形保持一致。'}
+}
+// Great-circle distance and initial bearing on the Moon, measured from north.
+export function signpost(from,to){
+  const a=from.lat*pi/180,b=to.lat*pi/180,l=(to.lon-from.lon)*pi/180
+  const y=Math.sin(l)*Math.cos(b),x=Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(l)
+  const km=1737*Math.atan2(Math.hypot(x,y),Math.sin(a)*Math.sin(b)+Math.cos(a)*Math.cos(b)*Math.cos(l))
+  const deg=(360+Math.atan2(y,x)*180/pi)%360
+  const dir=['北','东北','东','东南','南','西南','西','西北'][Math.round(deg/45)%8]
+  return {km,deg,text:km<.001?'当前地点':dir+' '+Math.round(deg)%360+'° · '+(km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km')}
+}
+
 const steel=0xb7b8b9,black=0x191c22,white=0xede9dc,grey=0x727983
 function hardware(site,rand){
   const {box,rod,ball,cyl,put,end}=parts()
@@ -225,9 +243,16 @@ function landscape(group,site,rand){
     const a=rand()*pi*2,r=2+rand()**2*28,d=22+r+rand()*114
     return [d*Math.sin(a),d*Math.cos(a),r]
   })
+  if(site.custom){
+    craters.push([-.5,-14,10.3],[21,2,8.7],[-17,6,6.9])
+    for(let i=0;i<22;i++){
+      const a=rand()*2*pi,r=1.9+5*rand(),d=13+r+rand()*47
+      craters.push([Math.sin(a)*d,Math.cos(a)*d,r])
+    }
+  }
   function height(x,z){
     const d=Math.hypot(x,z)
-    if(d<14)return 0
+    if(!site.custom&&d<14)return 0
     let h=.28*Math.sin(x*.43+z*.16)*Math.sin(z*.25)+.082*Math.sin(x*1.18-z*1.31)
     h+=site.relief*.47*Math.sin(x*.082)*Math.cos(z*.046)
     for(const [cx,cz,r] of craters){
@@ -236,7 +261,7 @@ function landscape(group,site,rand){
     }
     const a=Math.atan2(x,z),o=site.seed
     const peaks=1.7+.58*Math.sin(7*a+o)+.32*Math.cos(a*21)+.13*Math.cos(a*49+o)+.06*Math.cos(133*a)
-    return h*smooth(d,14,32)+site.relief*peaks*3.7*smooth(d,75+17*Math.sin(8*a),212+16*Math.sin(19*a))
+    return h*(site.custom?smooth(d,2,6):smooth(d,14,32))+site.relief*peaks*3.7*smooth(d,75+17*Math.sin(8*a),212+16*Math.sin(19*a))
   }
   const g=new T.PlaneGeometry(520,520,244,244).rotateX(-pi/2)
   const pos=g.attributes.position,colors=[]
@@ -294,7 +319,7 @@ export function lunarSurface(scene,renderer,site,mobile){
   const group=new T.Group()
   scene.add(group)
   const height=landscape(group,site,rand)
-  group.add(hardware(site,rand),tracks(site))
+  if(!site.custom)group.add(hardware(site,rand),tracks(site))
   const sun=new T.DirectionalLight(0xfff5e7,3.48)
   sun.position.set(-33,17,13)
   sun.castShadow=true
@@ -322,11 +347,11 @@ export function lunarSurface(scene,renderer,site,mobile){
     earth.rotation.set(.46,-.74,-.3)
     sky.add(earth)
   }
-  const eye=V(),previous=V(),start=site.china?10.9:site.rover?17:14
-  const state={site,altitude:0,speed:0,descent:0,eye,reset,update,dispose}
+  const eye=V(),previous=V(),start=site.custom?0:site.china?10.9:site.rover?17:14
+  const state={site,location:site,altitude:0,speed:0,descent:0,eye,reset,update,dispose}
   function reset(){
     state.descent=4
-    eye.set(site.china?1.8:site.rover?2.93:1.74,8,start+14)
+    eye.set(site.custom?0:site.china?1.8:site.rover?2.93:1.74,8,start+14)
     update(0,V(),1)
   }
   function update(dt,motion,rate){
@@ -335,18 +360,24 @@ export function lunarSurface(scene,renderer,site,mobile){
     if(state.descent){
       state.descent=Math.max(0,state.descent-dt)
       const t=smooth(state.descent,0,4)
-      eye.z=start+14*t;eye.y=1.64+6.36*t
+      eye.z=start+14*t;eye.y=1.64+(site.custom?22:6.36)*t
     }else{
       eye.addScaledVector(motion,dt*clamp(rate*1.9,.06,18)/Math.max(1,motion.length()))
       const dist=Math.hypot(eye.x,eye.z)
       if(dist>108){eye.x*=108/dist;eye.z*=108/dist}
       const hull=site.china?1.46:2.41
-      if(eye.y<(site.china?3.2:6.6)&&Math.hypot(eye.x,eye.z)<hull){
+      if(!site.custom&&eye.y<(site.china?3.2:6.6)&&Math.hypot(eye.x,eye.z)<hull){
         const a=Math.atan2(eye.z,eye.x)
         eye.x=Math.cos(a)*hull;eye.z=Math.sin(a)*hull
       }
       eye.y=clamp(eye.y,height(eye.x,eye.z)+1.64,52)
     }
+    // Local -Z is selenographic north and +X is east.
+    const lat=site.lat*pi/180,arc=Math.hypot(eye.x,eye.z-start)/1737000
+    const heading=Math.atan2(eye.x,start-eye.z)
+    const phi=Math.asin(clamp(Math.sin(lat)*Math.cos(arc)+Math.cos(lat)*Math.sin(arc)*Math.cos(heading),-1,1))
+    const lon=site.lon+Math.atan2(Math.sin(heading)*Math.sin(arc)*Math.cos(lat),Math.cos(arc)-Math.sin(lat)*Math.sin(phi))*180/pi
+    state.location={lat:phi*180/pi,lon:(lon+540)%360-180}
     state.altitude=eye.y-height(eye.x,eye.z)
     state.speed=dt?previous.distanceTo(eye)/dt/1000:0
     group.position.copy(eye).negate()

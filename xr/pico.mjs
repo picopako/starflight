@@ -48,17 +48,18 @@ export function installXR(T, renderer, scene, base, opts) {
   const viewer = vector(), forward = vector(), point = vector(), origin = vector(), facing = vector()
   let lastView
   const rot = new T.Quaternion(), up = new T.Vector3(0,1,0)
+  const pitchRot=new T.Quaternion(),rightAxis=vector().set(1,0,0)
   const palm = createPalmMenu(), focus = timer(), away = timer()
   const keys = new Map(), controllers=controllerMode()
   let controllerSelect=null
   const state = {
     head:vector(),look:vector(),orientation:new T.Quaternion(),rayOrigin:vector(),rayDirection:vector(),
     active:false, menu:false, x:0, y:0, drive:0, steer:0, thrust:0, aim:0, elevation:0,
-    action:false, pressed:false, grip:false, dt:0, source:'head', turn:0, begin, draw
+    action:false, pressed:false, grip:false, dt:0, source:'head', turn:0, pitch:0, begin, draw
   }
   state.openMenu=()=>{if(lastView)open(lastView)}
   let session, pending = false, last = 0, initPose = true, previous = false, blocked = false
-  let click = false, menuKey = false, snap = false, current = -1, activatedAt = -Infinity
+  let click = false, menuKey = false, pan = 0, tilt = 0, current = -1, activatedAt = -Infinity
   let wasEnabled, wasClear, reference, transient = null, xrTarget
   const entry = document.createElement('button')
   entry.type = 'button'
@@ -93,7 +94,7 @@ export function installXR(T, renderer, scene, base, opts) {
       reference = renderer.xr.getReferenceSpace()
       reference.addEventListener?.('reset', interrupt)
       initPose = true
-      state.turn = 0
+      state.turn = state.pitch = 0
       last = 0
       scene.add(rig)
       state.active = true
@@ -116,7 +117,8 @@ export function installXR(T, renderer, scene, base, opts) {
     state.x = state.y = state.drive = state.steer = state.thrust = 0
     state.action = state.pressed = state.grip = false
     blocked = true
-    state.primaryHeld = previous = menuKey = snap = click = false
+    state.primaryHeld = previous = menuKey = click = false
+    pan=tilt=0
     transient = null
     focus(null,0)
     away(null,0)
@@ -243,19 +245,22 @@ export function installXR(T, renderer, scene, base, opts) {
     target.map.needsUpdate=true
   }
   const count=tall?9:3
-  const actions = [...opts.actions,...Array(count-3).fill(['',()=>{}]), ['回正|Recenter',()=>{state.turn=0;initPose=true;close()}],
+  const actions = [...opts.actions,...Array(count-3).fill(['',()=>{}]), ['回正|Recenter',()=>{state.turn=state.pitch=0;initPose=true;close()}],
     ['收起|Close',close],['退出全空间|Exit VR',()=>session?.end()]]
   const buttons = actions.map(([text,run],i)=>({
     text:tr(text),run,x:split+36+(i%3)*364,y:tall?[106,246,520,660][Math.floor(i/3)]:i<3?116:372,w:352,h:tall?122:136
   }))
-  let paintKey=''
+  let paintKey='',chartMode=false
+  const chartX=split+176,chartY=91
   function paint(hit) {
     const page=opts.page?.()
     if(page)for(const [i,[name,run]] of page.actions.entries()){
       buttons[i].text=name
       buttons[i].run=run
     }
-    const key=hit+state.source+(page?.object?.id??'')+(page?.range??'')+(page?.title??'')+(page?.hint??'')+buttons.map(b=>b.text).join()
+    chartMode=!!page?.chart
+    center.m.visible=!chartMode
+    const key=String(page?.chart?.image.naturalWidth)+hit+state.source+(page?.object?.id??'')+(page?.range??'')+(page?.title??'')+(page?.hint??'')+buttons.map(b=>b.text).join()
     if(paintKey===key)return
     paintKey=key
     const c=pad.c
@@ -294,14 +299,26 @@ export function installXR(T, renderer, scene, base, opts) {
       c.fillText(line,70,y)
       text(state.source==='controller'?'扳机确认   ·   A / X 导航':'翻掌导航   ·   右捏推进',290,828,30,ink,452)
     }
+    if(page?.chart){
+      const {image,sites,point}=page.chart
+      if(image.naturalWidth)c.drawImage(image,chartX,chartY,800,400)
+      for(const s of [...sites,point]){
+        c.beginPath();c.arc(chartX+400+s.lon*800/360,chartY+200-s.lat*400/180,s===point?15:6,0,tau)
+        c.fillStyle=ink;c.strokeStyle='#ffcc68';c.lineWidth=5
+        if(s===point)c.stroke();else c.fill()
+      }
+    }
     for(const [i,b] of buttons.entries()){
+      if(chartMode&&i<6)continue
       if(!b.text)continue
       box(b.x,b.y,b.w,b.h,opts.sides===4?8:36,i===hit?ink:dark,i===hit?light:ink)
-      text(b.text,b.x+b.w/2,b.y+b.h/2,41,i===hit?dark:light,320)
+      const lines=b.text.split('\n')
+      text(lines[0],b.x+b.w/2,b.y+b.h/2-(lines[1]?21:0),41,i===hit?dark:light,320)
+      if(lines[1])text(lines[1],b.x+b.w/2,b.y+b.h/2+25,28,i===hit?dark:ink,329)
     }
     const mode={head:'头瞄|Head',gaze:'注视|Gaze',controller:'手柄|Controller',select:'点选|Select'}[state.source]
-    text(tr(mode)+'  ·  '+tr(state.source==='controller'?'扳机确认|Trigger to select':'停留 1 秒|Hold 1 s'),split+543,ph/2,33,ink,300)
-    text(tr('移出 1 秒收起|Aim away 1 s to hide'),split+901,ph/2,29,ink,358)
+    if(!chartMode)text(tr(mode)+'  ·  '+tr(state.source==='controller'?'扳机确认|Trigger to select':'停留 1 秒|Hold 1 s'),split+543,ph/2,33,ink,300)
+    if(!chartMode)text(tr('移出 1 秒收起|Aim away 1 s to hide'),split+901,ph/2,29,ink,358)
     const hint=page?.hint||tr(state.source==='controller'&&opts.controllerHint||opts.hint)
     if(page?.article)text('选择「飞往目标」启航   ·   从星图选择其他目的地',split+576,ph-72,31,ink,1030)
     else if(hint.length<=34)text(hint,split+576,ph-72,31,light,1050)
@@ -324,6 +341,10 @@ export function installXR(T, renderer, scene, base, opts) {
     if(target===seal) return point.lengthSq()<.0225 ? 6 : -2
     const x=(point.x/width+.5)*pw, y=(.5-point.y/height)*ph
     if(x<0 || y<0 || x>pw || y>ph)return -2
+    if(chartMode&&y<512){
+      state.mapX=(x-chartX)/800;state.mapY=(y-chartY)/400
+      return state.mapX>=0&&state.mapX<=1&&state.mapY>=0&&state.mapY<=1?0:-1
+    }
     return buttons.findIndex(b=>b.text&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
   }
   function place(target,pose,x,y,z) {
@@ -372,18 +393,17 @@ export function installXR(T, renderer, scene, base, opts) {
       opts.release?.()
     }
     let hands={},gaze,right=false,left=false,menu=false,trigger=false,inspect=false,grip=false
-    let sx=0,sy=0,spin=0
+    let sx=0,sy=0,spin=0,lift=0
     const target=state.menu?panel:seal
     if(pointer){
       trigger=!!pointer.buttons[0]?.pressed||selected
       inspect=!!pointer.buttons[5]?.pressed
-      const dual=sources.some(s=>isController(s)&&s.handedness==='left')
       for(const {s,buttons,axes} of active){
         menu ||= !!buttons[4]?.pressed
         grip ||= !!buttons[1]?.pressed
         if(axes.length>=2){
           const x=dead(axes[axes.length-2]),y=-dead(axes[axes.length-1])
-          if(s.handedness==='right'&&dual)spin=x
+          if(s.handedness==='right'){spin=x;lift=y}
           else {sx=x;sy=y}
         }
       }
@@ -422,6 +442,7 @@ export function installXR(T, renderer, scene, base, opts) {
       else if(tick.fire)open(pose)
     }else if(away(inside?null:'away',now).fire)close()
     else if(h>=0&&(pointer?confirm:tick.fire)){
+      opts.feedback?.()
       activatedAt=now
       buttons[h].run()
       if(h<count&&opts.dismiss?.())close()
@@ -457,12 +478,16 @@ export function installXR(T, renderer, scene, base, opts) {
       ring.m.quaternion.copy(view.orientation);progress(ring,hands.progress)
     }
     const free=!state.menu&&!blocked&&!inside&&!hands.anchor&&!menuPress
-    if(free&&Math.abs(spin)>.7&&!snap)state.turn-=Math.sign(spin)*Math.PI/6
-    snap=Math.abs(spin)>.42
+    const response=x=>Math.sign(x)*Math.pow(Math.max(0,(Math.abs(x)-.18)/.82),1.45)
+    const follow=1-Math.exp(-state.dt*14)
+    pan=free&&pointer?pan+(response(spin)-pan)*follow:0
+    tilt=free&&pointer?tilt+(response(lift)-tilt)*follow:0
+    state.turn-=pan*state.dt*1.25
+    state.pitch=T.MathUtils.clamp(state.pitch+tilt*state.dt*.91,-1.48,1.48)
     // The same rigid transform is used for rendering the two eyes, laser and cursor.
     base.getWorldDirection(facing)
     const yaw=Math.atan2(-facing.x,-facing.z)+state.turn
-    rot.setFromAxisAngle(up,yaw)
+    rot.setFromAxisAngle(up,yaw).multiply(pitchRot.setFromAxisAngle(rightAxis,state.pitch))
     rig.quaternion.copy(rot)
     rig.position.copy(base.position).sub(point.copy(origin).applyQuaternion(rot))
     state.orientation.copy(view.orientation).premultiply(rot)

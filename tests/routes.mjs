@@ -91,3 +91,17 @@ for(const id of ['jupiter','saturn','neptune']){
   const sun=byId.sun,diameter=2*Math.asin(sun.r*apparentScale(sun)/sun.d)*180/Math.PI
   assert(diameter>.4&&diameter<1.6,id+' solar diameter '+diameter)
 }
+
+// Sample the steering vector at the intended headset interval, including
+// routes crossing the Sun and detours out from behind the Moon.
+for(const [start,end] of [['mercury','venus'],['earth','moon'],['jupiter','titan'],['saturn','mars']]){
+  f.goto(byId[start]);f.cruise(20)
+  f.goto(byId[end])
+  const previous=f.route.u.clone()
+  while(f.route){
+    f.cruise(1/90)
+    assert(previous.angleTo(f.heading)<.08,start+' to '+end+' tangent jump')
+    previous.copy(f.heading)
+  }
+}
+console.log('Continuous flight tangents passed')

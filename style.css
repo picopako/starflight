@@ -104,3 +104,6 @@ p{line-height:1.9;color:#d4e2f2;user-select:text}
 .mission small{margin-top:5px}
 .mission:hover,.mission:focus{background:#144052}
 #message{max-width:90vw;white-space:normal}
+.lunarMap{cursor:crosshair}
+.lunarMap:after{position:absolute;content:"";pointer-events:none;left:var(--u);top:var(--v);transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid #ffce71;border-radius:50%;background:radial-gradient(circle,#ffce71 2px,transparent 3px);box-shadow:0 0 6px #151617}
+#choosePoint{color:#071924;background:var(--mint)}

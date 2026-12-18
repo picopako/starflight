@@ -89,3 +89,12 @@ https://www.lroc.im-ldi.com/images/637
 https://www.cnsa.gov.cn/n6758823/n6758838/c6807583/content.html
 太阳活动造型参考 · NASA Astronomy Picture of the Day
 https://science.nasa.gov/image-article/apod-2012-august-20-a-filament-across-the-sun/
+
+太阳活动的形态参考（程序生成，未嵌入下列影像）
+黑子本影与半影 · NASA APOD
+https://science.nasa.gov/image-article/apod-2005-february-16-sunspot-metamorphosis-from-bottom-to-top/
+双带耀斑 · NASA
+https://science.nasa.gov/wp-content/uploads/2023/04/Hertz.pdf#page=7
+太阳暗条喷发 · NASA APOD / SDO
+https://apod.nasa.gov/apod/ap120917.html
+背景音乐与音效使用 Web Audio 实时合成。
