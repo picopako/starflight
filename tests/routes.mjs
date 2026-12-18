@@ -50,3 +50,37 @@ for(const id of ['station','moon','jupiter','milky','voyager']){
   }
 }
 console.log('Earthrise and accelerating/braking speed profiles passed')
+
+const {clock,rates,stops,planets}=await import('../orbits.js')
+const initial=byId.earth.p.clone()
+clock.rate=0
+f.tick(10)
+assert.equal(byId.earth.p.distanceTo(initial),0)
+for(const n of rates){
+  clock.rate=n
+  const t=clock.time
+  f.tick(.5)
+  assert.equal(clock.time,t+.5*n)
+  for(const id of [...planets,'moon','io','titan']){
+    const b=byId[id]
+    assert.ok(Math.abs(b.p.distanceTo(b.orbit.center)-b.orbit.offset.length())<1e-5)
+  }
+}
+assert.ok(initial.distanceTo(byId.earth.p)>1e6)
+for(const [key,[,id,view]] of Object.entries(stops)){
+  const b=byId[id]
+  f.goto(b,view?key:false)
+  const t=clock.time
+  while(f.route){
+    f.tick(.05);f.cruise(.05)
+    for(const body of catalog)if(solid(body))assert(body.d>=body.r,key+' intersects '+body.id)
+  }
+  assert.equal(clock.time,t)
+  if(view)assert.ok(b.delta.clone().add(view()).length()<1e-5,key+' missed')
+  if(key==='cabin'){
+    assert.ok(f.cabin)
+    f.move(V(1,0,0),1,true)
+    assert.ok(f.cabin)
+  }
+}
+console.log('Orbital rates, moving anchors, overview and close encounters passed')

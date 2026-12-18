@@ -1,3 +1,4 @@
+import {clock,rates,stops} from './orbits.js'
 import * as T from 'three'
 import {catalog,byId,V,AU,LY,C,categories,distance} from './universe.js'
 import {itinerary,speedText,bearing,visor,phase} from './navigation.js'
@@ -76,6 +77,7 @@ window.onkeydown=e=>{
 window.onkeyup=e=>keys.delete(e.code)
 const icon=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>'
 const paths={
+ settings:'<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="7" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
  labels:'<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="9" r="1.4"/>',
  suit:'<path d="M4 19v-7a8 8 0 0 1 16 0v7l-3 2H7z"/><rect x="7" y="9" width="10" height="7" rx="3"/><path d="M2 11v5m20-5v5"/>',
  sound:'<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
@@ -97,6 +99,14 @@ function toggleLabels(){marking=!marking;$('labels').classList.toggle('active',m
 tool('labels','天体标注',toggleLabels,true)
 tool('suit','切换第一 / 第三人称 (V)',toggleSuit,true)
 tool('sound','太空氛围音',sound)
+tool('settings','飞行设置',()=>{
+  open('<small>SIMULATION</small><h2>飞行设置</h2><h3>天体运转倍率</h3><p>调节行星自转和公转。自动航行时锁定轨道，抵达后恢复。背包速度由主界面下方滑杆控制。</p><div class="quick">'+rates.map(n=>'<button data-rate="'+n+'">'+(n?'× '+n:'暂停')+'</button>').join('')+'</div><button class="secondary" id="body">切换第一人称身体显隐</button>')
+  const buttons=document.querySelectorAll('[data-rate]')
+  const set=n=>{clock.rate=n;buttons.forEach(b=>b.classList.toggle('chosen',Number(b.dataset.rate)===n))}
+  set(clock.rate)
+  buttons.forEach(b=>b.onclick=()=>set(Number(b.dataset.rate)))
+  $('body').onclick=()=>{camera.userData.hideBody=!camera.userData.hideBody;close()}
+})
 tool('help','操作指南',guide)
 tool('full','全屏',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>notify('当前浏览器不支持全屏')))
 $('atlas').innerHTML=icon(paths.map)+'星图导航'
@@ -128,10 +138,15 @@ function sound(){
 }
 function open(html){
   release();$('panel').hidden=false;$('content').innerHTML=html;$('panel').scrollTop=0
+  for(const el of document.querySelectorAll('[data-stop]'))el.onclick=()=>visit(el.dataset.stop)
 }
 function close(){$('panel').hidden=true}
+function visit(key){const [,id,end]=stops[key];goto(byId[id],end?key:false)}
+function shortcuts(keys){
+  return '<div class="quick">'+keys.map(k=>'<button data-stop="'+k+'">'+stops[k][0]+'</button>').join('')+'</div>'
+}
 function atlas(){
-  let html='<small>STAR ATLAS</small><h2>星图导航</h2>'
+  let html='<small>STAR ATLAS</small><h2>星图导航</h2>'+shortcuts(['cabin','system','earthMoon','rings','lab','arm','galaxy','core'])
   for(const [i,cat] of categories.entries()){
     html+='<h3>'+cat+'</h3>'
     for(const b of catalog.filter(b=>b.section===i)){
@@ -142,7 +157,7 @@ function atlas(){
   for(const el of document.querySelectorAll('.row'))el.onclick=()=>info(byId[el.dataset.id])
 }
 function info(b){
-  open('<button class="back">‹ 星图导航</button><small>'+b.kind+'</small><h2>'+b.name+'</h2><p>'+b.info+'</p><h3>距目标中心</h3>'+distance(b.d)+
+  open('<button class="back">‹ 星图导航</button><small>'+b.kind+'</small><h2>'+b.name+'</h2><p>'+b.info+'</p>'+shortcuts(detailKeys(b))+'<h3>距目标中心</h3>'+distance(b.d)+
     (solid(b)?'<h3>参考半径</h3>'+distance(b.r):'')+
     '<button id="go" class="primary">'+icon(paths.map)+'飞往'+b.name+'</button><button id="look" class="secondary">对准目标</button>')
   document.querySelector('.back').onclick=atlas
@@ -152,7 +167,7 @@ function info(b){
 function guide(){
   open(`<small>FLIGHT MANUAL</small><h2>操作指南</h2>
   <h3>自动漫游</h3><p>点击「自动漫游」出发，全空间可从控制面板开始。途中可以暂停、跳站或直接推动摇杆接管飞行。金色箭头指向当前目标。</p>
-  <h3>自由飞行</h3><p>拖动转向，W / S 前后飞，A / D 横移，Q 降 E 升。按住 Shift 加速，松开方向键悬停。触屏可按住推进，同时拖动画面转向。</p>
+  <h3>自由飞行</h3><p>右上角滑杆图标打开飞行设置，调节自转、公转或暂停天体。拖动转向，W / S 前后飞，A / D 横移，Q 降 E 升。按住 Shift 加速，松开方向键悬停。触屏可按住推进，同时拖动画面转向。</p>
   <p>滚轮或滑杆调节速度倍率。远离天体会自动加速，靠近时减速。速度可以超过光速。</p>
   <h3>探索与观察</h3><p>M 打开星图，点击标注查看介绍。空格中止自动航行，Home 返回天宫。V 切换人称，H 隐藏或恢复界面，F 显示帧率。旅途中可以随时接管方向。</p>
   <h3>全空间</h3><p>右手捏合沿视线飞，左手捏合选取标注。翻掌或注视右下角徽记一秒打开导航。手柄用摇杆飞行，扳机选择，侧握加速，A / X 打开导航。</p>
@@ -180,12 +195,13 @@ function nextStop(){
   const [id,hint,detail]=itinerary[++tour]
   const b=byId[id]
   $('journey').hidden=false;$('tour').hidden=true
-  $('stage').textContent=(tour+1)+' / '+itinerary.length+'　'+b.name
+  $('stage').textContent=(tour+1)+' / '+itinerary.length+'　'+(stops[detail]?.[0]||(detail===true?'旅行者金唱片':b.name))
   $('caption').textContent=hint
   $('skip').textContent=tour===itinerary.length-1?'完成':'下一站'
   $('pause').textContent='暂停'
   dwell=0
-  if(tour===0&&at===b&&b.d<.08&&!flight.route){
+  if(tour===0&&at===b&&b.d<.08&&!flight.route&&!flight.cabin){
+    $('special').replaceChildren();specialId=''
     selected=b;dwell=4
   }else goto(b,detail,true)
 }
@@ -236,13 +252,16 @@ let stats='',specialId=''
 function updateLocation(){
   const b=at
   $('region').textContent=categories[b.section]+'  /  '+b.kind
-  $('place').textContent=b.name
+  $('place').textContent=flight.cabin?'天和核心舱':b.name
   $('meta').textContent=(b.id==='station'?'轨道高度 '+distance(byId.earth.d-byId.earth.r):solid(b)?'距表面 '+distance(Math.max(0,b.d-b.r)):'距中心 '+distance(b.d))+(showStats?' · '+stats:'')
   if(!flight.route){
-    const id=tour<0&&b.d<b.r*9?b.id:''
+    const id=tour<0&&!flight.speed?(flight.cabin?'home':b.id):''
     if(specialId!==id){
       specialId=id
       $('special').replaceChildren()
+      if(id)for(const key of detailKeys(b)){
+        const el=document.createElement('button');el.textContent=stops[key][0];el.onclick=()=>visit(key);$('special').append(el)
+      }
       if(id==='voyager'||id==='tri'){
         const a=document.createElement('button');a.textContent=id==='tri'?'展开 / 收回智子':'查看金唱片 · 模拟通信'
         a.onclick=()=>feature(b);$('special').append(a)
@@ -251,31 +270,51 @@ function updateLocation(){
   }
 }
 
-let page='main',index=0,dismiss=false,aimed=null
-const change=p=>()=>{page=p}
+let page='main',index=0,dismiss=false,aimed=null,group=0,offset=0
+const show=p=>()=>{page=p}
+const choose=b=>()=>{index=catalog.indexOf(b);page='info'}
+const leave=fn=>()=>{dismiss=true;fn()}
+const jump=k=>[stops[k][0],leave(()=>visit(k))]
+const detailKeys=b=>({
+  station:[flight.cabin?'home':'cabin'],sun:['system','sun'],earth:['earthMoon','earth'],moon:['moon','earthMoon'],
+  tris:['lab','tris'],saturn:['rings','saturn'],jupiter:['jupiter'],milky:['core'],heic0506a:['arm']
+})[b.id]||[]
 function menu(){
-  const b=catalog[index],step=n=>()=>{index=(index+n+catalog.length)%catalog.length}
-  if(page==='groups'){
-    const section=b.section,next=n=>()=>{index=catalog.findIndex(item=>item.section===(section+n+categories.length)%categories.length)}
-    return {title:categories[section],hint:'选择目的地区域 · '+catalog.filter(item=>item.section===section).length+' 个地点',actions:[['上一区',next(-1)],['浏览地点',change('catalog')],['下一区',next(1)]]}
+  const b=catalog[index],pad=x=>Array.from({length:9},(_,i)=>x[i]||['',()=>{}])
+  const back=['主菜单',show('main')],map=['星图导航',show('groups')]
+  const manual=['操作帮助',show('help')],settings=['飞行设置',show('settings')]
+  const local=['本站介绍',choose(at)]
+  const here=at.id==='tri'?[['展开 / 收回',leave(()=>feature(at))]]:at.id==='voyager'?
+    [['近看唱片',leave(()=>feature(at))],['模拟通信',()=>ping()]]:detailKeys(at).map(jump)
+  const control=xr.source==='controller'
+  const help=control?'摇杆飞行 · 侧握加速 · 扳机选天体或推进 · A / X 开关星图':'翻掌一秒开星图 · 右捏飞行 · 左捏选取 · 注视按钮一秒确认'
+  const view=(title,hint,actions,article=false)=>({title,hint,actions:pad(actions),article})
+  if(page==='groups')return view('星图导航   /   '+catalog.length+' 个地点','点天体看介绍。俯瞰太阳系或地月公转时，请低头看轨道，打开飞行设置调节运转速度。',[
+    ...categories.map((name,i)=>[name,()=>{group=i;offset=0;page='catalog'}]),jump('system'),jump('galaxy'),jump('core'),back])
+  if(page==='catalog'){
+    const list=catalog.filter(x=>x.section===group)
+    return view(categories[group]+'  /  '+(1+offset/6)+' · '+Math.ceil(list.length/6),'点选任意地点查看完整介绍、距离和飞行选项。',[
+      ...pad(list.slice(offset,offset+6).map(x=>[x.name,choose(x)])).slice(0,6),map,
+      list.length>6?[offset?'上一页':'下一页',()=>{offset=offset?0:6}]:manual,back])
   }
-  const go=()=>{dismiss=true;page='main';goto(b)}
-  const back=['返回',change('main')]
-  if(page==='settings')return {title:'飞行设置',hint:'飞行中可以用摇杆或捏合接管方向',actions:[['调节速度',change('speed')],['附近互动',change('more')],back]}
-  if(tour>=0&&page==='main')return {title:'自动漫游  '+(tour+1)+' / '+itinerary.length,hint:itinerary[tour][1],actions:[
-    [paused?'继续':'暂停',()=>{pauseTour();dismiss=true}],['下一站',()=>{nextStop();dismiss=true}],['自由飞行',()=>{stop();dismiss=true}]]}
-  if(page==='catalog')return {title:b.name+'  ·  '+distance(b.d),hint:b.info.slice(0,34),actions:[['上一站',step(-1)],['查看详情',change('info')],['下一站',step(1)]]}
-  if(page==='info')return {title:b.name+'  /  '+b.kind,hint:b.info,actions:[['星图',change('catalog')],['飞往目标',go],back]}
-  if(page==='speed')return {title:'速度倍率 ×'+Number(flight.throttle.toPrecision(2)),hint:'远离天体自动加速 · 靠近自动减速',actions:[['÷ 10',() =>adjust(Number($('power').value)-1)],back,['× 10',()=>adjust(Number($('power').value)+1)]]}
-  if(page==='more')return {title:at.name,hint:at.id==='voyager'&&lastSignal||at.info,actions:[
-    at.id==='voyager'?['近看唱片',()=>{dismiss=true;feature(at)}]:at.id==='tri'?['智子实验',()=>{dismiss=true;feature(at)}]:[marking?'关闭标注':'开启标注',toggleLabels],
-    back,at.id==='voyager'?['模拟通信',()=>ping()]:['返回天宫',()=>{dismiss=true;goto(byId.station)}]]}
-  return {title:'星海漫游  /  '+at.name+'  ·  '+stats,hint:xr?.source==='controller'?'摇杆飞行 · 扳机查看 · 侧握加速':'右捏飞行 · 左捏查看 · 翻掌唤出导航',actions:[
-    ['浏览星图',()=>{index=catalog.indexOf(at);page='groups'}],[flight.route?'停止航行':'自动漫游',()=>{if(flight.route)stop();else nextStop();dismiss=true}],['飞行设置',change('settings')]]}
+  if(page==='info')return view(b.name+'  /  '+b.kind+'  ·  '+distance(b.d),b.info,[
+    ['飞往目标',leave(()=>goto(b))],map,back,...(b===at?here:detailKeys(b).map(jump))],true)
+  if(page==='settings')return view('天体运转  ×'+clock.rate+'    /    背包  ×'+Number(flight.throttle.toPrecision(2)),
+    '前两行调自转和公转，0 为暂停。底行单独调节背包推力。自动航行时锁定轨道，到站恢复。',[
+    ...rates.map(n=>[(n===clock.rate?'✓ ':'')+(n?'运转 ×'+n:'暂停运转'),()=>clock.rate=n]),
+    ['推力 ÷ 10',()=>adjust(Number($('power').value)-1)],['推力 × 10',()=>adjust(Number($('power').value)+1)],back])
+  if(page==='help')return view('操作帮助  /  '+(control?'手柄':'手势'),help+'。从星图选地点看介绍，抵达后再开面板进入近景。',[
+    map,local,settings,[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody],
+    [marking?'关闭标注':'开启标注',toggleLabels],back,jump('cabin'),jump('rings'),jump('lab')])
+  if(tour>=0)return view('自动漫游  '+(tour+1)+' / '+itinerary.length,itinerary[tour][1],[
+    [paused?'继续':'暂停',leave(pauseTour)],['下一站',leave(nextStop)],['自由飞行',leave(stop)],map,local,manual,...here])
+  return view('星图导航  /  '+(flight.cabin?'天和核心舱':at.name),at.id==='voyager'&&lastSignal||help,[
+    map,local,manual,here[0]||jump('system'),here[1]||jump('galaxy'),at.id==='milky'?jump('arm'):jump('core'),
+    [flight.route?'停止航行':'自动漫游',leave(flight.route?stop:nextStop)],settings,[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody]])
 }
 const gloves=createGloves()
 const xr=installXR(T,renderer,scene,camera,{
-  title:'星海漫游',gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
+  title:'星海漫游',atlas:true,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'右捏飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
   page:menu,menuOpen:()=>{page='main'},dismiss:()=>{const d=dismiss;dismiss=false;return d},
@@ -314,12 +353,32 @@ function markers(){
     b.wasShown=b.show
     b.show=false
   }
-  if(marking&&byId.voyager.d>.0025){
+  const quiet=xr.active&&xr.source==='controller'
+  if(quiet&&xr.trackingLabel&&!flight.speed&&!flight.cabin){
+    for(const b of catalog){
+      if(!b.obj?.visible||b.id==='milky'&&byId.sun.d<LY*18000)continue
+      dir.subVectors(b.obj.position,xr.rayOrigin)
+      const radius=b.obj.scale.x*(b.id==='station'||b.id==='voyager'?b.r*1000:1)
+      const forward=dir.dot(xr.rayDirection)
+      const off=dir.lengthSq()-forward*forward
+      if(forward<=0||off>radius*radius)continue
+      const near=forward-Math.sqrt(radius*radius-off)
+      if(near>0&&near<hit){aimed=b;hit=near}
+    }
+    if(aimed)hit=Math.min(3,hit)
+  }
+  if(!quiet&&marking&&!flight.cabin&&!flight.speed&&!flight.route&&byId.voyager.d>.0025){
     const overview=byId.sun.d>LY*14000
-    const list=overview?[selected,byId.sun,at,byId.hole,...catalog]:[selected,at,byId.moon,byId.sun,byId.earth,...catalog]
+    const list=overview?[selected,at,byId.hole,...catalog]:[selected,at,byId.moon,byId.sun,byId.earth,...catalog]
     inverse.copy(camera.quaternion).invert()
     for(const b of list){
-      if(!b||b.show||!b.d||seen.length>=9)continue
+      if(!b||b.show||!b.d||seen.length>=3)continue
+      if(overview&&b.id==='sun')continue
+      if(b===at&&b.d/b.r<1.45)continue
+      if(at===byId.station&&b!==at&&b.r/b.d<.04)continue
+      if((at.id==='tri'||at.id==='voyager')&&b!==at)continue
+      if(b===at&&at.id==='tri')continue
+      if(Math.abs(byId.sun.delta.y)>1.4e6&&byId.sun.d<8e7&&b!==byId.sun)continue
       if(b!==at&&b!==selected){
         if(overview&&b.section<4&&b.id!=='sun')continue
         if(b.id==='milky'&&b.d<b.r*.7)continue
@@ -333,7 +392,8 @@ function markers(){
       if(catalog.some(o=>o!==b&&solid(o)&&o.d<b.d&&o.r/o.d>.003&&
           o.delta.dot(dir)>Math.sqrt(Math.max(0,o.d*o.d-o.r*o.r))))continue
       if(xr.active){
-        if(b===at)dir.y+=.25
+        if(b!==selected&&b!==at&&dir.dot(xr.look)<.98)continue
+        if(b===at)dir.y+=.37
         dir.normalize()
         if(xr.menu||dir.dot(xr.look)<(b.wasShown?.28:.37))continue
         if(seen.some(v=>v.dot(dir)>(b.wasShown?.976:.97)))continue
@@ -349,10 +409,7 @@ function markers(){
         if(projected.z>=0)continue
         projected.applyMatrix4(camera.projectionMatrix)
         let x=innerWidth*(.5+projected.x*.5)+21,y=innerHeight*(.5-projected.y*.5)-48
-        if(overview&&b.id==='sun'){
-          b.tag.childNodes[1].textContent='太阳 · 猎户臂'
-          y+=45
-        }else if(b.id==='sun')b.tag.childNodes[1].textContent='太阳'
+
         if(b===at||b.d<b.r*5){
           x+=Math.min(106,innerWidth*.095);y-=Math.min(innerHeight*.185,innerHeight*b.r/b.d*.45)
         }
@@ -429,6 +486,7 @@ function frame(ms,frame){
   if(flying)flight.tick(dt)
   if(flying&&tour>=0&&!flight.route&&(dwell-=dt)<=0)nextStop()
   if(flight.route&&flying){
+    const {detail:view,yaw}=flight.route
     const arrival=flight.cruise(dt)
     if(!xr.active){
       const target=arrival||flight.route.target
@@ -442,13 +500,16 @@ function frame(ms,frame){
         if(arrival===byId.tri)arrival.obj.userData.start=now
       }
       $('path').hidden=true
-      camera.rotation.set(0,0,0)
+      camera.rotation.set(0,yaw,0)
+      if(!xr.active&&['system','earthMoon','rings','arm'].includes(view))camera.lookAt(at.delta)
     }
   }else if(flying)flight.move(motion,dt,xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight'))
-  if(!flight.route&&at.d>at.r*5&&at!==flight.nearest)at=flight.nearest
+  if(!flight.route&&flight.speed>0&&at.d>at.r*5&&at!==flight.nearest)at=flight.nearest
   const thrust=Number(flying&&flight.speed>0)
   if(engine&&engine.playing!==thrust){engine.playing=thrust;engine.gain.setTargetAtTime(thrust*.34,audio.currentTime,.09)}
   const warp=!flying?0:flight.route?Math.sin(flight.route.p*Math.PI)**2:thrust*(.26+.74*Math.min(1,Math.log1p(flight.speed/C)*.25))
+  gloves.group.visible=!camera.userData.hideBody&&!xr.menu
+  camera.userData.cabin=flight.cabin
   world.update(now,xr,gloves.group,dt,thrust,warp,flight.heading)
   for(const b of catalog)world.draw(b,now)
   if(!xr.active&&ms-lastLabels>45){markers();lastLabels=ms}

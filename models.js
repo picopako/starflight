@@ -167,6 +167,44 @@ export function suit(){
 
 export function voyager(texture){
   const {put,box,cyl,rod,end}=parts()
+  // Trussed boom, segmented instrument bus, ribbed reflector and feed assembly.
+  const foil=0xb38844,black=0x252839
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,x=Math.cos(a),y=Math.sin(a)
+    const dishPoint=r=>[r*x,.82+.523*r*r*.205-.852*r*y,.852*r*r*.205+.523*r*y]
+    rod(silver,.009,dishPoint(.16),dishPoint(.9))
+    rod(silver,.009,dishPoint(.9),dishPoint(1.84))
+    if(i%6===3)rod(silver,.025,dishPoint(1.80),[0,1.69,1.53])
+    box(i%3?foil:black,.216,.39,.076,.93*x,.038,.93*y,0,half-a)
+    for(let k=0;k<3;k++)box(silver,.17,.015,.02,.975*x,.22-k*.06,.975*y,0,half-a)
+    cyl(silver,.006,.01,.224*x,.05+.224*y,1.119,half)
+  }
+  put(new T.TorusGeometry(1.84,.026,8,88),silver,0,1.183,.592,1.02-half)
+  for(let i=0;i<4;i++)cyl(i%2?gold:black,.094-i*.01,.085,0,1.747+i*.046,1.624+i*.073,1.02)
+  for(let s of [-1,1]){
+    for(let j=0;j<3;j++){
+      const point=(i,k)=>[s*(.83+i*.21),.19*Math.sin(k*2.094),.19*Math.cos(k*2.094)]
+      for(let i=0;i<11;i++){
+        rod(silver,.012,point(i,j),point(i+1,j))
+        rod(foil,.011,point(i,j),point(i+1,j+1))
+      }
+      box(black,.24,.23,.31,s*3.54,.27-j*.195,.24)
+      cyl(silver,.09,.17,s*3.54,.27-j*.195,.45,half)
+      cyl(0x061029,.073,.018,s*3.54,.27-j*.195,.54,half)
+    }
+    for(let k=0;k<9;k++)box(k%2?silver:foil,.14,.022,.012,s*.345,-.155+k*.048,1.077)
+    for(let k=0;k<4;k++)rod(k%2?silver:gold,.007,[s*.46,.19-k*.027,1.02],[s*.675,-.26,.78])
+  }
+  for(let k=0;k<3;k++){
+    const x=-2.98-k*.49
+    cyl(black,.189,.46,x,0,0,0,0,half)
+    for(let i=0;i<10;i++)box(silver,.442,.025,.55,x,0,0,i*.314)
+  }
+  for(let i=0;i<32;i++){
+    const pt=(k,h)=>[-.7-k*.262,.23+k*.127+h*.074,-k*.0625]
+    rod(silver,.009,pt(i,1),pt(i+1,1))
+    rod(silver,.007,pt(i,i%2),pt(i+1,1-i%2))
+  }
   const dish=[]
   for(let k=0;k<24;k++)dish.push(new T.Vector2(k*.08,(k*.08)**2*.205))
   put(new T.LatheGeometry(dish,72),new T.MeshStandardMaterial({color:white,side:T.DoubleSide}),0,.82,0,1.02)
@@ -244,10 +282,10 @@ export function cabinSuit(){
     torso.position.copy(head)
     if(Math.hypot(look.x,look.z)>.15)torso.rotation.y=Math.atan2(-look.x,-look.z)
     const lean=T.MathUtils.smoothstep(-look.y,.32,.99)
-    const back=.345*lean
+    const back=.155+.25*lean
     torso.position.x+=back*Math.sin(torso.rotation.y)
     torso.position.z+=back*Math.cos(torso.rotation.y)
-    torso.rotation.x=.24+thrust*.085
+    torso.rotation.x=.085+thrust*.045
     torso.rotation.order='YXZ'
     torso.updateMatrixWorld(true)
     n=0
@@ -259,7 +297,7 @@ export function cabinSuit(){
         wrist.copy(glove.userData.wrist)
         torso.worldToLocal(glove.localToWorld(wrist))
       }else{
-        wrist.set(.323*s,-.39+thrust*.024,-.464-.16*lean)
+        wrist.set((.42+.135*lean)*s,-.60+thrust*.028,-.28+.125*lean)
         hands[i].position.copy(wrist);hands[i].position.z-=.04
         hands[i].rotation.set(-.18,s*.32,s*-.46)
       }
@@ -277,4 +315,110 @@ export function cabinSuit(){
   }
   const tempEnd=V()
   return torso
+}
+
+// A walkable interpretation of Tianhe. Model dimensions are in metres.
+export function cabin(){
+  const {box,put,rod,cyl,pad,end}=parts()
+  const blue=0x205496,lit=basic(0xe2faff),led=basic(0x3bfdd8)
+  const panel=new T.MeshBasicMaterial({map:canvasMap(512,320,c=>{
+    c.fillStyle='#062241';c.fillRect(0,0,512,320)
+    c.fillStyle='#1484c1';c.fillRect(0,0,512,52);c.fillStyle='white';c.font='bold 27px sans-serif'
+    c.fillText('天和  /  TIANGONG    ·    01',18,36)
+    for(let i=0;i<6;i++){
+      c.fillStyle=i%2?'#17456a':'#123657';c.fillRect(10,66+40*i,490,36)
+      c.fillStyle='#62ffe3';c.font='23px monospace'
+      c.fillText(['O₂    21.0 %','CO₂    0.04 %','TEMP  23.5 °C','CAB   101 kPa','ALT    410 km','LINK   ONLINE'][i],24,92+40*i)
+      for(let k=0;k<60;k++)c.fillRect(251+3.8*k,82+40*i+9*Math.sin(.26*k+i),3,3)
+    }
+  })})
+  const sign=new T.MeshBasicMaterial({map:canvasMap(512,100,c=>{
+    c.fillStyle='#132d54';c.fillRect(0,0,512,100);flag(c,15,12,110)
+    c.fillStyle='white';c.font='bold 42px sans-serif';c.fillText('天和   TIANHE',160,65)
+  })})
+  for(let side of [-1,1]){
+    box(white,.08,3.28,18,side*1.74,0,-3)
+    box(white,3.46,.08,18,0,side*1.61,-3)
+    for(const h of [-1,1]){
+      box(silver,.52,.54,18,side*1.49,h*1.37,-3,0,0,Math.PI/4)
+      box(h>0?lit:blue,.14,.06,18,side*1.12,h*1.394,-3,0,0,-side*h*.6)
+      rod(blue,.023,[side*1.19,h*1.11,6],[side*1.19,h*1.11,-12])
+    }
+    for(let i=0;i<10;i++){
+      const z=5-i*1.69
+      for(let j=0;j<3;j++){
+        const y=(j-1)*.76
+        box(i%3?white:0xd8e1e7,.14,.727,1.61,side*1.59,y,z)
+        box(j===1?blue:silver,.04,.045,1.61,side*1.50,y+.303,z)
+        box(dark,.024,.22,.4,side*1.495,y+.10,z-.42)
+        for(let k=0;k<5;k++)box(k===3?led:gold,.03,.049,.035,side*1.469,y+.12,z-.55+k*.062)
+        for(const d of [-1,1])box(blue,.06,.22,.04,side*1.46,y-.08,z+.45+d*.13)
+        box(blue,.05,.035,.27,side*1.43,y-.18,z+.45)
+      }
+      box(0xc7d3d9,2.16,.07,1.61,0,side*1.535,z)
+      for(let k=0;k<6;k++)box(silver,.012,.015,1.56,(k-2.5)*.33,side*1.49,z)
+      if(i%3===1){
+        pad(0xd4cbbb,.46,.59,.84,.068,side*1.28,-.64,z)
+        for(const a of [-1,1])box(white,.48,.60,.045,side*1.28,-.64,z+.22*a)
+      }
+      if(i%3===2){
+        box(dark,.58,.39,.04,side*1.17,.04,z,0,-side*.82)
+        put(new T.PlaneGeometry(.54,.35),panel,side*1.15,.04,z+.022,0,-side*.82)
+        box(silver,.59,.03,.34,side*1.04,-.19,z+.126,0,-side*.82)
+        for(let k=0;k<5;k++)box(dark,.50,.012,.032,side*(1.067-k*.028),-.168,z+.10+k*.027,0,-side*.82)
+      }
+      for(let j=0;j<2;j++)rod(j?blue:gold,.011,[side*1.27,1.04,z+.8],[side*1.42,.62+j*.08,z-.5])
+    }
+  }
+  for(const z of [5.68,-3.2,-11.6]){
+    for(const d of [-1,1]){
+      box(white,.64,3.2,.18,d*1.41,0,z)
+      box(white,2.42,.57,.18,0,d*1.37,z)
+    }
+    for(let j=0;j<4;j++)put(new T.TorusGeometry(1.05+j*.075,.061,8,56),[blue,white,silver,white][j],0,0,z)
+    for(let j=0;j<12;j++)cyl(dark,.034,.12,1.136*Math.cos(j*.524),1.136*Math.sin(j*.524),z+.055,half)
+    put(new T.PlaneGeometry(1.13,.219),sign,0,1.285,z+.16)
+  }
+  cyl(silver,1.7,.08,0,0,-11.81,half)
+  cyl(blue,.7,.09,0,0,-11.7,half)
+  cyl(dark,.6,.1,0,0,-11.64,half)
+  return end()
+}
+
+// Tripedal observers communicate with pulses in the translucent lamellae of their crowns.
+export function observer(tint){
+  const {put,ball,rod,end}=parts()
+  const armor=new T.MeshStandardMaterial({color:0x31576c,metalness:.53,roughness:.29})
+  const jade=basic(tint),shell=0x90bfc6
+  const tube=(pts,r,mat)=>put(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(x=>V(...x))),16,r,6,false),mat,0,0,0)
+  ball(armor,.057,.144,.052,0,.156,0)
+  for(let j=0;j<7;j++){
+    const y=.082+j*.024,r=.039+.022*Math.sin(j*.51)
+    ball(j%2?armor:shell,r,.012,r,0,y,0)
+    ball(jade,.008,.008,.008,0,y,r)
+  }
+  for(let i=0;i<3;i++){
+    const a=i*2.094-.4,x=Math.sin(a),z=Math.cos(a)
+    const path=[[0,.14,0],[x*.069,.102,z*.069],[x*.117,.049,z*.117],[x*.109,0,z*.109]]
+    tube(path,.014,armor)
+    ball(jade,.016,.012,.016,...path[2])
+    ball(shell,.023,.012,.026,...path[3])
+  }
+  for(const s of [-1,1]){
+    tube([[s*.024,.219,0],[s*.09,.234,0],[s*.123,.178,.086],[s*.106,.23,.156]],.009,shell)
+    for(let k=-1;k<=1;k++)tube([[s*.106,.23,.156],[s*(.105+k*.016),.262,.176],[s*(.09+k*.019),.27,.19]],.003,jade)
+  }
+  ball(armor,.089,.061,.058,0,.296,0)
+  for(let j=-1;j<=1;j++) {
+    ball(0x071020,.023,.026,.02,j*.042,.292,.049-Math.abs(j)*.007)
+    ball(jade,.012,.017,.013,j*.042,.293,.061-Math.abs(j)*.007)
+  }
+  for(let j=-5;j<=5;j++){
+    const a=j*.257,r=.122+.032*Math.cos(j*.87)
+    const x=Math.sin(a)*r,y=.298+Math.cos(a)*r
+    ball(j%2?armor:shell,.015,.073,.015,x*.68,.298+(y-.298)*.68,-.038,0,0,-a)
+    rod(jade,.0028,[x*.37,.298+(y-.298)*.37,-.014],[x,y,-.021])
+    ball(jade,.007,.009,.007,x,y,-.021)
+  }
+  return end()
 }

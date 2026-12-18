@@ -7,6 +7,7 @@ try {
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  p.on('requestfailed',r=>errors.push(r.url()))
   p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
   // Advance by one supported 50 ms simulation step per browser frame.
   await p.addInitScript(()=>{

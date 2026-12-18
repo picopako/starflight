@@ -191,7 +191,8 @@ export function installXR(T, renderer, scene, base, opts) {
   pin(seal,rim,0,0,.024)
   const badge = label(256,256,.145,.145,3)
   pin(seal,badge.m,0,0,.027)
-  const pad = label(1152,640,1.08,.60,1)
+  const tall=!!opts.atlas,ph=tall?912:640,height=ph*1.08/1152
+  const pad = label(1152,ph,1.08,height,1)
   pin(panel,pad.m,0,0,0)
   const cursor = label(192,192,.058,.058,9)
   const laser=new T.Line(new T.BufferGeometry().setFromPoints([vector(),vector()]),
@@ -241,10 +242,11 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     target.map.needsUpdate=true
   }
-  const actions = [...opts.actions, ['回正|Recenter',()=>{state.turn=0;initPose=true;close()}],
+  const count=tall?9:3
+  const actions = [...opts.actions,...Array(count-3).fill(['',()=>{}]), ['回正|Recenter',()=>{state.turn=0;initPose=true;close()}],
     ['收起|Close',close],['退出全空间|Exit VR',()=>session?.end()]]
   const buttons = actions.map(([text,run],i)=>({
-    text:tr(text),run,x:36+(i%3)*364,y:i<3?116:372,w:352,h:136
+    text:tr(text),run,x:36+(i%3)*364,y:tall?[106,246,520,660][Math.floor(i/3)]:i<3?116:372,w:352,h:tall?122:136
   }))
   let paintKey=''
   function paint(hit) {
@@ -257,7 +259,7 @@ export function installXR(T, renderer, scene, base, opts) {
     if(paintKey===key)return
     paintKey=key
     const c=pad.c
-    c.clearRect(0,0,1152,640)
+    c.clearRect(0,0,1152,ph)
     function box(x,y,w,h,r,bg,line){
       c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=bg;c.fill()
       c.lineWidth=4;c.strokeStyle=line;c.stroke()
@@ -266,21 +268,26 @@ export function installXR(T, renderer, scene, base, opts) {
       c.fillStyle=color;c.font='600 '+size+'px system-ui,sans-serif'
       c.textAlign='center';c.textBaseline='middle';c.fillText(str,x,y,max)
     }
-    box(6,6,1140,628,opts.sides===4?12:58,dark,ink)
+    box(6,6,1140,ph-12,opts.sides===4?12:58,dark,ink)
     text(page?.title||tr(opts.title),576,61,46,light,1000)
     for(const [i,b] of buttons.entries()){
+      if(!b.text)continue
       box(b.x,b.y,b.w,b.h,opts.sides===4?8:36,i===hit?ink:dark,i===hit?light:ink)
       text(b.text,b.x+b.w/2,b.y+b.h/2,41,i===hit?dark:light,320)
     }
     const mode={head:'头瞄|Head',gaze:'注视|Gaze',controller:'手柄|Controller',select:'点选|Select'}[state.source]
-    text(tr(mode)+'  ·  '+tr(state.source==='controller'?'扳机确认|Trigger to select':'停留 1 秒|Hold 1 s'),277,312,33,ink,470)
-    text(tr('移出 1 秒收起|Aim away 1 s to hide'),864,312,31,ink,466)
+    text(tr(mode)+'  ·  '+tr(state.source==='controller'?'扳机确认|Trigger to select':'停留 1 秒|Hold 1 s'),277,ph/2,33,ink,470)
+    text(tr('移出 1 秒收起|Aim away 1 s to hide'),864,ph/2,31,ink,466)
     const hint=page?.hint||tr(state.source==='controller'&&opts.controllerHint||opts.hint)
-    if(hint.length<=34)text(hint,576,568,31,light,1050)
+    if(page?.article){
+      const count=Math.ceil(hint.length/25),width=Math.ceil(hint.length/count)
+      for(let i=0;i<count;i++)text(hint.slice(i*width,(i+1)*width),576,546+i*43,36,light,1040)
+      text('选择「飞往目标」启航   ·   「星图导航」查看其他目的地',576,ph-72,31,ink,1030)
+    }else if(hint.length<=34)text(hint,576,ph-72,31,light,1050)
     else {
       const cut=Math.ceil(hint.length/2)
-      text(hint.slice(0,cut),576,548,29,light,1050)
-      text(hint.slice(cut),576,588,29,light,1050)
+      text(hint.slice(0,cut),576,ph-92,29,light,1050)
+      text(hint.slice(cut),576,ph-52,29,light,1050)
     }
     pad.map.needsUpdate=true
   }
@@ -294,9 +301,9 @@ export function installXR(T, renderer, scene, base, opts) {
     if(ray.z>=-.001 || local.z<=0) return -2
     point.copy(local).addScaledVector(ray,-local.z/ray.z)
     if(target===seal) return point.lengthSq()<.0225 ? 6 : -2
-    const x=(point.x/1.08+.5)*1152, y=(.5-point.y/.60)*640
-    if(x<0 || y<0 || x>1152 || y>640)return -2
-    return buttons.findIndex(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
+    const x=(point.x/1.08+.5)*1152, y=(.5-point.y/height)*ph
+    if(x<0 || y<0 || x>1152 || y>ph)return -2
+    return buttons.findIndex(b=>b.text&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
   }
   function place(target,pose,x,y,z) {
     target.quaternion.copy(pose.orientation)
@@ -395,7 +402,7 @@ export function installXR(T, renderer, scene, base, opts) {
     else if(h>=0&&(pointer?confirm:tick.fire)){
       activatedAt=now
       buttons[h].run()
-      if(h<3&&opts.dismiss?.())close()
+      if(h<count&&opts.dismiss?.())close()
       blocked=true
     }
     const hovering = target===(state.menu?panel:seal) && inside

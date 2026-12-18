@@ -23,7 +23,7 @@ try{
   await page.waitForSelector('#state:text("推进")')
   await page.keyboard.up('w')
   await page.waitForSelector('#state:text("悬停")')
-  await page.click('#markers button:has-text("太阳")')
+  await page.click('#markers button:has-text("天宫空间站")')
   await page.click('#look')
   await page.keyboard.press('Home')
   await page.waitForSelector('#path[hidden]',{state:'attached'})

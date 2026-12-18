@@ -1,4 +1,5 @@
 import {catalog,byId,V,LY} from './universe.js'
+import {advance,stops} from './orbits.js'
 import {MathUtils} from 'three'
 
 // From rest to peak velocity at the midpoint. The mirrored second half brakes to rest.
@@ -21,12 +22,8 @@ export class Flight {
   tick(dt){
     // Moving anchor keeps a metre-scale rendezvous stable at interstellar coordinates.
     byId.voyager.p.addScaledVector(outbound,dt)
-    if(this.anchor===byId.voyager)this.locate()
-    else {
-      const b=byId.voyager
-      b.delta.subVectors(b.p,this.anchor.p).sub(this.offset)
-      b.d=b.delta.length()
-    }
+    if(!this.route)advance(dt)
+    this.locate()
   }
   locate(){
     let best=Infinity
@@ -37,13 +34,25 @@ export class Flight {
       if(b.id==='milky'&&b.d<b.r*.75)continue
       if(gap<best){best=gap;this.nearest=b}
     }
+    this.cabin=byId.station.d<.014&&Math.abs(byId.station.delta.x)<.0017&&Math.abs(byId.station.delta.y)<.0017&&byId.station.delta.z>-.006
+    if(this.nearest.section===4&&this.nearest!==byId.hole)best=Math.max(best,this.nearest.r*.058)
     this.stepSpeed=Math.max(.00018,best*.26)*this.throttle
-    if(this.nearest.id==='voyager'||this.nearest.id==='station'||this.nearest.id==='tri'){
+    if(this.nearest===byId.saturn){
+      const b=byId.saturn
+      const height=Math.abs(b.delta.x*-.188+b.delta.y*.927+b.delta.z*.325)/b.r
+      const radial=Math.hypot(b.delta.x,b.delta.y,b.delta.z)/b.r
+      if(radial>1.14&&radial<2.39)this.stepSpeed*=.061+.939*MathUtils.smoothstep(height,.035,.31)
+    }
+    if(this.cabin)this.stepSpeed=.001*this.throttle
+    else if(this.nearest.id==='voyager'||this.nearest.id==='station'||this.nearest.id==='tri'){
       this.stepSpeed*=.52
     }
   }
   goto(target,detail=false){
-    const end=detail?V(0,.00005,.00169):V(0,0,target.r*target.view)
+    const end=stops[detail]?.[2]?.()??(detail===true?V(0,.00005,.00169):V(0,0,target.r*target.view))
+    // Approach the Moon from the Earth-facing composition even after its orbit advances.
+    const yaw=target.id==='moon'&&!detail?target.orbit.angle:0
+    if(yaw)end.applyAxisAngle(V(0,1,0),yaw)
     const D=target.d
 
     const span=Math.max(D,end.length())
@@ -70,7 +79,7 @@ export class Flight {
     const finalLeg=mid.clone().sub(target.delta).sub(end)
     const length=mid.length()+finalLeg.length()
     const orders=Math.log10(1+length/Math.min(start,end.length()))
-    this.route={target,end,mid,origin:this.anchor,from:this.offset.clone(),finalLeg,length,
+    this.route={detail,yaw,target,end,mid,origin:this.anchor,from:this.offset.clone(),finalLeg,length,
       split:mid.length()/(length||1),duration:MathUtils.clamp(3.1+orders*.36,3.1,10.5),p:0}
   }
   cruise(dt){
@@ -115,6 +124,11 @@ export class Flight {
       if(perp<edge*edge)length=Math.min(length,Math.max(0,forward-Math.sqrt(edge*edge-perp)))
     }
     this.offset.addScaledVector(dir,length)
+    if(this.cabin&&this.anchor===byId.station){
+      this.offset.x=MathUtils.clamp(this.offset.x,-.00108,.00108)
+      this.offset.y=MathUtils.clamp(this.offset.y,-.00108,.00108)
+      this.offset.z=Math.max(-.0105,this.offset.z)
+    }
     this.speed=length/(dt||1)
     this.locate()
   }

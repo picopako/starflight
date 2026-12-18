@@ -68,3 +68,6 @@ THE SOFTWARE.
 NASA, ESA, A. Simon (GSFC), M. Wong (UC Berkeley), and G. Orton (JPL-Caltech)
 https://esahubble.org/images/heic1522a/
 太阳高分辨率表面 — Solar System Scope，CC BY 4.0。运行时叠加光球纹理、磁活动与日冕效果。
+
+天和核心舱内部造型参考中国载人航天工程办公室《天和核心舱，在轨稳定运行五周年！》中的在轨工作照。舱内模型和屏幕图案为程序绘制，未使用原照片作为贴图。
+https://www.cmse.gov.cn/xwzx/202604/t20260429_57436.html

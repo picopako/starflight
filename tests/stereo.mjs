@@ -62,10 +62,10 @@ try{
     }))
   }
   await page.screenshot({path:'/tmp/sg-stereo.jpg'})
-  // Grip is below and to the right of the eyes. Point at the visible station label.
+  // Grip is below and to the right of the eyes. Select the station itself without a floating label.
   await page.evaluate(()=>{
     const position={x:.26,y:-.34,z:-.18}
-    const a=-.26,b=3*.25/Math.hypot(1,.25)+.34,c=-3/Math.hypot(1,.25)+.18
+    const a=-.26,b=.34,c=-3+.18
     const w=Math.hypot(a,b,c)-c,len=Math.hypot(a,b,w)
     window.handRay={position,orientation:{x:b/len,y:-a/len,z:0,w:w/len}}
     window.pad.gamepad.buttons[1].touched=true
@@ -86,6 +86,25 @@ try{
   await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=true)
   await page.waitForTimeout(500)
   await page.screenshot({path:'/tmp/sg-menu.jpg'})
+  const pick=async (col,row,title)=>{
+    await page.evaluate(([c,r])=>{
+      const x=(c-1)*364*1.08/1152,y=(456-[167,307,581][r])*1.08/1152
+      const w=Math.hypot(x,y,1.25)+1.25,d=Math.hypot(x,y,w)
+      window.handRay={position:{x:0,y:0,z:0},orientation:{x:y/d,y:-x/d,z:0,w:w/d}}
+      window.titles=[]
+      window.pad.gamepad.buttons[4].pressed=false
+    },[col,row])
+    await page.waitForTimeout(125)
+    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+    await page.waitForFunction(title=>window.titles.some(s=>s.includes(title)),title,{timeout:4000})
+    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
+  }
+  await pick(2,0,'操作帮助')
+  await pick(0,0,'36 个地点')
+  await page.screenshot({path:'/tmp/sf3/xr-map.jpg'})
+  await pick(1,1,'银河与河外')
+  await pick(1,0,'人马座 A*')
+  await page.screenshot({path:'/tmp/sf3/xr-detail.jpg'})
   await page.evaluate(()=>window.session.end())
   await page.waitForSelector('#hud:not([hidden])',{timeout:2000})
   assert.deepEqual(errors,[])

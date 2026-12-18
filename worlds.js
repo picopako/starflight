@@ -1,6 +1,7 @@
+import {clock,planets} from './orbits.js'
 import * as T from 'three'
 import {V,LY,orbitScale,orbitRadius,byId} from './universe.js'
-import {canvasMap,station,suit,voyager,cabinSuit} from './models.js'
+import {canvasMap,station,suit,voyager,cabinSuit,cabin,observer} from './models.js'
 
 const loader=new T.TextureLoader(), textures=new Map()
 // Keep faraway planets cheap and give nearby ones a surface while large maps stream in.
@@ -144,16 +145,105 @@ function sky(scene){
   return sky
 }
 
+// Level-of-detail shading in sphere space keeps the fine patterns continuous at the seam.
+const terrain=`
+  float hash3(vec3 p){
+    p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);
+  }
+  float rockNoise(vec3 p){
+    vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+    vec3 e=vec3(1,0,0);
+    return mix(mix(mix(hash3(i),hash3(i+e),f.x),mix(hash3(i+e.yxy),hash3(i+e+e.yxy),f.x),f.y),
+      mix(mix(hash3(i+e.yyx),hash3(i+e+e.yyx),f.x),mix(hash3(i+e.yzz+vec3(0,1,1)),hash3(i+1.),f.x),f.y),f.z);
+  }
+  float turbulence(vec3 q){
+    return .52*rockNoise(q)+.27*rockNoise(2.37*q)+.14*rockNoise(5.2*q)+.07*rockNoise(q*15.);
+  }
+  float crater(vec2 p){
+    p+=vec2(.27*sin(p.y*1.7),.34*sin(p.x*1.9));
+    vec2 cell=floor(p),s=fract(p)-.5;
+    float seed=hash3(vec3(cell,13));
+    s+=vec2(seed-.5,hash3(vec3(cell,4))-.5)*.26;
+    float d=length(s)/(.075+.226*seed);
+    float rim=1.-smoothstep(.01,.21,abs(d-.91));
+    return step(.32,hash3(vec3(cell,1)))*(rim*(.31-s.x*1.6)+(1.-smoothstep(.50,.96,d))*(-.29+2.8*s.x));
+  }
+`
+function ringField(g,ring,b){
+  const rand=random(129),geo=new T.IcosahedronGeometry(1,0)
+  const attr=geo.attributes.position
+  for(let i=0;i<attr.count;i++){
+    const p=V().fromBufferAttribute(attr,i)
+    attr.setXYZ(i,...p.multiplyScalar(.85+.28*Math.sin(p.x*16+p.y*4-p.z*5)))
+  }
+  geo.computeVertexNormals()
+  const debris=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true,roughness:.85}),16400)
+  const o=new T.Object3D(),color=new T.Color(),p=V(),v=V()
+  let used=0
+  const dust=[],cols=[]
+  for(let i=0;i<41000;i++){
+    const a=rand()*6.283,r=1.18+rand()*1.12
+    if(r>1.93&&r<2.01||Math.sin(r*122)>.83&&rand()<.8)continue
+    const z=(rand()+rand()-1)*.055
+    dust.push(r*Math.cos(a),r*Math.sin(a),z)
+    cols.push(.94,.87,.75)
+    if(i<debris.count){
+      const size=.0014+.015*rand()**6
+      o.position.set(r*Math.cos(a),r*Math.sin(a),z)
+      o.scale.set(size,size*(.54+rand()*.58),size*.83)
+      o.rotation.set(rand()*6,rand()*6,rand()*6)
+      o.updateMatrix();debris.setMatrixAt(used,o.matrix)
+      debris.setColorAt(used++,color.setHex(i%3?0xd9d3c9:0x8598ab).multiplyScalar(.46+rand()*.72))
+    }
+  }
+  // A second belt of much smaller fragments resolves as the viewer approaches.
+  debris.count=used
+  const rocks=new T.Group()
+  rocks.add(debris)
+  const grains=points(rocks,dust,cols,2.45)
+  ring.add(rocks)
+  return ()=>{
+    p.copy(b.delta).multiplyScalar(-1/b.r).applyAxisAngle(v.set(0,0,1),-.2).applyAxisAngle(v.set(1,0,0),1.24)
+    const gap=Math.hypot(p.z,Math.max(0,1.18-Math.hypot(p.x,p.y),Math.hypot(p.x,p.y)-2.3))
+    const proximity=1-T.MathUtils.smoothstep(gap,.035,.45)
+    rocks.visible=proximity>0
+    ring.material.uniforms.strength.value=1-proximity*.97
+    grains.material.opacity=.84*proximity
+    if(rocks.visible)rocks.rotation.z=clock.time*.006
+  }
+}
+function orbitLines(parent){
+  const vertices=[]
+  for(const id of planets){
+    const path=byId[id].orbit,rad=Math.hypot(path.offset.x,path.offset.z)/orbitScale
+    for(let i=0;i<192;i++)for(const k of [i,i+1]){
+      const a=k*Math.PI/96
+      vertices.push(rad*Math.cos(a),path.offset.y/orbitScale,rad*Math.sin(a))
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  const lines=new T.LineSegments(geo,new T.LineBasicMaterial({color:0x80c3ed,transparent:true,opacity:.43,depthWrite:false}))
+  parent.add(lines)
+  const orbit=new T.RingGeometry(.991,1.01,128)
+  const moon=new T.Mesh(orbit,new T.MeshBasicMaterial({side:T.DoubleSide,color:0xafdef4,transparent:true,opacity:.56,depthWrite:false}))
+  moon.rotation.x=-Math.PI/2
+  parent.add(moon)
+  return moon
+}
 function planet(g,b,mobile){
   const {id}=b,earth=id==='earth'
   const tint={haumea:0xffedd7,eris:0xe2edff,makemake:0xf4ab84,titan:0xffbb60}
   let day
-  if(id==='jupiter')day=texture('jupiter-opal.jpg')
+  if(id==='tris')day=map('mercury')
+  else if(id==='jupiter')day=texture('jupiter-opal.jpg')
   else if(earth)day=mobile?map('earth_daymap'):texture('8k_earth_daymap.jpg')
   else if(['io','europa','ganymede','callisto','ceres','titan','pluto'].includes(id))day=texture(id+'.webp')
   else day=map(({venus:'venus_atmosphere',haumea:'moon',makemake:'mercury',eris:'moon'})[id]||id)
-  const m=shader({day:{value:day},night:{value:earth?map('earth_nightmap'):null},clouds:{value:earth?(mobile?map('earth_clouds'):texture('clouds.webp')):null},
+  const m=shader({nearby:{value:0},moon:{value:id==='moon'},tris:{value:id==='tris'},day:{value:day},night:{value:earth?map('earth_nightmap'):null},clouds:{value:earth?(mobile?map('earth_clouds'):texture('clouds.webp')):null},
     tint:{value:new T.Color(tint[id]||0xffffff)},earth:{value:earth},saturn:{value:id==='saturn'},jupiter:{value:id==='jupiter'}},`
+    ${terrain}
+    uniform bool moon,tris; uniform float nearby;
     uniform sampler2D day,night,clouds;
     uniform bool earth,saturn,jupiter;
     uniform vec3 tint;
@@ -201,7 +291,44 @@ function planet(g,b,mobile){
         if(d>0.&&r>1.23&&r<2.26)sun*=.36;
       }
       vec3 lit=albedo*(vec3(.023,.033,.057)+1.32*pow(max(0.,sun),.73))+atmosphere;
-      gl_FragColor=vec4(lit,1.);
+      if(tris){
+        vec2 grid=abs(fract(uv*vec2(118.,57.))-.5);
+        float signal=pow(1.-min(grid.x,grid.y),35.);
+        float island=smoothstep(.39,.64,turbulence(normalize(N)*12.));
+        float node=1.-smoothstep(.02,.115,length(grid));
+        lit=vec3(.005,.027,.065)+albedo*vec3(.21,.7,.83)+
+          vec3(.04,1.,.85)*island*(signal*.56+node*2.)+vec3(.1,.48,1.)*pow(fresnel,2.1);
+        lit+=vec3(1.,.34,.055)*pow(.5+.5*sin(uv.x*80.+time*1.7+uv.y*33.),12.)*signal;
+      }
+      if(nearby>.001){
+        vec3 q=normalize(N);
+        vec3 local=vec3(cos(uv.x*6.283),sin(uv.x*6.283),uv.y*3.1416);
+        float f=turbulence(local*342.);
+        if(earth){
+          float height=turbulence(local*92.+f*1.6);
+          float shore=smoothstep(.016,.112,albedo.b-albedo.r);
+          float w=texture2D(clouds,uv+vec2(time*.00031,0.)).r;
+          vec3 water=vec3(.008,.046,.088)*(.2+f)*(.6+.4*sin(q.y*4300.+time+f*39.));
+          vec2 detailUV=uv*23.+.0016*vec2(f,height);
+          float banks=texture2D(clouds,detailUV).r;
+          float wisps=texture2D(clouds,uv*71.+.003*height).r;
+          float cover=smoothstep(.27,.87,1.15*sqrt(w)+.30*sqrt(banks)+.18*sqrt(wisps)+.57*(f-.53));
+          float foam=smoothstep(.52,.91,height+.29*banks+.2*f);
+          vec3 ground=mix(max(vec3(.007,.027,.05),albedo*(1.-.84*w))*(.42+.9*height),vec3(.004,.052,.143)+water,shore);
+          vec3 layer=mix(ground,vec3(.87,.92,1.)*(.51+.58*f+.33*foam),cover);
+          lit=mix(lit,layer*max(.02,sun)*1.43+atmosphere,.88*nearby);
+
+        }else if(moon){
+          float pits=crater(uv*vec2(124.,62.)+f*.21)+.57*crater(uv*vec2(598.,299.))+.33*crater(uv*vec2(1812.,906.));
+          lit*=max(.17,1.+nearby*(pits+(f-.5)*1.1));
+        }else if(jupiter||saturn){
+          vec3 bands=local*vec3(76.,76.,285.);
+          float billow=turbulence(bands+turbulence(local*37.)*12.+vec3(time*.19,f*2.,0.));
+          lit*=1.+nearby*(billow-.46)*1.23;
+          lit+=nearby*vec3(1.,.89,.69)*smoothstep(.55,.83,billow)*max(.08,sun)*.54;
+        }
+      }
+      gl_FragColor=vec4(max(vec3(0.),lit),1.);
       #include <colorspace_fragment>
     }`)
   m.transparent=false;m.depthTest=true;m.depthWrite=true;m.blending=T.NoBlending
@@ -223,6 +350,7 @@ function planet(g,b,mobile){
       }`,{...add,side:T.BackSide}))
     shell.scale.setScalar(1.021)
   }
+  let stones
   if(['saturn','uranus','haumea'].includes(id)){
     const wide=id==='saturn', r=wide?1.18:1.72, R=wide?2.3:1.86
     const geo=new T.RingGeometry(r,R,240,1),pos=geo.attributes.position
@@ -240,10 +368,15 @@ function planet(g,b,mobile){
         #include <colorspace_fragment>
       }`,{transparent:true,side:T.DoubleSide,depthWrite:false}))
     ring.rotation.x=-1.24
+    if(wide)stones=ringField(g,ring,b)
     g.rotation.z=id==='uranus'?1.33:.2
   }
   const start=body.rotation.y
-  g.userData.tick=t=>{body.rotation.y=start+(id==='jupiter'?.19*Math.sin(t*.035):t*(earth?.00042:.004))}
+  g.userData.tick=()=>{
+    m.uniforms.nearby.value=1-T.MathUtils.smoothstep(b.d/b.r,1.035,1.68)
+    body.rotation.y=start+clock.time*(id==='jupiter'?.022:earth?.014:id==='moon'?.003:.011)
+    stones?.()
+  }
 }
 
 function star(g,b){
@@ -253,9 +386,10 @@ function star(g,b){
   const glare=glow(g,0xffdfac,19,.59)
   const detail=solar?texture('sun-detail.jpg'):map('sun')
   if(solar){detail.wrapT=T.MirroredRepeatWrapping;g.userData.maps=[detail]}
-  const face=mesh(g,sphere,shader({pic:{value:detail},tint:{value:new T.Color(color)},solar:{value:solar}},`
+  const face=mesh(g,sphere,shader({closeUp:{value:0},pic:{value:detail},tint:{value:new T.Color(color)},solar:{value:solar}},`
     uniform sampler2D pic;
-    uniform vec3 tint;
+    ${terrain}
+    uniform float closeUp;uniform vec3 tint;
     uniform bool solar;
     float spot(vec2 uv,vec2 xy,float radius,float noise){
       vec2 v=(uv-xy)*vec2(1.75,1.)/radius;
@@ -273,6 +407,12 @@ function star(g,b){
         float medium=texture2D(pic,vec2(q.x*3.+.001*time,.5+.31*sin(q.y*8.+q.x*4.))).g;
         float grains=texture2D(pic,vec2(q.x*10.+medium*.0025,.5+.29*sin(q.y*25.+q.x*7.))).g;
         float flux=clamp(.47*convection.g+.31*medium+.38*grains,0.,1.);
+        if(closeUp>.001){
+          vec3 q3=normalize(N);
+          float plasma=turbulence(q3*204.+3.*medium+time*.15);
+          float ridge=abs(turbulence(q3*712.+plasma*4.)-.53);
+          flux+=closeUp*((plasma-.5)*.77+smoothstep(.04,.17,ridge)*.155);
+        }
         float activity=pow(convection.g,3.);
         float dark=spot(uv,vec2(.278,.575),.019,medium)*spot(uv,vec2(.29,.572),.009,grains)
           *spot(uv,vec2(.188,.431),.012,medium)*spot(uv,vec2(.18,.424),.006,grains)
@@ -325,7 +465,8 @@ function star(g,b){
   g.userData.tick=t=>{
     const near=b.d<b.r*19
     glare.visible=!near
-    face.rotation.y=.14*Math.sin(t*.026)
+    face.material.uniforms.closeUp.value=1-T.MathUtils.smoothstep(b.d/b.r,1.05,1.7)
+    face.rotation.y=.14*Math.sin(clock.time*.026)+clock.time*.004
     halo.lookAt(0,0,0)
     halo.scale.setScalar(1.9/Math.sqrt(Math.max(.04,1-(b.r/b.d)**2)))
     loops.visible=near
@@ -388,13 +529,29 @@ function galaxy(g,b){
     glow(g,0xffd6a2,.79,1.45);glow(g,0xffeda8,.24,1.3)
     const pin=glow(g,0xffb145,.092,2)
     pin.position.x=.52
-    g.rotation.x=-.58
+    const marker=mesh(g,new T.TorusGeometry(.026,.0024,6,36),new T.MeshBasicMaterial({color:0xffbd43}))
+    marker.position.x=.52
+    const caption=canvasMap(512,88,c=>{
+      c.fillStyle='#ffdc88';c.font='bold 54px system-ui';c.textAlign='center'
+      c.fillText('太阳 · 猎户臂',256,64)
+    })
+    const tag=new T.Sprite(new T.SpriteMaterial({map:caption,transparent:true,depthWrite:false}))
+    g.add(tag);tag.scale.set(.42,.073,1);tag.position.set(.52,.111,.05)
+    g.rotation.x=-.79
+    g.userData.tick=()=>{
+      const dist=byId.sun.d/LY
+      const gain=T.MathUtils.smoothstep(Math.log10(1+dist),1.1,4.63)
+      pin.visible=marker.visible=gain>.34
+      tag.visible=gain>.52&&!g.userData.quiet
+      for(const child of g.children)if(child.isPoints)child.material.opacity=(child.material.size>5?.19:1.7)*gain
+      for(const child of g.children)if(child.isSprite&&child!==tag&&child!==pin)child.visible=gain>.12
+    }
     return
   }
   const pic=texture(b.id+'.jpg')
-  const photo=mesh(g,plane,shader({pic:{value:pic},andromeda:{value:b.id==='m31'}},`
+  const photo=mesh(g,plane,shader({mixPhoto:{value:1},pic:{value:pic},andromeda:{value:b.id==='m31'}},`
     uniform sampler2D pic;
-    uniform bool andromeda;
+    uniform float mixPhoto; uniform bool andromeda;
     void paintSurface(){
       vec2 p=abs(vUv*2.-1.);
       float alpha=(1.-smoothstep(.44,1.,length(p*.89)))*(1.-smoothstep(.65,1.,max(p.x,p.y)));
@@ -404,7 +561,7 @@ function galaxy(g,b){
       float lum=dot(rgb,vec3(.23,.68,.09));
       float reveal=smoothstep(.002,.043,lum);
       rgb=max(vec3(0.),rgb-.002);
-      gl_FragColor=vec4(rgb*2.1,alpha*mix(.12,1.,reveal));
+      gl_FragColor=vec4(rgb*2.1,alpha*mixPhoto*mix(.12,1.,reveal));
       #include <colorspace_fragment>
     }`,{...add,side:T.DoubleSide}))
   const ratio=({m31:1,heic0506a:.694,heic0602a:.782,opo0328a:.56})[b.id]
@@ -415,7 +572,7 @@ function galaxy(g,b){
     c.canvas.width=c.canvas.height=256
     c.drawImage(pic.image,0,0,256,256)
     const pixels=c.getImageData(0,0,256,256).data
-    for(let i=0;i<54000;i++){
+    for(let i=0;i<196000;i++){
       const u=rand(),v=rand(),k=4*((u*256|0)+(v*256|0)*256)
       const edge=Math.hypot(u-.5,v-.5)
       if(edge>.47||rand()<Math.max(0,(edge-.30)*5.9))continue
@@ -423,7 +580,29 @@ function galaxy(g,b){
       pos.push((u-.5)*2.64,(.5-v)*2.64*ratio,(rand()+rand()-1)*.14)
       cols.push(pixels[k]/255,pixels[k+1]/255,pixels[k+2]/220)
     }
-    points(g,pos,cols,3.2).material.opacity=.75
+    const stars=points(g,pos,cols,3.2)
+    const clouds=points(g,pos.slice(0,18000),cols.slice(0,18000),20)
+    const nodes=points(g,pos.slice(0,4200),cols.slice(0,4200),7)
+    const starGeo=new T.IcosahedronGeometry(1,0)
+    const suns=new T.InstancedMesh(starGeo,new T.MeshBasicMaterial(),Math.min(1350,pos.length/3))
+    const o=new T.Object3D()
+    for(let k=0;k<suns.count;k++){
+      o.position.fromArray(pos,k*3)
+      o.scale.setScalar(.00024+.001*rand()**6);o.updateMatrix()
+      suns.setMatrixAt(k,o.matrix)
+      suns.setColorAt(k,new T.Color().fromArray(cols,k*3).multiplyScalar(2))
+    }
+    g.add(suns)
+    g.userData.tick=()=>{
+      const close=1-T.MathUtils.smoothstep(b.d/b.r,.82,2.21)
+      photo.material.uniforms.mixPhoto.value=1-close
+      photo.visible=close<1
+      stars.material.opacity=.68+close*1.7
+      clouds.material.opacity=.045+.23*close
+      clouds.material.size=18+65*close
+      nodes.material.opacity=close*1.65
+      suns.visible=close>.24
+    }
   }
   if(pic.image)build()
   else pic.onUpdate=()=>{pic.onUpdate=null;build()}
@@ -451,64 +630,87 @@ function belt(g){
   g.userData.tick=t=>field.rotation.y=t*.014
 }
 function laboratory(g){
-  const jade=new T.MeshStandardMaterial({color:0x284953,metalness:.63})
-  const light=new T.MeshBasicMaterial({color:0x60fff2}),purple=new T.MeshBasicMaterial({color:0xc2a6ff})
-  mesh(g,new T.CylinderGeometry(1.36,1,.11,8),jade).position.y=-.55
-  for(const r of [.34,.42,1.28]){
-    const band=mesh(g,new T.TorusGeometry(r,.006,6,72),light)
-    band.rotation.x=Math.PI/2;band.position.y=-.488
+  const rand=random(417),mist=glow(g,0x2764dc,3,.46)
+  mist.position.z=-.9
+  const city=new T.InstancedMesh(new T.CylinderGeometry(.04,.115,1,5),new T.MeshStandardMaterial({color:0x243658,metalness:.5}),320)
+  const o=new T.Object3D(),lines=[],cols=[]
+  for(let i=0;i<320;i++){
+    const x=(rand()-.5)*9,z=-.85-rand()*4,h=.24+rand()**2*1.1
+    o.position.set(x,h*.5-.69,z);o.scale.set(.47,h,.47);o.updateMatrix();city.setMatrixAt(i,o.matrix)
+    for(let k=0;k<6;k++){lines.push(x,h-.67-k*.031,z+.024);cols.push(.05,.72,.98)}
   }
-  for(let i=-1;i<=1;i++){
-    const x=i*.73,z=i===0?-.68:.12
-    const alien=new T.Group();g.add(alien);alien.position.set(x,-.49,z);alien.rotation.y=-i*1.4
-    const robe=mesh(alien,new T.ConeGeometry(.139,.53,6),jade)
-    robe.position.y=.25
-    const head=mesh(alien,new T.OctahedronGeometry(.124,1),purple)
-    head.position.y=.51;head.scale.y=1.65
-    for(let j=-1;j<=1;j++){
-      mesh(alien,new T.SphereGeometry(.025,8,6),light).position.set(j*.061,.5+Math.abs(j)*.032,.113)
-      const arm=mesh(alien,new T.CylinderGeometry(.007,.019,.25,5),light)
-      arm.position.set(j*.1,.29,.1);arm.rotation.x=1.15;arm.rotation.z=j*.55
-    }
-  }
-  const deck=mesh(g,new T.CylinderGeometry(.29,.36,.15,8),jade)
-  deck.position.y=-.41
-  const beam=mesh(g,new T.CylinderGeometry(.07,.26,.49,32,1,true),new T.MeshBasicMaterial({...add,color:0x36ffff,opacity:.1}))
-  beam.position.y=-.095
-  const orbit=new T.Group()
-  g.add(orbit);orbit.position.y=.16
+  g.add(city);points(g,lines,cols,4)
+  const jade=new T.MeshStandardMaterial({color:0x1c3449,metalness:.56,roughness:.31})
+  const light=new T.MeshBasicMaterial({color:0x44eee4}),gold=new T.MeshBasicMaterial({color:0xffbb66})
+  const deck=mesh(g,new T.CylinderGeometry(1.51,1.68,.14,48),jade)
+  deck.position.y=-.53
+  const scientists=[]
   for(let i=0;i<3;i++){
-    const axis=mesh(orbit,new T.TorusGeometry(.28,.002,4,56),i?light:purple)
-    axis.rotation.set(i*1.18,.8+i*.66,0)
-    mesh(axis,new T.SphereGeometry(.018,10,8),purple).position.x=.28
+    const s=observer([0x5ffff4,0xffb460,0x91acff][i])
+    s.position.set((i-1)*.72,-.46,i===1?-.49:.15)
+    s.scale.setScalar(i===1?1.73:1.55)
+    g.add(s);scientists.push(s)
   }
-  const orb=mesh(g,new T.IcosahedronGeometry(.1,2),light)
-  orb.position.y=.16
-  glow(orb,0x7afafa,.75)
-  const lattice=mesh(orb,new T.IcosahedronGeometry(.19,1),new T.MeshBasicMaterial({...add,color:0x56fcec,wireframe:true}))
-  const grid=mesh(g,new T.PlaneGeometry(1.36,1.35,48,48),shader({},`
+  for(let i=0;i<9;i++){
+    const tor=mesh(g,new T.TorusGeometry(.22+.144*i,.003,5,88),i%4?light:gold)
+    tor.rotation.x=1.571;tor.position.y=-.454
+  }
+  const emitter=mesh(g,new T.CylinderGeometry(.213,.34,.21,12),jade)
+  emitter.position.y=-.36
+  const beam=mesh(g,new T.CylinderGeometry(.018,.107,.51,32,1,true),new T.MeshBasicMaterial({...add,color:0x36ffff,opacity:.19}))
+  beam.position.y=.003
+  const orbit=new T.Group()
+  g.add(orbit);orbit.position.set(0,.19,.26)
+  for(let i=0;i<4;i++){
+    const axis=mesh(orbit,new T.TorusGeometry(.19+i*.035,.004,6,72),i%2?light:gold)
+    axis.rotation.set(i*1.18,.8+i*.66,0)
+    mesh(axis,new T.SphereGeometry(.018,10,8),gold).position.x=.19+i*.035
+  }
+  const orb=mesh(g,new T.IcosahedronGeometry(.081,2),gold)
+  orb.position.copy(orbit.position)
+  glow(orb,0xff903c,.85,1.5)
+  const lattice=mesh(orb,new T.IcosahedronGeometry(.133,1),new T.MeshBasicMaterial({...add,color:0x56fcec,wireframe:true}))
+  const foil=new T.Group()
+  g.add(foil);foil.position.set(0,.25,.44)
+  const film=shader({},`
     void paintSurface(){
-      vec2 p=vUv*26.;
-      vec2 f=abs(fract(p)-.5);
-      vec2 cell=floor(p);
-      float parity=step(.5,fract(sin(dot(cell,vec2(13.13,87.93)))*4375.));
-      float trace=abs(mix(f.x,f.y,parity)-.21);
-      float l=step(.47,max(f.x,f.y))+.9*(1.-smoothstep(.02,.065,trace))+.7*step(length(f-.21),.115);
-      gl_FragColor=vec4(.15,.84,1.,.08+l*.61*(.6+.4*sin(time+p.y*.49)));
-    }`,{...add,side:T.DoubleSide}))
-  grid.position.y=.31
+      vec2 uv=vUv*vec2(5.,33.);
+      vec2 q=fract(uv)-.5;
+      float code=fract(sin(dot(floor(uv),vec2(13.13,87.93)))*4375.);
+      if(code>.5)q.x=-q.x;
+      float d=min(length(q+.5),length(q-.5));
+      float trace=1.-smoothstep(.022,.064,abs(d-.5));
+      float pulse=pow(.5+.5*cos(uv.x*.4+uv.y*.75-time*3.),7.);
+      float via=1.-smoothstep(.035,.108,length(q));
+      float edge=step(.492,abs(vUv.x-.5))+step(.496,abs(vUv.y-.5));
+      vec3 c=mix(vec3(.025,.26,.53),vec3(.21,1.,.98),trace)+vec3(1.,.51,.02)*(pulse+via+edge);
+      gl_FragColor=vec4(c,.23+trace*.47+via+edge+pulse*.43);
+    }`,{...add,side:T.DoubleSide})
+  const leaves=[]
+  for(let j=0;j<12;j++)leaves.push(mesh(foil,new T.PlaneGeometry(.148,1.02),film))
   g.userData.tick=t=>{
-    const progress=Math.min(1,Math.max(0,(t-(g.userData.start??Infinity))/3))
-    orbit.rotation.y=t*.62;orbit.rotation.z=t*.19
-    orbit.visible=progress<.64
+    const progress=T.MathUtils.smoothstep(t-(g.userData.start??Infinity),0,4.8)
+    scientists.forEach((s,i)=>s.rotation.y=(1-i)*.71+.11*Math.sin(t*.91+i))
+    orbit.rotation.set(t*.51,t*.62,t*.19)
+    orbit.scale.setScalar(1-progress*.99)
     orb.rotation.y=t*.5;lattice.rotation.x=t
     orb.scale.setScalar(1-progress*.965)
-    grid.visible=progress>0
-    grid.scale.set(Math.min(1,progress*2),Math.max(.003,progress*2-1),1)
-    grid.rotation.y=.39*Math.sin(t*.52)
+    foil.visible=progress>0
+    foil.scale.y=Math.max(.001,Math.min(1,progress*3))
+    let x=0
+    const opening=Math.max(.01,(progress-.2)*1.25)
+    for(let i=0;i<6;i++){
+      const a=(1-opening)*1.56*(i%2?1:-1)+.12*Math.sin(t*1.4+i)
+      const dx=.074*Math.cos(a)
+      for(const sign of [-1,1]){
+        const p=leaves[sign===1?6+i:5-i]
+        p.rotation.y=a*sign
+        p.position.set(sign*(x+dx),0,-.074*Math.sin(a)-.02*i*opening)
+      }
+      x+=2*dx
+    }
   }
 }
-
 export function createWorld(scene,camera,mobile){
   const dome=sky(scene)
   const sun=new T.DirectionalLight(0xfff2dc,3.45)
@@ -520,7 +722,7 @@ export function createWorld(scene,camera,mobile){
   scene.add(body)
   const pilot=suit()
   camera.add(pilot)
-  pilot.scale.setScalar(.58)
+  pilot.scale.setScalar(.39)
   const jets=[-1,1].map(side=>{
     const jet=glow(pilot,0x45ceff,.5,1)
     jet.position.set(side*.3,-.34,.26)
@@ -534,6 +736,11 @@ export function createWorld(scene,camera,mobile){
   const flightAxis=V(0,0,-1)
   const macro=new T.Group()
   scene.add(macro)
+  const lunar=orbitLines(macro)
+  const moonPath=lunar.clone()
+  scene.add(moonPath)
+  let diagram=0
+  const vSize=V(),vPos=V()
   const rand=random(),pos=[],col=[]
   for(let i=0;i<4600;i++){
     const a=6.28*rand(),r=orbitRadius(2.1+1.18*rand())/orbitScale
@@ -542,7 +749,16 @@ export function createWorld(scene,camera,mobile){
   points(macro,pos,col,2.7)
   function load(b){
     const g=new T.Group()
-    if(b.id==='station')g.add(station())
+    if(b.id==='station'){
+      const outer=station()
+      let inner
+      g.add(outer)
+      g.userData.tick=()=>{
+        outer.visible=!camera.userData.cabin
+        if(!outer.visible&&!inner){inner=cabin();g.add(inner)}
+        if(inner)inner.visible=!outer.visible
+      }
+    }
     else if(b.id==='voyager')g.add(voyager(texture('record.jpg')))
     else if(b.id==='tri')laboratory(g)
     else if(b.id==='hole')blackHole(g)
@@ -554,9 +770,11 @@ export function createWorld(scene,camera,mobile){
   }
   // Release GPU copies after leaving a planet. Reuse the browser-cached image on return.
   const resident=new Map()
+  let quiet=false
   function draw(b,t){
     let {d,r,id}=b
-    const visible=(r/d>.0012 || (b.kind==='恒星'&&r/d>.00014)) && !(id==='milky'&&d<r*.06)
+    const illustrated=diagram>0&&(planets.includes(id)||id==='moon'||id==='sun')
+    const visible=!(diagram>.02&&!illustrated&&b.section<3)&&!(id==='milky'&&byId.sun.d<LY*12)&&(illustrated||(r/d>.0012 || (b.kind==='恒星'&&r/d>.00014)) && !(id==='milky'&&d<r*.06))
     if((b.section===4&&id!=='hole'&&r/d<.074)||!visible){if(b.obj)b.obj.visible=false;return}
     if(!b.obj)load(b)
     const g=b.obj
@@ -567,6 +785,17 @@ export function createWorld(scene,camera,mobile){
     const scale=Math.min(1000,(1250+14*Math.log1p(d))/Math.max(d,r))
     g.position.copy(b.delta).multiplyScalar(scale)
     g.scale.setScalar(scale*(id==='station'||id==='voyager'?.001:r))
+    if(id==='moon'&&moonPath.visible)g.scale.multiplyScalar(1.7)
+    if(illustrated){
+      const enlarged=({sun:.21,jupiter:.16,saturn:.105,earth:.076,moon:.03,venus:.074,mercury:.047,mars:.059,neptune:.109,uranus:.111})[id]
+      g.scale.lerp(vSize.setScalar(enlarged*macro.scale.x),diagram)
+      g.position.lerp(vPos.copy(b.delta).multiplyScalar(macro.scale.x/orbitScale),diagram)
+      if(id==='moon'){
+        vPos.subVectors(b.p,byId.earth.p);vPos.y=0
+        g.position.addScaledVector(vPos.normalize(),.177*macro.scale.x*diagram)
+      }
+    }
+    g.userData.quiet=quiet
     g.userData.tick?.(t)
   }
   let phase=0
@@ -575,7 +804,8 @@ export function createWorld(scene,camera,mobile){
     sharpen(b.obj.userData.maps)
   }
   return {draw,prepare,update(t,xr,gloves,dt,thrust,warp,heading){
-    body.visible=xr.active||!camera.userData.suit
+    quiet=xr.active&&xr.source==='controller'
+    body.visible=!camera.userData.hideBody&&!xr.menu&&(xr.active||!camera.userData.suit)
     if(body.visible)body.userData.pose(xr.active?xr.head:camera.position,
       xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust)
     trails.visible=warp>.012
@@ -605,6 +835,7 @@ export function createWorld(scene,camera,mobile){
     const d=byId.sun.d/orbitScale
     dome.visible=true
     const far=byId.sun.d>LY*90000
+    dome.children[0].material.color.setHex(0xabbffb).multiplyScalar(1-.91*T.MathUtils.smoothstep(byId.sun.d/LY,1000,38000))
     if(dome.userData.far!==far){
       dome.userData.far=far
       dome.children[0].visible=!far
@@ -613,16 +844,28 @@ export function createWorld(scene,camera,mobile){
         else l.visible=!far
       }
     }
-    macro.visible=d>2.75&&d<28
+    diagram=T.MathUtils.smoothstep(Math.abs(byId.sun.delta.y)/orbitScale,.32,2.9)*(1-T.MathUtils.smoothstep(d,16,38))
+    const earth=byId.earth,mo=byId.moon.orbit.offset
+    moonPath.visible=earth.d>48000&&earth.d<420000&&Math.abs(earth.delta.y)>29000
+    if(moonPath.visible){
+      const u=(1250+14*Math.log1p(earth.d))/earth.d
+      moonPath.position.copy(earth.delta);moonPath.position.y+=mo.y
+      moonPath.position.multiplyScalar(u)
+      moonPath.scale.setScalar(Math.hypot(mo.x,mo.z)*u)
+    }
+    macro.visible=diagram>.01
     if(macro.visible){
-      macro.scale.setScalar(1200/Math.max(d,4))
+      macro.scale.setScalar(1260/Math.max(d,3))
+      lunar.position.subVectors(byId.earth.p,byId.sun.p).divideScalar(orbitScale)
+      lunar.position.y+=byId.moon.orbit.offset.y/orbitScale
+      lunar.scale.setScalar(.186)
       macro.position.copy(byId.sun.delta).multiplyScalar(macro.scale.x/orbitScale)
     }
     const ratio=Math.min(1,camera.aspect/1.26)
-    pilot.position.set(-1.42*camera.aspect,-.644+.026*Math.sin(t*1.4),-3.6)
-    pilot.scale.setScalar(.58*ratio)
+    pilot.position.set(-1.42*camera.aspect,-.85+.026*Math.sin(t*1.4),-3.6)
+    pilot.scale.setScalar(.39*ratio)
     pilot.rotation.set(-.35-thrust*.44,.6,-.32+.045*Math.sin(t*.97))
-    pilot.visible=!xr.active&&camera.userData.suit
+    pilot.visible=!xr.active&&camera.userData.suit&&!camera.userData.cabin&&!thrust
     jets.forEach(j=>{j.scale.set(.38,.52+thrust*.82,1);j.material.opacity=.72+thrust*.95})
   }}
 }

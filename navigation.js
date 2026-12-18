@@ -6,18 +6,23 @@ export const itinerary=[
   ['station','从天宫出舱，沿太阳翼寻找地球的蓝色边缘。'],
   ['moon','越过月海，看看远处的蓝色地球。'],
   ['sun','注意日面上的黑子，以及边缘升起的日珥。'],
+  ['sun','向下看八大行星的轨道，地球外面的小圆环是月球的轨道。','system'],
   ['mars','赤道附近的深色裂谷横贯数千公里。'],
   ['belt','穿过火星和木星之间的岩石群。'],
   ['jupiter','云带之间的橙色漩涡就是大红斑。'],
   ['saturn','寻找土星环中的暗线，它叫卡西尼环缝。'],
+  ['saturn','进入环面，近处的冰岩和远处的细粒以不同速度掠过。','rings'],
   ['voyager','追上旅行者 1 号，与它并肩飞行。'],
   ['voyager','靠近金唱片，看看人类为星际来客留下的说明。',true],
-  ['tri','三颗太阳同时升起，观测者开始展开智子。'],
+  ['tris','光网沿三体星的山脊延伸，轨道实验场就在极地上空。'],
+  ['tri','观测者用光信号同步磁环，开始展开质子。'],
   ['milky','金色信标指向猎户臂上的太阳，银心就在前方。'],
   ['hole','背面的吸积盘被引力弯折，出现在黑洞上方。'],
   ['m31','离开银河系，穿过仙女座星系的蓝色星环。'],
   ['heic0506a','循着旋臂，找找涡状星系旁的小伴星系。'],
+  ['heic0506a','进入旋臂，向身后看也能看到近处的星团。','arm'],
   ['opo0328a','从侧面看，草帽星系有一条狭长的尘埃带。'],
+  ['station','穿过圆形舱门，看看天和核心舱的设备柜和工作台。','cabin'],
   ['station','回到天宫。现在可以自由飞行，重新拜访喜欢的地方。']
 ]
 export function speedText(v){
@@ -52,7 +57,7 @@ export function visor(scene){
   group.add(strip,arrow)
   let last='',due=0
   return function update(time,xr,flight,target,tour,paused){
-    group.visible=xr.active&&!xr.menu
+    group.visible=xr.active&&!xr.menu&&xr.source!=='controller'&&(tour>=0||!!flight.route)
     if(!group.visible)return
     group.position.copy(xr.head)
     group.quaternion.copy(xr.orientation)
