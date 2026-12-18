@@ -16,7 +16,7 @@ export function createGloves(){
   })
   const color=new T.Color(),pose=new T.Object3D(),up=new T.Vector3(0,1,0)
   const a=new T.Vector3(),b=a.clone(),dir=a.clone(),wrist=a.clone(),toward=a.clone()
-  function draw(frame,reference,sources,controllers){
+  function draw(frame,reference,sources,controllers,viewer){
     for(const hand of hands)hand.visible=false
     for(const input of controllers||sources){
       const src=controllers?input.s:input
@@ -58,13 +58,14 @@ export function createGloves(){
         toward.set(0,.6,-.8).applyQuaternion(pose.quaternion)
         wrist.copy(pose.position).addScaledVector(toward,-.053)
       }
+      if(viewer&&wrist.distanceToSquared(viewer)<.20**2)continue
       pose.quaternion.setFromUnitVectors(up,toward)
       pose.position.copy(wrist).addScaledVector(toward,-.065)
       put(0xe8edf4,.058,.105,.058)
       pose.position.copy(wrist)
       put(0x3a4b5d,.055,.026,.055)
       pose.position.addScaledVector(toward,-.024)
-      put(0xc92c21,.058,.015,.058)
+      put(0x64768c,.054,.013,.054)
       if(!hand.userData.wrist)hand.userData.wrist=new T.Vector3()
       hand.userData.wrist.copy(wrist)
       hand.count=count;hand.visible=true

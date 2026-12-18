@@ -29,7 +29,7 @@ try {
       if(state==='减速')everMoving=true
       if(last!==stage){
         last=stage
-        stages.push(stage)
+        stages.push(stage);console.log(stage)
       }
       await new Promise(requestAnimationFrame)
     }
@@ -37,7 +37,7 @@ try {
     return stages
   })
   assert.equal(names.length,itinerary.length)
-  assert.equal(await p.innerText('#place'),'天宫空间站')
+  assert.equal(await p.innerText('#place'),'宇宙的尽头')
   assert.deepEqual(errors,[])
   console.log('Full guided route passed',names)
 }finally{await browser.close()}

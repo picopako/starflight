@@ -111,7 +111,7 @@ export const lensShader=`
     float beam=clamp(1.+.28*dot(cross(tangent,axis),normal),.64,1.38);
     float rim=b/critical;
     float width=max(.001,fwidth(rim));
-    float escape=smoothstep(1.-width*.55,1.+width*.55,rim);
+    float escape=c<0.?1.:smoothstep(1.-width*.55,1.+width*.55,rim);
     vec3 skyRay=cos(limit)*axis+sin(limit)*tangent;
     vec3 col=background(skyRay)*escape;
     float lod=clamp(log2(max(1.,width*118.)),0.,3.);
@@ -132,6 +132,8 @@ export const lensShader=`
     float haze=exp(-height*3.6)+.2*exp(-height*1.4);
     col+=warm*beam*.18*haze*exp(-.48*rim);
     col+=warm*(exp(-abs(rim-1.22)*5.)*.13+.54*haze*exp(-.82*rim))*smoothstep(.35,1.7,rim);
+    // Captured rays never reveal the sky or far disk. Keep foreground
+    // emission where the ray meets the disk before falling in.
     col=vec3(1.)-exp(-1.16*col);
     gl_FragColor=vec4(col,1.-smoothstep(7.9,11.9,c>0.?d*sn:d));
     #include <colorspace_fragment>

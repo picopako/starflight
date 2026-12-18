@@ -1,55 +1,45 @@
+import {language,t as translate,story} from './locales.js'
 import * as T from 'three'
 import {V,LY,C,distance} from './universe.js'
 import {canvasMap} from './models.js'
 
-export const itinerary=[
-  ['station','从天宫出舱，沿太阳翼寻找地球的蓝色边缘。'],
-  ['moon','越过月海，看看远处的蓝色地球。'],
-  ['sun','注意日面上的黑子，以及边缘升起的日珥。'],
-  ['sun','向下看八大行星的轨道，地球外面的小圆环是月球的轨道。','system'],
-  ['mars','赤道附近的深色裂谷横贯数千公里。'],
-  ['belt','穿过火星和木星之间的岩石群。'],
-  ['jupiter','云带之间的橙色漩涡就是大红斑。'],
-  ['saturn','寻找土星环中的暗线，它叫卡西尼环缝。'],
-  ['saturn','进入环面，近处的冰岩和远处的细粒以不同速度掠过。','rings'],
-  ['voyager','追上旅行者 1 号，与它并肩飞行。'],
-  ['voyager','靠近金唱片，看看人类为星际来客留下的说明。',true],
-  ['tris','光网沿三体星的山脊延伸，轨道实验场就在极地上空。'],
-  ['tri','观测者用光信号同步磁环，开始展开质子。'],
-  ['milky','金色信标指向猎户臂上的太阳，银心就在前方。'],
-  ['hole','吸积盘背面发出的光绕过黑洞，在轮廓上下形成亮弧。'],
-  ['m31','离开银河系，穿过仙女座星系的蓝色星环。'],
-  ['heic0506a','循着旋臂，找找涡状星系旁的小伴星系。'],
-  ['heic0506a','进入旋臂，向身后看也能看到近处的星团。','arm'],
-  ['opo0328a','从侧面看，草帽星系有一条狭长的尘埃带。'],
-  ['station','左边是植物培养架，右侧是管线接头。穿过舱门可到生活区。','cabin'],
-  ['station','回到天宫。现在可以自由飞行，重新拜访喜欢的地方。']
+// Destination, chapter, approach narration, on-site narration, view, dwell time.
+const route=[
+ ['station','天宫出舱','欢迎登上星际航班。','从地球的蓝色边缘出发。前方亮着青色灯环的地方是天和舱门。'],
+ ['station','天和核心舱','穿过对接口，我们要进入航天员的家。','左侧是植物培养架，右侧是软管接头。穿过圆形舱门就是生活区。','cabin',9],
+ ['moon','月海与地球','跨过地月之间的黑暗，下一站是月球轨道。','深色的月海是凝固的熔岩平原。找找月球旁那颗蓝色的地球。'],
+ ['moon','静海 · 阿波罗 11 号','我们将降落在静海。1969 年，人类在这里第一次踏上月球。','沿金色登月舱的舷梯向下看，第一批靴印就留在这一带。','a11',13],
+ ['moon','雨海 · 玉兔号','飞越月海，前往嫦娥三号的着陆点。','沿两排车辙找找玉兔号。它从嫦娥三号的坡道驶上月面。','ce3',13],
+ ['moon','回望 · 月面地出','留在雨海，望向远处的山脊。','想象地球从山后升起。这是艺术演示，雨海的地球通常悬在高处。','rise',11],
+ ['sun','太阳活动区','朝太阳靠近。明亮的光球上，有些地方比周围暗。','黑子比周围冷。看太阳边缘，炽热的气体沿磁场拱起又落下。','activeSun',10],
+ ['sun','俯瞰太阳系','我们正在离开黄道面，把太阳系收入眼底。','沿轨道由内向外看。绕着地球转的小圆环是月球的轨道。','system'],
+ ['mercury','水星','从最靠近太阳的行星开始。','陨石撞击留下的环形山，在水星稀薄的大气下保存了很久。'],
+ ['venus','金星','前方的金色世界有一层厚厚的云。','我们看到的是云顶。金星的自转方向与地球相反。'],
+ ['earth','地球','离开金星，回到我们最熟悉的蓝色星球。','看白云下的海洋。等我们追上旅行者，整颗地球会缩成一个光点。'],
+ ['mars','火星峡谷','下一站是火星。红色的尘埃下藏着一道巨大的伤痕。','赤道附近的水手峡谷横跨数千公里。'],
+ ['belt','小行星带','穿过火星与木星之间的岩石群。','这些碎块来自太阳系形成的早期。这里为游览放大了岩石的密度。'],
+ ['jupiter','木星风暴','前方的气态巨行星能装下一千多个地球。','云带间的红色漩涡是一场持续了数百年的巨大风暴。'],
+ ['saturn','土星环缝','远看像一整张唱片的土星环，其实有无数条细环。','注意环上那条深色弧线，它叫卡西尼环缝。'],
+ ['saturn','穿越冰环','现在降低高度，看看光环由什么组成。','近处的冰岩和远处的细粒以不同速度掠过。','rings'],
+ ['uranus','天王星','接下来是一颗几乎躺着自转的冰巨星。','沿细环观察它倾斜的自转轴。天王星的一个季节长达二十多年。'],
+ ['neptune','海王星','现在抵达八大行星中最外侧的一颗。','蓝色云层之下是剧烈的大气运动，风速可超过音速。'],
+ ['pluto','冥王星','越过海王星，进入柯伊伯带。','在这颗矮行星上找找心形的汤博区，左半边是广阔的氮冰平原。'],
+ ['voyager','旅行者 1 号','加速追赶一艘在 1977 年离开地球的飞船。','我们已与旅行者并肩飞行。它的高增益天线仍朝向遥远的家园。'],
+ ['voyager','金唱片','随船出发的还有地球上的声音、音乐和问候。','唱片封套上刻着播放说明。谁会是下一位听众？',true],
+ ['voyager','回望 · 暗淡蓝点','让我们调出旅行者 1 号在 1990 年拍下的照片。','光束里那个不到一个像素的蓝点，就是地球。我们都曾在那里。','pale',13],
+ ['tris','三颗太阳','进入虚构的三体世界。先停在远处，看看三颗恒星如何相互牵引。','它们交替靠近、分离。试着追踪其中一颗，猜猜它下一次转向。','suns',15],
+ ['tris','三体星','向下靠近三体星，寻找极地上空的实验场。','光网沿山脊延伸，观测者正在同步磁环。'],
+ ['tri','智子实验场','前方是质子展开实验。请留意中央的发光球。','抬头看，光网正在越过天顶，包裹整颗三体星。','lab',13],
+ ['milky','寻找太阳','回望银河系。刚刚启程的地方，已经小到只剩一个光点。','金色信标指向猎户臂上的太阳。下一站就在银河系的明亮中心。'],
+ ['hole','银心黑洞','我们正驶向人马座 A*。留意星光如何绕过中央的阴影。','吸积盘背面发出的光绕过黑洞，在轮廓上下形成亮弧。',false,10],
+ ['m31','仙女座星系','从仙女座出发的光，要走约两百五十万年才能到达地球。','穿过明亮的蓝色星环，我们已来到银河系之外。'],
+ ['heic0506a','涡状星系','下一站是一对相互牵引的星系。','循着旋臂，找找涡状星系旁的小伴星系。'],
+ ['heic0506a','深入旋臂','现在穿进旋臂，蓝色区域聚集着年轻的恒星。','向身后看，星团已将我们包围。','arm'],
+ ['opo0328a','草帽星系','接下来，从侧面接近一个星系。','那条狭长的尘埃带遮住了部分星光，勾勒出草帽的轮廓。'],
+ ['horizon','宇宙的尽头','我们能看到的最远处，会是宇宙的边缘吗？','光来得及抵达的范围是观测边界。接下来是三种空间形态的猜想。',false,34]
 ]
-// Approach narration and on-site observation cues are separate, so the
-// traveller can read the destination before its details become visible.
-export const guidebook=[
-  ['天宫出舱','欢迎登上星际航班。我们从离地几百公里的天宫出发。'],
-  ['月海与地球','第一段航程跨过地月之间的黑暗。月海是凝固的熔岩平原。'],
-  ['太阳活动区','接下来靠近太阳。暗色的黑子周围，磁场正在积蓄能量。'],
-  ['俯瞰太阳系','我们正离开黄道面，把整个太阳系收入眼底。'],
-  ['火星峡谷','下一站是火星。红色的尘埃下藏着一条巨大的伤痕。'],
-  ['小行星带','前方是太阳系早期遗留下来的岩石。留意从两侧掠过的碎块。'],
-  ['木星风暴','接下来会看到一场持续了数百年的风暴。'],
-  ['土星环缝','远看像一整张唱片的土星环，由无数条细环组成。'],
-  ['穿越冰环','现在降低高度，看看组成光环的冰粒和岩块。'],
-  ['追上旅行者','我们正追赶一艘在 1977 年离开地球的飞船。'],
-  ['金唱片','随船出发的还有地球上的声音、音乐与问候。'],
-  ['三体星','航线进入虚构世界。三颗太阳在这里轮流照亮天空。'],
-  ['智子实验场','请留意中央的发光球。它即将展开，覆盖整片天空。'],
-  ['寻找太阳','回望银河系。刚刚启程的地方，已经小到只剩一个光点。'],
-  ['银心黑洞','我们正驶向人马座 A*。留意星光如何绕过中央的阴影。'],
-  ['仙女座星系','从仙女座出发的光，要走约两百五十万年才能到达地球。'],
-  ['涡状星系','下一站是一对相互牵引的星系。看一看它们相接的地方。'],
-  ['深入旋臂','现在穿进旋臂，明亮的蓝色区域聚集着年轻的恒星。'],
-  ['草帽星系','沿着近乎侧面的方向接近星系，尘埃带会遮住部分星光。'],
-  ['天和核心舱','返航时我们会进入天宫，看看航天员日常生活的地方。'],
-  ['返回天宫','旅程即将结束。你可以随时从行程目录重访任何一站。']
-]
+export const itinerary=route.map(([id,,,hint,detail=false,seconds=7],i)=>[id,story(i,hint),detail,seconds])
+export const guidebook=route.map(([,title,pre])=>[translate(title),language.startsWith('zh')?translate(pre):translate('下一站 · ')+translate(title)])
 export function speedText(v){
   if(v>LY)return Number((v/LY).toPrecision(3))+' 光年/s'
   if(v>C)return Number((v/C).toPrecision(3)).toLocaleString('en-US')+' c'
@@ -75,47 +65,51 @@ export function visor(scene){
   scene.add(group)
   const material={transparent:true,depthTest:false,depthWrite:false}
   const strip=new T.Mesh(new T.PlaneGeometry(1.12,.254),new T.MeshBasicMaterial({...material,map:paint}))
-  strip.position.set(0,-.355,-1.62)
+  strip.position.set(0,-.62,-1.62)
+  strip.rotation.x=-.365
   strip.renderOrder=8090
   const arrow=new T.Mesh(new T.ConeGeometry(.023,.07,4),new T.MeshBasicMaterial({...material,color:0xffc26b}))
   arrow.renderOrder=8091
   group.add(strip,arrow)
   let last='',due=0
-  return function update(time,xr,flight,target,tour,paused){
-    group.visible=xr.active&&!xr.menu&&(tour>=0||xr.source!=='controller'&&!!flight.route)
+  return function update(time,xr,flight,target,tour,paused,caption,shortcut){
+    group.visible=xr.active&&!xr.menu&&(tour>=0||!!shortcut||xr.source!=='controller'&&!!flight.route)
     if(!group.visible)return
     group.position.copy(xr.head)
     group.quaternion.copy(xr.orientation)
     const {angle,behind,aligned}=bearing(target.delta,xr.orientation)
     strip.scale.setScalar(tour>=0?1.22:1)
-    arrow.visible=!aligned&&tour<0
+    arrow.visible=!aligned&&tour<0&&!shortcut
     arrow.rotation.z=-angle
     arrow.position.set(.53*Math.sin(angle),.37*Math.cos(angle),-1.35)
     if(time<due)return
     due=time+.16
     const yaw=(Math.round(Math.atan2(xr.look.x,-xr.look.z)*180/Math.PI)+360)%360
-    const line=tour>=0?'星际漫游   '+String(tour+1).padStart(2,'0')+' / '+itinerary.length+'     '+guidebook[tour][0]+'   ·   '+(paused?'已暂停':flight.route?'前往途中':'到站观景'):target.name+(behind?' · 身后':'')+'    '+yaw+'°   '+(paused?'暂停':phase(flight))+'  '+speedText(paused?0:flight.speed)
-    const hint=tour>=0?(paused?'在控制面选择继续或换站，推进即可自由飞行':flight.route?guidebook[tour][1]:itinerary[tour][1]):flight.route?'距目标 '+distance(target.d):
-      xr.source==='controller'?'扳机前进  ·  B / Y 查看  ·  A / X 导航':'右捏飞行  ·  左捏选取  ·  翻掌导航'
-    const key=line+hint
+    const line=shortcut?'星际漫游  ·  旅程已中断':tour>=0?'星际漫游   '+String(tour+1).padStart(2,'0')+' / '+itinerary.length+'     '+guidebook[tour][0]+'   ·   '+(paused?'已暂停':flight.route?'前往途中':'到站观景'):target.name+(behind?' · 身后':'')+'    '+yaw+'°   '+(paused?'暂停':phase(flight))+'  '+speedText(paused?0:flight.speed)
+    const hint=shortcut||(tour>=0?(paused?'在控制面选择继续或换站，推进即可自由飞行':caption):flight.route?'距目标 '+distance(target.d):
+      xr.source==='controller'?'扳机前进  ·  B / Y 查看  ·  A / X 导航':'右捏飞行  ·  左捏选取  ·  翻掌导航')
+    const title=translate(line),subtitle=caption===hint?hint:translate(hint)
+    const key=title+subtitle
     if(key===last)return
     last=key
     ctx.clearRect(0,0,1024,232)
     ctx.font='500 46px system-ui'
-    const wrap=ctx.measureText(hint).width>944
+    const wrap=ctx.measureText(subtitle).width>944
     const top=wrap?0:28
-    ctx.fillStyle='#031423e3'
+    ctx.fillStyle='#03142358'
     ctx.beginPath();ctx.roundRect(0,top,1024,232-2*top,32);ctx.fill()
+    ctx.shadowBlur=6;ctx.shadowColor='#000';ctx.shadowOffsetY=2
     ctx.textAlign='center';ctx.fillStyle='#9fffe7';ctx.font='600 39px system-ui'
-    ctx.fillText(line,512,top+56,954)
+    ctx.fillText(title,512,top+56,954)
     ctx.fillStyle='#f5fbff';ctx.font='500 46px system-ui'
     if(wrap){
-      let cut=Math.ceil(hint.length/2)
-      for(let i=cut-3;i<=cut+3;i++)if('。！？，、'.includes(hint[i])){cut=i+1;break}
-      if('。！？，、'.includes(hint[cut]))cut++
-      ctx.fillText(hint.slice(0,cut),512,127,952)
-      ctx.fillText(hint.slice(cut),512,188,952)
-    }else ctx.fillText(hint,512,155,952)
+      let cut=Math.ceil(subtitle.length/2)
+      for(let i=cut-3;i<=cut+3;i++)if('。！？，、 '.includes(subtitle[i])){cut=i+1;break}
+      if('。！？，、'.includes(subtitle[cut]))cut++
+      ctx.fillText(subtitle.slice(0,cut),512,127,952)
+      ctx.fillText(subtitle.slice(cut),512,188,952)
+    }else ctx.fillText(subtitle,512,155,952)
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0
     paint.needsUpdate=true
   }
 }

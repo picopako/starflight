@@ -17,7 +17,7 @@ try{
  await page.click('#settings');await page.click('[data-rate="0"]');await page.click('#close')
  const shot=async id=>page.screenshot({path:'/tmp/'+id+'.jpg',quality:89})
  await page.click('#atlas')
- assert.equal(await page.locator('.row').count(),36)
+ assert.equal(await page.locator('.row').count(),37)
  await shot('atlas')
  await page.click('#close')
  for(const id of process.argv.slice(2)){
@@ -64,7 +64,7 @@ try{
      console.log(id,'changed pixels',Math.round(changed*1000)/10+'%')
    }
    if(id==='voyager'){
-     await page.click('#special button')
+     await page.click('#special button:last-child')
      await page.click('#zoom')
      await page.waitForSelector('#path[hidden]',{state:'attached'})
      await page.waitForTimeout(300)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {catalog,byId,V} from '../universe.js'
 import {apparentScale} from '../orbits.js'
-import {Flight,solid} from '../flight.js'
+import {Flight,solid,port} from '../flight.js'
 const f=new Flight()
 let count=0
 for(const a of catalog)for(const b of catalog){
@@ -111,3 +111,19 @@ for(const [start,end] of [['mercury','venus'],['earth','moon'],['jupiter','titan
   }
 }
 console.log('Continuous flight tangents passed')
+
+const pilot=new Flight()
+let boarded
+for(let i=0;i<1200&&!boarded;i++)boarded=pilot.move(port.clone().sub(pilot.offset).normalize(),.01,true)
+assert.equal(boarded,'board')
+pilot.goto(byId.station,'cabin');pilot.cruise(20)
+assert(pilot.cabin)
+pilot.goto(byId.tris,'suns');pilot.cruise(20)
+const span=()=>byId.alpha.delta.distanceTo(byId.beta.delta)
+const start=span()
+for(let i=0;i<900;i++){
+  pilot.tick(.016)
+  for(const id of ['alpha','beta','proxima'])assert(byId[id].delta.z<0,id+' behind pilot')
+}
+assert(Math.abs(start-span())>start*.01)
+console.log('Direct docking and changing triple-star separation passed')

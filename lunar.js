@@ -1,3 +1,4 @@
+import {language,t as translate} from './locales.js'
 import * as T from 'three'
 import {V} from './universe.js'
 import {canvasMap,parts} from './models.js'
@@ -32,8 +33,9 @@ export function signpost(from,to){
   const y=Math.sin(l)*Math.cos(b),x=Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(l)
   const km=1737*Math.atan2(Math.hypot(x,y),Math.sin(a)*Math.sin(b)+Math.cos(a)*Math.cos(b)*Math.cos(l))
   const deg=(360+Math.atan2(y,x)*180/pi)%360
-  const dir=['北','东北','东','东南','南','西南','西','西北'][Math.round(deg/45)%8]
-  return {km,deg,text:km<.001?'当前地点':dir+' '+Math.round(deg)%360+'° · '+(km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km')}
+  const compass=language.startsWith('zh')?['北','东北','东','东南','南','西南','西','西北']:['N','NE','E','SE','S','SW','W','NW']
+  const dir=compass[Math.round(deg/45)%8]
+  return {km,deg,text:km<.001?translate('当前地点'):dir+' '+Math.round(deg)%360+'° · '+(km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km')}
 }
 
 const steel=0xb7b8b9,black=0x191c22,white=0xede9dc,grey=0x727983
@@ -339,17 +341,26 @@ export function lunarSurface(scene,renderer,site,mobile){
   g.setAttribute('position',new T.Float32BufferAttribute(stars,3))
   sky.add(new T.Points(g,new T.PointsMaterial({color:0x8188a1,size:1.1,sizeAttenuation:false})))
   const elevation=Math.asin(Math.cos(site.lat*pi/180)*Math.cos(site.lon*pi/180))
+  let earth
   if(elevation>0){
     const map=new T.TextureLoader().load('./maps/2k_earth_daymap.jpg')
     map.colorSpace=T.SRGBColorSpace
-    const earth=new T.Mesh(new T.SphereGeometry(28,48,32),new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x748ebe}))
+    earth=new T.Mesh(new T.SphereGeometry(28,48,32),new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x748ebe}))
     earth.position.set(.35*Math.cos(elevation),Math.sin(elevation),-.94*Math.cos(elevation)).setLength(1580)
     earth.rotation.set(.46,-.74,-.3)
     sky.add(earth)
   }
   const eye=V(),previous=V(),start=site.custom?0:site.china?10.9:site.rover?17:14
   const state={site,location:site,altitude:0,speed:0,descent:0,eye,reset,update,dispose}
+  // A deliberately time-compressed, imaginary earthrise above the rover.
+  state.earthrise=t=>{
+    if(!earth)return
+    const a=-.04+.32*smooth(t,0,9)
+    earth.position.set(-.24,Math.sin(a),-Math.cos(a)).setLength(1580)
+    earth.scale.setScalar(1.52)
+  }
   function reset(){
+    if(earth){earth.scale.setScalar(1);earth.position.set(.35*Math.cos(elevation),Math.sin(elevation),-.94*Math.cos(elevation)).setLength(1580)}
     state.descent=4
     eye.set(site.custom?0:site.china?1.8:site.rover?2.93:1.74,8,start+14)
     update(0,V(),1)
@@ -362,6 +373,11 @@ export function lunarSurface(scene,renderer,site,mobile){
       const t=smooth(state.descent,0,4)
       eye.z=start+14*t;eye.y=1.64+(site.custom?22:6.36)*t
     }else{
+      if(state.guided&&motion.lengthSq()===0){
+        const k=smooth(state.guided,4,10)
+        eye.z=start-(site.china?2.25:5.7)*k
+        eye.x=site.china?1.8+1.06*k:1.74-1.96*k
+      }
       eye.addScaledVector(motion,dt*clamp(rate*1.9,.06,18)/Math.max(1,motion.length()))
       const dist=Math.hypot(eye.x,eye.z)
       if(dist>108){eye.x*=108/dist;eye.z*=108/dist}

@@ -106,3 +106,13 @@ https://github.com/sirxemic/Interstellar
 Eric Bruneton · A Real-time High-quality Black Hole Shader
 https://ebruneton.github.io/black_hole_shader/
 本作自行计算无自旋黑洞的光路，使用项目已有的天空和太阳纹理生成视觉效果。
+
+回望地球 · 旅行者 1 号（1990 年 2 月 14 日）
+NASA/JPL-Caltech · Pale Blue Dot Revisited · PIA23645 (2020)
+https://science.nasa.gov/resource/voyager-pale-blue-dot-download/
+https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia23/pia23645/PIA23645.jpg
+玉兔号地点的地出是艺术演示。
+
+可观测视界与空间形态 · 终章为假说的视觉类比
+https://science.nasa.gov/science-research/astrophysics/electromagnetic-spectrum/january-29-2015-astronomers-travel-time-and-space-light/
+https://arxiv.org/abs/1502.01593

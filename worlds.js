@@ -1,3 +1,4 @@
+import {t as translate} from './locales.js'
 import {lightPaths,lensShader} from './blackhole.js'
 import {weather,auroras,prominences} from './activity.js'
 import {asteroidBelt,ringField} from './rocks.js'
@@ -490,7 +491,14 @@ function blackHole(g){
     {transparent:true,side:T.BackSide,depthWrite:false}))
   lens.scale.setScalar(12.1)
   lens.renderOrder=80
-  g.userData.tick=()=>{unit.value=g.scale.x}
+  g.userData.tick=()=>{
+    unit.value=g.scale.x
+    // Keep the ray proxy inside the camera frustum even at the collision
+    // boundary. Only the proxy moves. The lens still uses the real centre.
+    const extent=Math.min(12.1*unit.value,3200)
+    lens.scale.setScalar(extent/unit.value)
+    lens.position.copy(g.position).multiplyScalar((extent/(12.1*unit.value)-1)/unit.value)
+  }
 }
 // A separate, illustrative deep field. Position is a reversible function of
 // heliocentric coordinates, so reversing a burn retraces the same background.
@@ -588,7 +596,7 @@ function galaxy(g,b){
     marker.position.x=.52
     const caption=canvasMap(512,88,c=>{
       c.fillStyle='#ffdc88';c.font='bold 54px system-ui';c.textAlign='center'
-      c.fillText('太阳 · 猎户臂',256,64)
+      c.fillText(translate('太阳 · 猎户臂'),256,64,478)
     })
     const tag=new T.Sprite(new T.SpriteMaterial({map:caption,transparent:true,depthWrite:false}))
     g.add(tag);tag.scale.set(.42,.073,1);tag.position.set(.52,.111,.05)
@@ -843,6 +851,7 @@ export function createWorld(scene,camera,mobile,root=scene){
     else if(b.id==='voyager')g.add(voyager(texture('record.jpg')))
     else if(b.id==='tri')laboratory(g)
     else if(b.id==='hole')blackHole(g)
+    else if(b.id==='horizon')g.name='Observable horizon'
     else if(b.id==='belt')g.name='Main belt waypoint'
     else if(b.section===4)galaxy(g,b)
     else if(b.kind==='恒星')star(g,b)

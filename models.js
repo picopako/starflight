@@ -124,6 +124,13 @@ export function station(){
     rod(white,.15,[0,1,-4],[sign*3,3,-6])
     rod(white,.15,[sign*3,3,-6],[sign*7,2,-7])
   }
+  // Front docking collar and illuminated approach marks.
+  for(let i=0;i<3;i++)put(new T.TorusGeometry(.91+i*.133,.058,8,48),i===1?lamps:silver,0,0,9.02)
+  cyl(dark,.91,.09,0,0,8.96,half)
+  for(let i=0;i<4;i++){
+    const a=i*half
+    box(lamps,.44,.09,.06,1.48*Math.cos(a),1.48*Math.sin(a),9.06,0,0,a)
+  }
   const group=end()
   group.rotation.set(.40,-.51,.3,'ZYX')
   return group
@@ -245,7 +252,7 @@ export function cabinSuit(){
   for(let i=0;i<6;i++)box(cyan,.021,.006,.034,(i-2.5)*.031,-.257,-.15)
   for(const s of [-1,1]){
     cyl(dark,.029,.038,s*.154,-.275,-.118)
-    cyl(s===1?red:cyan,.025,.012,s*.154,-.252,-.118)
+    cyl(cyan,.025,.012,s*.154,-.252,-.118)
     ball(white,.115,.12,.12,s*.235,-.275,.049)
     rod(white,.105,[s*.111,-.625,.06],[s*.174,-1.014,-.163])
     for(let i=0;i<6;i++)cyl(i===4?red:silver,.109,.015,s*(.14+i*.005),-.82-i*.03,-.045-i*.016,.52)
@@ -295,6 +302,9 @@ export function cabinSuit(){
     backOffset.set(0,0,.155+.25*lean).applyQuaternion(torso.quaternion)
     torso.position.copy(head).add(backOffset)
     torso.rotateX(.085+thrust*.045)
+    // The shoulder and chest are just below the helmet. Show them when
+    // looking down, keeping tracked hands independent of the torso.
+    for(const child of torso.children)if(child.isMesh&&child!==sleeves)child.visible=localLook.y<-.18
     torso.updateMatrixWorld(true)
     n=0
     for(let i=0;i<2;i++){
@@ -309,12 +319,15 @@ export function cabinSuit(){
         hands[i].position.copy(wrist);hands[i].position.z-=.04
         hands[i].rotation.set(-.18,s*.32,s*-.46)
       }
+      // Keep IK away from the visor if a controller is lifted to the face.
+      const behind=wrist.z>-.08&&wrist.y>-.19
+      if(behind)wrist.set(.36*s,-.38,-.12)
       elbow.lerpVectors(shoulder,wrist,.51)
       const bend=Math.sqrt(Math.max(0,.31**2-.25*shoulder.distanceToSquared(wrist)))
       elbow.y-=bend*.88;elbow.x+=bend*.46*s
       segment(shoulder,elbow,.083,white)
       segment(shoulder,joint.lerpVectors(shoulder,elbow,.30),.085,silver)
-      segment(joint.lerpVectors(shoulder,elbow,.35),tempEnd.lerpVectors(shoulder,elbow,.43),.086,red)
+      segment(joint.lerpVectors(shoulder,elbow,.35),tempEnd.lerpVectors(shoulder,elbow,.43),.086,0x657890)
       segment(elbow,wrist,.069,white)
       segment(joint.lerpVectors(elbow,wrist,.79),wrist,.075,dark)
       segment(joint.lerpVectors(elbow,wrist,.82),tempEnd.lerpVectors(elbow,wrist,.88),.076,red)

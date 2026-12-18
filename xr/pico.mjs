@@ -1,3 +1,4 @@
+import {t as translate} from '../locales.js'
 // All poses and interaction targets below use metres in XR's local reference space.
 import { controllerMode, isController } from './controller.mjs'
 import { createPalmMenu } from './palm-menu.mjs'
@@ -32,8 +33,7 @@ export function pinch(frame, src, ref, held) {
   return !!(a && b && width > .025 && distance(a,b) / width < (held ? .46 : .28))
 }
 
-const zh = /^zh/i.test(navigator.language)
-const tr = s => s.split('|')[zh ? 0 : 1] || s.split('|')[0]
+const tr=s=>translate(s.split('|')[0])
 const tau = Math.PI * 2
 const dead = v => Math.abs(v) > .18 ? v : 0
 
@@ -59,7 +59,7 @@ export function installXR(T, renderer, scene, base, opts) {
   }
   state.openMenu=()=>{if(lastView)open(lastView)}
   let session, pending = false, last = 0, initPose = true, previous = false, blocked = false
-  let click = false, menuKey = false, pan = 0, tilt = 0, current = -1, activatedAt = -Infinity
+  let quickHeld=false, click = false, menuKey = false, current = -1, activatedAt = -Infinity
   let wasEnabled, wasClear, reference, transient = null, xrTarget
   const entry = document.createElement('button')
   entry.type = 'button'
@@ -118,7 +118,6 @@ export function installXR(T, renderer, scene, base, opts) {
     state.action = state.pressed = state.grip = false
     blocked = true
     state.primaryHeld = previous = menuKey = click = false
-    pan=tilt=0
     transient = null
     focus(null,0)
     away(null,0)
@@ -273,7 +272,7 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     function text(str,x,y,size,color,max){
       c.fillStyle=color;c.font='600 '+size+'px system-ui,sans-serif'
-      c.textAlign='center';c.textBaseline='middle';c.fillText(str,x,y,max)
+      c.textAlign='center';c.textBaseline='middle';c.fillText(translate(str),x,y,max)
     }
     box(6,6,pw-12,ph-12,opts.sides===4?12:58,dark,ink)
     text(page?.title||tr(opts.title),split+576,61,46,light,1000)
@@ -292,7 +291,7 @@ export function installXR(T, renderer, scene, base, opts) {
       c.textAlign='left';c.textBaseline='middle';c.fillStyle=light
       c.font='34px system-ui,sans-serif'
       let line='',y=508
-      for(const ch of target.info){
+      for(const ch of translate(target.info)){
         if(c.measureText(line+ch).width>446){
           c.fillText(line,70,y);line='';y+=49
         }
@@ -334,7 +333,7 @@ export function installXR(T, renderer, scene, base, opts) {
     const mode={head:'头瞄|Head',gaze:'注视|Gaze',controller:'手柄|Controller',select:'点选|Select'}[state.source]
     if(!chartMode)text(tr(mode)+'  ·  '+tr(state.source==='controller'?'扳机确认|Trigger to select':'停留 1 秒|Hold 1 s'),split+543,ph/2,33,ink,300)
     if(!chartMode)text(tr('移出 1 秒收起|Aim away 1 s to hide'),split+901,ph/2,29,ink,358)
-    const hint=page?.hint||tr(state.source==='controller'&&opts.controllerHint||opts.hint)
+    const hint=translate(page?.hint)||tr(state.source==='controller'&&opts.controllerHint||opts.hint)
     if(page?.article)text('选择「飞往目标」启航   ·   从星图选择其他目的地',split+576,ph-72,31,ink,1030)
     else if(hint.length<=34)text(hint,split+576,ph-72,31,light,1050)
     else {
@@ -407,7 +406,7 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     const sources=Array.from(session.inputSources)
     const {pointer,active,changed}=controllers.sample(now,frame,reference,sources,controllerSelect,viewer)
-    opts.gloves?.draw(frame,reference,sources,pointer?active:null)
+    opts.gloves?.draw(frame,reference,sources,pointer?active:null,viewer)
     const selected=!!pointer&&controllerSelect===pointer.s
     controllerSelect=null
     if(changed){
@@ -416,12 +415,13 @@ export function installXR(T, renderer, scene, base, opts) {
       opts.release?.()
     }
     let hands={},gaze,right=false,left=false,menu=false,trigger=false,inspect=false,grip=false
-    let sx=0,sy=0,spin=0,lift=0
+    let quick=false,sx=0,sy=0,spin=0,lift=0
     const target=state.menu?panel:seal
     if(pointer){
       trigger=!!pointer.buttons[0]?.pressed||selected
       inspect=!!pointer.buttons[5]?.pressed
       for(const {s,buttons,axes} of active){
+        quick ||= !!buttons[3]?.pressed
         menu ||= !!buttons[4]?.pressed
         grip ||= !!buttons[1]?.pressed
         if(axes.length>=2){
@@ -504,12 +504,16 @@ export function installXR(T, renderer, scene, base, opts) {
       ring.m.quaternion.copy(view.orientation);progress(ring,hands.progress)
     }
     const free=!state.menu&&!blocked&&!inside&&!hands.anchor&&!menuPress
+    state.quick=free&&quick&&!quickHeld
+    quickHeld=quick
     const response=x=>Math.sign(x)*Math.pow(Math.max(0,(Math.abs(x)-.18)/.82),1.45)
-    const follow=1-Math.exp(-state.dt*14)
-    pan=free&&pointer?pan+(response(spin)-pan)*follow:0
-    tilt=free&&pointer?tilt+(response(lift)-tilt)*follow:0
-    state.turn-=pan*state.dt*1.25
-    state.pitch=T.MathUtils.clamp(state.pitch+tilt*state.dt*.91,-1.48,1.48)
+    // Apply angular velocity only while the stick is displaced. Never
+    // integrate leftover easing, especially on release or reversal.
+    if(free&&pointer){
+      const interval=Math.min(state.dt,1/30)
+      state.turn-=response(spin)*interval*.79
+      state.pitch=T.MathUtils.clamp(state.pitch+response(lift)*interval*.62,-1.48,1.48)
+    }
     // The same rigid transform is used for rendering the two eyes, laser and cursor.
     base.getWorldDirection(facing)
     const yaw=Math.atan2(-facing.x,-facing.z)+state.turn

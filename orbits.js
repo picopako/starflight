@@ -29,7 +29,35 @@ const cluster=['alpha','beta','proxima'].map(id=>byId[id])
 const bary=cluster.reduce((sum,s)=>sum.add(s.p),V()).divideScalar(3)
 const origin=byId.tris.p.clone().sub(bary)
 const lab=byId.tri.p.clone().sub(byId.tris.p)
-const stars=cluster.map(s=>s.p.clone().sub(bary))
+// A softened three-body simulation in a bounded viewing volume. Each pair
+// contributes opposite impulses. The weak central force prevents ejection
+// over long sessions at 100x. These are fictional suns, not an ephemeris.
+const stars=[V(-.88,.24,-.15),V(.76,-.35,.29),V(.21,.61,-.06)]
+const velocities=[V(-.12,-.62,.04),V(.43,.43,-.11),V(-.82,.32,.14)]
+const masses=[1,.81,.48],pull=V()
+function threeSuns(dt){
+  const n=Math.ceil(dt*30),h=dt*.46/(n||1)
+  for(let step=0;step<n;step++){
+    for(let i=0;i<3;i++){
+      velocities[i].addScaledVector(stars[i],-.32*h)
+      for(let j=0;j<i;j++){
+        pull.subVectors(stars[j],stars[i])
+        const impulse=h*.61/(.087+pull.lengthSq())**1.5
+        velocities[i].addScaledVector(pull,impulse*masses[j])
+        velocities[j].addScaledVector(pull,-impulse*masses[i])
+      }
+    }
+    for(let i=0;i<3;i++)stars[i].addScaledVector(velocities[i],h)
+  }
+  for(let i=0;i<3;i++){
+    const v=stars[i],scale=[13.6e6,12.9e6,4.6e6][i]
+    // Compose the moving cluster above the planet for approaches from +Z.
+    cluster[i].p.set(.52*Math.tanh(v.x),.369+.178*Math.tanh(v.y),-1+.13*Math.tanh(v.z))
+      .multiplyScalar(scale).add(byId.tris.p)
+  }
+}
+threeSuns(0)
+
 export function advance(dt){
   const t=clock.time+=dt*clock.rate
   for(const b of paths){
@@ -37,9 +65,9 @@ export function advance(dt){
     a.angle=t*a.omega
     b.p.copy(a.offset).applyAxisAngle(up,a.angle).add(a.center)
   }
-  for(const [i,b] of cluster.entries())b.p.copy(stars[i]).applyAxisAngle(up,t*.022).add(bary)
   byId.tris.p.copy(origin).multiplyScalar(.93+.07*Math.cos(t*.05)).applyAxisAngle(up,t*.008).add(bary)
   byId.tri.p.copy(byId.tris.p).add(lab)
+  threeSuns(dt*clock.rate)
 }
 export const stops={
  landing:['月面着陆','moon'],
@@ -55,6 +83,9 @@ export const stops={
  rings:['穿入土星环','saturn',()=>V(0,-Math.sin(.331),Math.cos(.331)).multiplyScalar(1.58*byId.saturn.r).applyAxisAngle(V(0,0,1),.2)],
  arm:['深入涡状星系','heic0506a',()=>V(-.21,.046,.085).multiplyScalar(byId.heic0506a.r)],
  outside:['从轨道看','tris'],
+ suns:['三日共舞','tris',()=>V(0,0,byId.tris.r*9.5)],
+ pale:['回望暗淡蓝点','voyager',()=>V(0,0,.008)],
+ rise:['月面地出','moon',()=>V(0,0,byId.moon.r*1.008)],
  lab:['进入智子实验场','tri'],
  galaxy:['银河与猎户臂','milky'],
  core:['银心黑洞','hole'],

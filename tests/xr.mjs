@@ -199,6 +199,9 @@ const angle=v.turn
 hold(200)
 assert(v.turn<angle,'holding stick keeps rotating')
 stick.gamepad.axes=[0,0,0,0]
+const released=[v.turn,v.pitch]
+tick(12)
+assert(v.turn===released[0]&&v.pitch===released[1],'stick release stops rotation immediately')
 hold(900)
 const pausedTurn=v.turn
 hold(500)

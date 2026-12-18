@@ -9,6 +9,8 @@ export function travelled(phase){
   return s<=0?0:.5*Math.exp(2-2/s)
 }
 export const solid=b=>['行星','卫星','矮行星','恒星','超大质量黑洞'].includes(b.kind)
+// Centre of the external port, in the same frame as the tilted station.
+export const port=V(0,0,.00902).applyAxisAngle(V(1,0,0),.40).applyAxisAngle(V(0,1,0),-.51).applyAxisAngle(V(0,0,1),.3)
 const outbound=byId.voyager.p.clone().sub(byId.sun.p).setLength(17)
 export class Flight {
   anchor=byId.station
@@ -149,6 +151,14 @@ export class Flight {
       const edge=b.r*(b.id==='hole'?1.18:b.id==='haumea'?1.4:1.002)
       const perp=b.delta.lengthSq()-forward*forward
       if(perp<edge*edge)length=Math.min(length,Math.max(0,forward-Math.sqrt(edge*edge-perp)))
+    }
+    if(!this.cabin&&this.anchor===byId.station){
+      const toPort=port.clone().sub(this.offset)
+      const along=toPort.dot(dir)
+      if(along>0&&toPort.addScaledVector(dir,-Math.min(length,along)).length()<.00185){
+        this.offset.copy(port);this.speed=0;this.locate()
+        return 'board'
+      }
     }
     this.offset.addScaledVector(dir,length)
     if(this.cabin&&this.anchor===byId.station){
