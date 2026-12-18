@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try {
   const p=await browser.newPage()
-  await p.route('**/main.js',r=>r.fulfill({contentType:'text/javascript',body:''}))
+  await p.route('**/main.js*',r=>r.fulfill({contentType:'text/javascript',body:''}))
   await p.goto(process.env.URL||'http://localhost:5286/')
   const results=await p.evaluate(async()=>{
     const T=await import('/node_modules/three/build/three.module.js')
@@ -85,15 +85,17 @@ try {
     sun.d=2.2e6
     check('total',earth,sun,0,75)
     check('partial',earth,sun,.28,75)
-    moon.d=13500
+    // Keep both bodies outside each other's close-view scale transition.
+    earth.d=35500
+    moon.d=18600
     moon.delta.set(0,0,-moon.d)
     world.draw(moon,2)
-    check('lunar transit',moon,earth,-.27,27)
+    check('lunar transit',moon,earth,-.17,19)
     return results
   })
   for(const eye of results){
     assert.equal(eye.leaks,0)
-    assert.ok(eye.outside>({screen:35000,total:50,partial:3000,'lunar transit':5000})[eye.name],JSON.stringify(eye))
+    assert.ok(eye.outside>({screen:35000,total:50,partial:3000,'lunar transit':3200})[eye.name],JSON.stringify(eye))
   }
   console.log('Earth occlusion passed',results)
 }finally{await browser.close()}

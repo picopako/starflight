@@ -110,38 +110,97 @@ export function auroras(body,time){
   body.add(ribbons)
   return ribbons
 }
+// Both the braided plasma and the luminous ejecta use the same rotating
+// surface frame. Fragments behind the photosphere are hidden by its depth.
 export function prominences(g,time){
-  // Each filament has two rooted footpoints. The top lifts, bends with the
-  // plasma flow and cools before the next eruption at a new longitude.
-  const material=lightMaterial(time,`
+  const group=new T.Group()
+  g.add(group)
+  const eruption=`
     void main(){
       float i=position.x,u=position.y,j=position.z;
-      float t=time*(.095+.055*fract(i*.618))+i*.37;
-      float age=fract(t);
-      float life=smoothstep(.0,.24,age)*(1.-smoothstep(.58,1.,age));
-      float a=i*2.4+floor(t)*1.754;
-      float strength=.065+.223*fract(i*.37+floor(t)*.723);
-      float loop=sin(3.14159*u);
-      float phi=a+(u-.5)*(.075+.7*strength)+.016*sin(j*73.)+.032*loop*sin(age*5.+j);
-      float height=.982+loop*(.026+strength*(.75+.38*j)*smoothstep(.0,.85,age))+.005*cos(u*27.+j*30.);
-      float tilt=mod(i,3.)<.5?.31+.18*sin(i+floor(t)):1.38*sin(i*73.2+floor(t)*2.17);
+      float cycle=time*(.078+.054*fract(i*.618))+i*.392;
+      float age=fract(cycle),event=floor(cycle);
+      float seed=event*2.17+i*73.2;
+      float a=i*2.4+event*1.754;
+      float major=1.-step(6.,i);
+      float tilt=mix(1.26*sin(seed),.34+.086*sin(seed+3.),major);
       vec3 radial=vec3(cos(a)*cos(tilt),sin(a)*cos(tilt),sin(tilt));
       vec3 tangent=vec3(-sin(a),cos(a),0.);
       vec3 across=cross(radial,tangent);
-      vec3 p=height*(cos(phi-a)*radial+sin(phi-a)*tangent)
-            + across*(.018*sin(j*14.)+.075*loop*sin(a+age));
-      float ejection=smoothstep(.43,.92,age)*loop*loop;
-      p+=radial*ejection*(.035+.095*fract(j*7.96));
-      emission=mix(vec3(1.,.09,.005),vec3(1.,.89,.28),pow(.5+.5*cos(u*9.-age*23.+j),5.));
-      opacity=life*(.16+.42*j);
+      float strength=mix(.057+.14*fract(i*.37+event*.723),.32+.126*fract(seed*.72),major);
+      float width=.053+.55*strength;
+      float wave=6.28318*j+sin(u*8.-time*.8+seed);
+      float rise=smoothstep(.02,.57,age);
+      float life=smoothstep(.01,.19,age)*(1.-smoothstep(.59,1.,age));
+      vec3 p;
+  `
+  const arcs=lightMaterial(time,eruption+`
+      float arch=sin(3.14159*u);
+      float flow=u*20.-age*36.+wave;
+      float twist=wave+u*10.+age*4.;
+      float span=(u-.5)*2.*width;
+      float h=arch*(.034+strength*(.61+.52*j)*rise);
+      h*=1.-.83*smoothstep(.61,1.,age);
+      h+=.008*sin(flow)+arch*.026*sin(twist);
+      float angle=span*(.74+.28*j)+.011*cos(j*86.)+arch*.04*sin(seed+age*6.);
+      p=(.994+h)*(cos(angle)*radial+sin(angle)*tangent)
+        +across*(.021*cos(j*49.)+.08*arch*sin(twist)+.017*sin(flow));
+      float heat=pow(.5+.5*cos(flow+.9*sin(u*16.)),4.);
+      emission=mix(vec3(1.,.075,.004),vec3(1.,.79,.25),heat);
+      opacity=life*(.081+.19*j+.21*heat);
     `)
-  const lines=[]
-  for(let i=0;i<46;i++)for(let j=0;j<15;j++)for(let k=0;k<32;k++){
-    lines.push(i,k/32,j/15,i,(k+1)/32,j/15)
+  // A second population follows a ballistic path. Cooler strands rain back
+  // down while faster packets escape radially and spread into the corona.
+  const stream='attribute float tail;'+eruption+`
+      float launch=.14+.34*j;
+      float t=max(0.,(age-launch)*1.86-tail*.115);
+      float speed=.72+.7*fract(j*71.+i*.312);
+      float h=strength*max(0.,t*(speed*3.6-3.48*t));
+      float sweep=(u-.5)*2.;
+      float drift=.31*sin(seed)+.16*sweep+.09*sin(t*5.+seed);
+      float x=width*(.29*sweep+.23*sin(j*57.))+h*(drift+.28*sweep*t);
+      float y=width*.18*cos(j*41.)+h*(.15*sin(j*17.)+.15*sin(seed+t*6.));
+      p=radial*(.987+h)+tangent*x+across*y;
+      float heat=.5+.5*sin(seed+u*19.+j*38.+age*5.);
+      emission=mix(vec3(1.,.055,.008),vec3(1.,.51,.095),heat*heat);
+      opacity=life*smoothstep(.006,.046,h)*(.09+.33*heat)*(1.-smoothstep(.47,1.,t))*(1.-tail);
+      gl_PointSize=clamp((3.+heat*6.)*length(modelMatrix[0].xyz)*2.8/
+        max(1.,-(modelViewMatrix*vec4(p,1.)).z),1.,26.);
+    `
+  const threads=lightMaterial(time,stream)
+  const gas=lightMaterial(time,stream)
+  gas.fragmentShader=gas.fragmentShader.replace('vec4(emission,opacity)','vec4(emission,opacity*.45*pow(max(0.,1.-length(gl_PointCoord*2.-1.)),2.))')
+  const lines=[],idx=[],particles=[],tails=[],trails=[],paths=[]
+  for(let i=0;i<28;i++){
+    const n=i<6?37:16
+    for(let j=0;j<n;j++)for(let k=0;k<=42;k++){
+      const v=lines.length/3
+      if(k)idx.push(v-1,v)
+      lines.push(i,k/42,j/n)
+    }
+    const count=i<6?1700:230
+    for(let j=0;j<count;j++){
+      const u=(j*.618033989)%1
+      particles.push(i,u,j/count)
+      if(j%5===0)for(let k=0;k<6;k++){
+        const v=tails.length
+        if(k)paths.push(v-1,v)
+        trails.push(i,u,j/count)
+        tails.push(k/5)
+      }
+    }
   }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(lines,3))
-  const arcs=new T.LineSegments(geo,material)
-  arcs.frustumCulled=false;g.add(arcs)
-  return arcs
+  for(const [data,m] of [[lines,arcs],[particles,gas],[trails,threads]]){
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(data,3))
+    if(m===arcs)geo.setIndex(idx)
+    if(m===gas)geo.setAttribute('tail',new T.BufferAttribute(new Float32Array(particles.length/3),1))
+    if(m===threads){
+      geo.setIndex(paths)
+      geo.setAttribute('tail',new T.Float32BufferAttribute(tails,1))
+    }
+    const obj=m===gas?new T.Points(geo,m):new T.LineSegments(geo,m)
+    obj.frustumCulled=false;group.add(obj)
+  }
+  return group
 }

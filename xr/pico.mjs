@@ -292,7 +292,7 @@ export function installXR(T, renderer, scene, base, opts) {
         line+=ch
       }
       c.fillText(line,70,y)
-      text(state.source==='controller'?'扳机推进   ·   A / X 导航':'翻掌导航   ·   右捏推进',290,828,30,ink,452)
+      text(state.source==='controller'?'扳机确认   ·   A / X 导航':'翻掌导航   ·   右捏推进',290,828,30,ink,452)
     }
     for(const [i,b] of buttons.entries()){
       if(!b.text)continue
@@ -300,7 +300,7 @@ export function installXR(T, renderer, scene, base, opts) {
       text(b.text,b.x+b.w/2,b.y+b.h/2,41,i===hit?dark:light,320)
     }
     const mode={head:'头瞄|Head',gaze:'注视|Gaze',controller:'手柄|Controller',select:'点选|Select'}[state.source]
-    text(tr(mode)+'  ·  '+tr(state.source==='controller'?'B / Y 确认|B / Y to select':'停留 1 秒|Hold 1 s'),split+543,ph/2,33,ink,300)
+    text(tr(mode)+'  ·  '+tr(state.source==='controller'?'扳机确认|Trigger to select':'停留 1 秒|Hold 1 s'),split+543,ph/2,33,ink,300)
     text(tr('移出 1 秒收起|Aim away 1 s to hide'),split+901,ph/2,29,ink,358)
     const hint=page?.hint||tr(state.source==='controller'&&opts.controllerHint||opts.hint)
     if(page?.article)text('选择「飞往目标」启航   ·   从星图选择其他目的地',split+576,ph-72,31,ink,1030)
@@ -402,7 +402,7 @@ export function installXR(T, renderer, scene, base, opts) {
     // A pinching hand can still have an upward-facing wrist and extended index.
     if(left||right)palm.reset()
     else if(!pointer)hands=palm.sample(now,frame,reference,sources,view)
-    const down=left||right||inspect||click, edge=down&&!previous
+    const down=left||right||inspect||trigger||click, edge=down&&!previous
     const primaryEdge=(left||inspect)&&!state.primaryHeld
     state.primaryHeld=left||inspect
     previous=down
@@ -416,8 +416,7 @@ export function installXR(T, renderer, scene, base, opts) {
     const confirm=(edge||click)&&(!blocked||changed&&!!pointer)
     transient=null;click=false
     const tick=focus(!pointer&&h>=0?state.source+h:null,now,confirm)
-    if(trigger){if(state.menu)close()}
-    else if(menuPress){if(state.menu)close();else open(view)}
+    if(menuPress){if(state.menu)close();else open(view)}
     else if(!state.menu){
       if(hands.open)open(view)
       else if(tick.fire)open(pose)
@@ -477,9 +476,9 @@ export function installXR(T, renderer, scene, base, opts) {
     state.elevation=forward.y
     state.action=free&&(left||inspect||state.source==='select')
     state.pressed=!trigger&&free&&(primaryEdge||state.source==='select')
-    state.grip=(free||trigger)&&grip
+    state.grip=free&&grip
     state.steer=free&&!trigger?sx:0
-    state.thrust=trigger?1:free?(right?.65:sy):0
+    state.thrust=free?(trigger?1:right?.65:sy):0
     const c=Math.cos(state.aim),s=Math.sin(state.aim)
     state.x=state.steer*c+state.thrust*s
     state.y=state.thrust*c-state.steer*s

@@ -1,3 +1,4 @@
+import {sites} from './lunar.js'
 import {V,byId,orbitScale} from './universe.js'
 export const clock={rate:1,time:0}
 export const rates=[0,.25,1,4,12,36]
@@ -33,6 +34,9 @@ export function advance(dt){
   byId.tri.p.copy(byId.tris.p).add(lab)
 }
 export const stops={
+ landing:['月面着陆','moon'],
+ orbit:['返回月轨','moon'],
+ reset:['回到着陆点','moon'],
  activeSun:['太阳活动','sun',()=>V(0,0,byId.sun.r*2.75)],
  storm:['大红斑风暴','jupiter',()=>V(0,0,byId.jupiter.r*1.32)],
  typhoon:['台风与雷暴','earth',()=>V(0,0,byId.earth.r*1.36)],
@@ -48,6 +52,7 @@ export const stops={
  core:['银心黑洞','hole'],
  home:['返回舱外','station']
 }
+for(const site of sites)stops[site.id]=[site.name,'moon',()=>V(0,0,byId.moon.r*1.008)]
 for(const id of ['sun','earth','moon','saturn','jupiter','tris']){
   stops[id]=['近看'+byId[id].name,id,()=>V(0,0,byId[id].r*1.055)]
 }

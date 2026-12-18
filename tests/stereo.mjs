@@ -100,9 +100,11 @@ try{
       window.pad.gamepad.buttons[4].pressed=false
     },[col,row])
     await page.waitForTimeout(210)
-    await page.evaluate(()=>window.pad.gamepad.buttons[5].pressed=true)
-    await page.waitForFunction(title=>window.titles.some(s=>s.includes(title)),title,{timeout:4000})
-    await page.evaluate(()=>window.pad.gamepad.buttons[5].pressed=false)
+    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+    if(!title){
+      await page.waitForTimeout(650)
+    }else await page.waitForFunction(title=>window.titles.some(s=>s.includes(title)),title,{timeout:4000})
+    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
   }
   await pick(2,0,'操作帮助')
   await pick(0,0,'36 个地点')
@@ -110,6 +112,18 @@ try{
   await pick(1,1,'银河与河外')
   await pick(1,0,'人马座 A*')
   await page.screenshot({path:'/tmp/sg-xr-detail.jpg'})
+  if(process.env.LUNAR){
+    await pick(2,0,'天宫空间站')
+    await pick(2,1,'8 处任务现场')
+    await page.screenshot({path:'/tmp/sg-sites.jpg'})
+    await pick(1,0,null)
+    await page.waitForTimeout(13000)
+    await page.screenshot({path:'/tmp/sg-landing.jpg'})
+    await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=true)
+    await page.waitForFunction(()=>window.titles.some(t=>t.includes('月面漫游')&&t.includes('雨海')),null,{timeout:3000})
+    await page.screenshot({path:'/tmp/sg-surface.jpg'})
+    await pick(2,0,null)
+  }
   await page.evaluate(()=>window.session.end())
   await page.waitForSelector('#hud:not([hidden])',{timeout:2000})
   assert.deepEqual(errors,[])

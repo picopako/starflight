@@ -14,7 +14,7 @@ export function canvasMap(w,h,paint){
   return map
 }
 const basic=color=>new T.MeshBasicMaterial({color})
-function parts(){
+export function parts(){
   const batches=new Map(), group=new T.Group()
   function put(geo,m,x,y,z,rx=0,ry=0,rz=0){
     const g=geo.index?geo.toNonIndexed():geo

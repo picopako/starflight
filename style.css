@@ -96,3 +96,11 @@ p{line-height:1.9;color:#d4e2f2;user-select:text}
 .quick button:hover,.quick .chosen{background:var(--mint);color:#092232}
 #special{bottom:16%;width:max-content;max-width:92vw;flex-wrap:wrap;justify-content:center;padding:8px 13px;font-size:13px}
 @media(max-width:690px){#special{bottom:239px}#tools{gap:1px}#tools button{width:30px}}
+.lunarMap{position:relative;aspect-ratio:2;background:center/cover url(/maps/2k_moon.jpg);border-radius:12px;margin-top:16px}
+.lunarMap button{position:absolute;width:11px;height:11px;padding:0;border-radius:50%;border:2px solid #12232e;background:var(--mint);transform:translate(-50%,-50%);box-shadow:0 0 0 3px #7affda40}
+.lunarMap button:hover{background:white;z-index:1}
+.mission{display:block;width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--line);color:#c2cede}
+.mission b{color:white}
+.mission small{margin-top:5px}
+.mission:hover,.mission:focus{background:#144052}
+#message{max-width:90vw;white-space:normal}

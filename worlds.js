@@ -367,10 +367,21 @@ function star(g,b){
     ${terrain}
     uniform float closeUp;uniform vec3 tint;
     uniform bool solar;
-    float spot(vec2 uv,vec2 xy,float radius,float noise){
-      vec2 v=(uv-xy)*vec2(1.75,1.)/radius;
-      float f=length(v)+.32*(noise-.42)+.07*sin(atan(v.y,v.x)*13.);
-      return .035+.37*smoothstep(.26,.59,f)+.595*smoothstep(.65,1.15,f);
+    // Irregular umbra and radially stretched penumbral fibrils. Filter the
+    // thin strands when the whole penumbra occupies only a handful of pixels.
+    float spot(vec2 q,float seed,float pixel){
+      float a=atan(q.y,q.x);
+      float r=length(q);
+      if(r>1.5)return 1.;
+      float edge=.083*sin(a*3.+seed)+.053*sin(7.*a+seed*.7)+.035*cos(a*13.-time*.16);
+      float f=rockNoise(vec3(q*5.,seed+time*.064));
+      float rays=rockNoise(vec3(normalize(q+vec2(.0001))*27.,r*3.-time*.38));
+      float band=(r+edge+.24*(f-.5))*(1.+.14*q.y);
+      float fibril=(rays-.5)*(1.-smoothstep(.035,.25,pixel));
+      float pen=.28+.19*band+fibril*.46;
+      float core=smoothstep(.37-pixel,.51+pixel,band+.08*fibril);
+      float light=mix(.014+.044*f,pen,core);
+      return mix(light,1.,smoothstep(.84-pixel,1.14+pixel,band+.35*fibril));
     }
     void paintSurface(){
       vec2 uv=vUv;
@@ -391,25 +402,40 @@ function star(g,b){
         }
         float activity=pow(convection.g,3.);
         float dark=1.,blaze=0.;
-        for(int k=0;k<9;k++){
+        float pixel=length(fwidth(uv));
+        for(int k=0;k<11;k++){
           float i=float(k);
-          float cycle=time*(.044+.032*fract(.37*i))+i*.287;
+          float cycle=time*(.041+.025*fract(.37*i))+i*.287;
           float age=fract(cycle);
-          float life=smoothstep(.02,.27,age)*(1.-smoothstep(.67,1.,age));
-          vec2 center=vec2(fract(.15+i*.141+floor(cycle)*.381),.49+.131*sin(i*5.+floor(cycle)));
+          float life=smoothstep(.015,.24,age)*(1.-smoothstep(.69,1.,age));
+          float seed=i*5.+floor(cycle);
+          vec2 center=vec2(fract(.15+i*.141+floor(cycle)*.381),.49+.131*sin(seed));
+          if(k==0)center=vec2(.25+.014*sin(seed),.503+.009*cos(seed));
           vec2 d=uv-center;
           d.x=fract(d.x+.5)-.5;
-          if(dot(d,d)<.005){
-            float radius=.005+.015*fract(i*.339+.61);
-            dark*=mix(1.,spot(d,vec2(0.),radius,medium)*spot(d,vec2(.011,.008),radius*.54,grains),life);
-            float flare=exp(-abs(age-.67)*22.);
-            blaze+=flare*exp(-62.*length(d*vec2(1.7,1.)))*(1.+grains*3.);
+          if(dot(d,d)<.009){
+            float radius=(k==0?.018:.009+.015*fract(i*.339+.61))*(.58+.42*life);
+            float a=.51*sin(seed);
+            vec2 p=mat2(cos(a),sin(a),-sin(a),cos(a))*(d*vec2(1.87,1.))/radius;
+            float px=min(.26,pixel/radius);
+            float cluster=spot(p,seed,px)*spot((p-vec2(1.57,.37))/.63,seed+3.,px);
+            cluster*=spot((p+vec2(.64,.82))/.38,seed+1.,px)*spot((p-vec2(2.01,-.37))/.31,seed+2.,px);
+            dark*=mix(1.,cluster,life);
+            // Paired flare ribbons brighten rapidly, separate and then decay.
+            float t=(age-.46)*18.;
+            float burst=smoothstep(-.23,.02,t)*exp(-max(t,0.)*1.32);
+            vec2 v=p-vec2(.81,.06);
+            float curl=v.y+.34*sin(v.x*3.+seed)+.12*sin(v.x*7.-time)+.27*(medium-.4);
+            float ribbons=abs(abs(curl)-(.24+.23*clamp(t,0.,2.)));
+            float kern=exp(-abs(v.x)*1.67);
+            blaze+=burst*(exp(-ribbons*11.)*kern*(5.+grains*12.)+
+              exp(-length(v)*1.32)*3.9+exp(-.57*length(v))*.61);
           }
         }
         vec3 c=mix(vec3(.43,.023,.001),vec3(1.5,.54,.042),smoothstep(.06,.73,flux));
         c+=vec3(.98,.77,.35)*(activity*.88+smoothstep(.65,1.,flux));
         c*=dark*(.38+.62*pow(mu,.67));
-        c+=vec3(1.,.67,.34)*blaze;
+        c+=vec3(1.,.57,.21)*blaze+vec3(.32,.62,1.)*max(0.,blaze-1.07);
         c+=vec3(1.,.49,.12)*pow(1.-mu,11.)*(.48+medium);
         gl_FragColor=vec4(c,1.);
       }
@@ -780,7 +806,7 @@ function laboratory(g){
   }
 }
 
-export function createWorld(scene,camera,mobile){
+export function createWorld(scene,camera,mobile,root=scene){
   const dome=sky(scene),deep=deepField(scene)
   const sun=new T.DirectionalLight(0xfff2dc,3.45)
   sun.position.set(-4,6,4)
@@ -788,7 +814,7 @@ export function createWorld(scene,camera,mobile){
   rim.position.set(3,-4,-1)
   scene.add(new T.HemisphereLight(0xcddfff,0x5f7bab,1.17),sun,rim,camera)
   const body=cabinSuit(),desktopForward=V()
-  scene.add(body)
+  root.add(body)
   const pilot=suit()
   camera.add(pilot)
   pilot.scale.setScalar(.39)
@@ -877,11 +903,14 @@ export function createWorld(scene,camera,mobile){
     tracking.userData.focus=({typhoon:[.903,.605],aurora:[.865,.879],storm:[.647,.373]})[detail]
     sharpen(b.obj.userData.maps)
   }
-  return {draw,prepare,update(t,xr,gloves,dt,thrust,warp,heading,speed=0){
-    quiet=xr.active&&xr.source==='controller'
+  function pose(xr,gloves,thrust){
     body.visible=!camera.userData.hideBody&&!xr.menu&&(xr.active||!camera.userData.suit)
     if(body.visible)body.userData.pose(xr.active?xr.head:camera.position,
       xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust)
+  }
+  return {draw,prepare,pose,update(t,xr,gloves,dt,thrust,warp,heading,speed=0){
+    quiet=xr.active&&xr.source==='controller'
+    pose(xr,gloves,thrust)
     trails.visible=warp>.012
     if(trails.visible){
       phase=(phase+dt*(.14+warp*1.46))%1
