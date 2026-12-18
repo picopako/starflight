@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {catalog,byId,V} from '../universe.js'
+import {apparentScale} from '../orbits.js'
 import {Flight,solid} from '../flight.js'
 const f=new Flight()
 let count=0
@@ -44,8 +45,8 @@ for(const id of ['station','moon','jupiter','milky','voyager']){
   assert.equal(f.speed,0)
   if(id==='moon'){
     const earth=byId.earth
-    const diameter=2*Math.asin(earth.r/earth.d)*180/Math.PI
-    assert(diameter>15&&diameter<26)
+    const diameter=2*Math.asin(earth.r*apparentScale(earth)/earth.d)*180/Math.PI
+    assert(diameter>1&&diameter<2)
     assert(earth.delta.z<0)
   }
 }
@@ -84,3 +85,9 @@ for(const [key,[,id,view]] of Object.entries(stops)){
   }
 }
 console.log('Orbital rates, moving anchors, overview and close encounters passed')
+
+for(const id of ['jupiter','saturn','neptune']){
+  f.goto(byId[id]);f.cruise(20)
+  const sun=byId.sun,diameter=2*Math.asin(sun.r*apparentScale(sun)/sun.d)*180/Math.PI
+  assert(diameter>.4&&diameter<1.6,id+' solar diameter '+diameter)
+}

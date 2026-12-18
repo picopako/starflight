@@ -385,40 +385,116 @@ export function cabin(){
   return end()
 }
 
-// Tripedal observers communicate with pulses in the translucent lamellae of their crowns.
-export function observer(tint){
-  const {put,ball,rod,end}=parts()
-  const armor=new T.MeshStandardMaterial({color:0x31576c,metalness:.53,roughness:.29})
-  const jade=basic(tint),shell=0x90bfc6
-  const tube=(pts,r,mat)=>put(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(x=>V(...x))),16,r,6,false),mat,0,0,0)
-  ball(armor,.057,.144,.052,0,.156,0)
-  for(let j=0;j<7;j++){
-    const y=.082+j*.024,r=.039+.022*Math.sin(j*.51)
-    ball(j%2?armor:shell,r,.012,r,0,y,0)
-    ball(jade,.008,.008,.008,0,y,r)
+// A floating, radially ribbed mantle. Fins, sensory filaments and hard plates
+// share the same local-space travelling wave, so their attachments stay together.
+export function observer(tint,variant){
+  const {put,ball,end}=parts()
+  const pulse={value:0},flare={value:0}
+  const shell=new T.MeshStandardMaterial({color:0x244264,metalness:.53,roughness:.29,side:T.DoubleSide})
+  const pearl=new T.MeshStandardMaterial({color:0xadc8da,metalness:.49,roughness:.26,side:T.DoubleSide})
+  const vein=basic(tint),ember=basic(0xffd693)
+  const veil=new T.MeshBasicMaterial({color:tint,transparent:true,opacity:.5,depthWrite:false,side:T.DoubleSide})
+  for(const mat of [shell,pearl,vein,ember,veil]){
+    mat.onBeforeCompile=s=>{
+      s.uniforms.phase=pulse;s.uniforms.flare=flare
+      s.vertexShader='uniform float phase; uniform float flare; varying vec3 organ; varying float fres;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float tip=1.-smoothstep(.0,.245,position.y);
+        float outer=smoothstep(.048,.18,length(position.xz));
+        float ripple=phase*1.7+position.y*24.+position.x*18.;
+        transformed.x+=.036*tip*sin(ripple)+position.x*.07*sin(phase*2.4);
+        transformed.z+=.021*tip*cos(ripple)+outer*.019*cos(phase+position.x*27.);
+        transformed.y+=outer*(.017*sin(ripple)+.041*flare);
+        organ=position;
+        fres=abs(dot(normalize(normalMatrix*normal),normalize((modelViewMatrix*vec4(transformed,1.)).xyz)));
+      `)
+      s.fragmentShader='uniform float phase;uniform float flare; varying vec3 organ; varying float fres;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        float band=phase*3.-organ.y*49.+organ.x*15.;
+        vec3 spectrum=.5+.5*cos(vec3(.2,2.5,4.4)+band*.65+fres*4.);
+        float flash=pow(.5+.5*cos(band),6.);
+        outgoingLight+=spectrum*(.12+.46*pow(1.-fres,2.)+.22*flash);
+        outgoingLight+=vec3(.07,.52,.44)*flare*flash;
+        ${mat===veil?'diffuseColor.a=.19+.34*(1.-fres)+.18*flash;':''}
+        #include <opaque_fragment>
+      `)
+    }
+    mat.customProgramCacheKey=()=>mat===veil?'silk':'scales'
   }
-  for(let i=0;i<3;i++){
-    const a=i*2.094-.4,x=Math.sin(a),z=Math.cos(a)
-    const path=[[0,.14,0],[x*.069,.102,z*.069],[x*.117,.049,z*.117],[x*.109,0,z*.109]]
-    tube(path,.014,armor)
-    ball(jade,.016,.012,.016,...path[2])
-    ball(shell,.023,.012,.026,...path[3])
+  function limb(path,r,mat,steps=22){
+    const curve=new T.CatmullRomCurve3(path)
+    const tube=new T.TubeGeometry(curve,steps,r,6,false)
+    const p=tube.attributes.position,center=V(),v=V()
+    for(let i=0;i<p.count;i++){
+      const t=Math.floor(i/7)/steps
+      curve.getPointAt(t,center)
+      p.setXYZ(i,...v.fromBufferAttribute(p,i).lerp(center,.82*t*t))
+    }
+    put(tube,mat,0,0,0)
   }
-  for(const s of [-1,1]){
-    tube([[s*.024,.219,0],[s*.09,.234,0],[s*.123,.178,.086],[s*.106,.23,.156]],.009,shell)
-    for(let k=-1;k<=1;k++)tube([[s*.106,.23,.156],[s*(.105+k*.016),.262,.176],[s*(.09+k*.019),.27,.19]],.003,jade)
+  function membrane(path,mat,res=22){
+    const geo=new T.PlaneGeometry(1,1,res,8),p=geo.attributes.position
+    for(let i=0;i<p.count;i++)p.setXYZ(i,...path(i%(res+1)/res,Math.floor(i/(res+1))/8))
+    geo.computeVertexNormals()
+    put(geo,mat,0,0,0)
   }
-  ball(armor,.089,.061,.058,0,.296,0)
-  for(let j=-1;j<=1;j++) {
-    ball(0x071020,.023,.026,.02,j*.042,.292,.049-Math.abs(j)*.007)
-    ball(jade,.012,.017,.013,j*.042,.293,.061-Math.abs(j)*.007)
+  const pi=Math.PI
+  // Bell and luminous meridians.
+  const bell=(u,v)=>{
+    const a=u*2*pi,flute=Math.cos(a*12)
+    const r=(.006+.12*Math.sin(v*pi*.78)**.67)*(.93+.058*flute)
+    return V(r*Math.cos(a),.40-.19*v+.015*flute*v*v,r*.78*Math.sin(a))
   }
-  for(let j=-5;j<=5;j++){
-    const a=j*.257,r=.122+.032*Math.cos(j*.87)
-    const x=Math.sin(a)*r,y=.298+Math.cos(a)*r
-    ball(j%2?armor:shell,.015,.073,.015,x*.68,.298+(y-.298)*.68,-.038,0,0,-a)
-    rod(jade,.0028,[x*.37,.298+(y-.298)*.37,-.014],[x,y,-.021])
-    ball(jade,.007,.009,.007,x,y,-.021)
+  membrane(bell,shell,84)
+  for(let k=0;k<12;k++){
+    const u=k/12
+    limb(Array.from({length:12},(_,i)=>bell(u,i/11).multiply(V(1.016,1,1.016))),.0036,k%3?vein:pearl)
+    const a=u*2*pi
+    const feeler=Array.from({length:11},(_,j)=>{
+      const t=j*.1,r=.085+.018*Math.sin(t*6+k)+.047*t
+      return V(r*Math.cos(a+t*1.1),.228-t*(.156+.05*Math.cos(k*4)),r*.78*Math.sin(a+t*1.1))
+    })
+    limb(feeler,k%3?.006:.014,k%3?vein:pearl)
+    ball(ember,.004,.008,.004,...feeler[10])
   }
-  return end()
+  // Pearlescent sensory vanes arch around the head and open during the experiment.
+  for(const side of [-1,1]){
+    for(let k=0;k<5+variant;k++){
+      const sweep=(u,v)=>{
+        const f=(v-.5)*Math.sin(pi*u)**.63
+        const a=k*.36-.48+variant*.043
+        return V(side*(.046+u*(.104+.046*Math.sin(3.3*a))+f*.047),
+          .269+.18*u*Math.cos(a*1.35)+.033*Math.sin(u*pi)+f*.067,
+          -.046-.16*u*Math.sin(a+.59)+.081*f+.017*Math.sin(3*pi*u+k))
+      }
+      membrane(sweep,k%3?veil:pearl)
+      for(const v of [.12,.5,.9])limb(Array.from({length:9},(_,i)=>sweep(i/8,v)),.0018,v===.5?ember:vein,14)
+      ball(vein,.004,.007,.004,...sweep(1,.5))
+    }
+    for(let i=0;i<3;i++){
+      const s=.033*i
+      const arm=[V(.056*side,.244-s,.038),V(.123*side,.221-s,.097),
+        V((.166-s)*side,.155+s,.16),V(.132*side,.223+s,.217),V((.095+s)*side,.26+s,.26)]
+      limb(arm,.008-i*.001,pearl)
+      limb(arm.map(v=>v.clone().add(V(0,.005,0))),.002,vein)
+      ball(ember,.005,.008,.005,...arm[4])
+    }
+    for(let i=0;i<3;i++){
+      const y=.308-i*.027
+      ball(pearl,.046-i*.009,.014,.013,side*.057,y,.071,0,side*.44,side*.36)
+      ball(vein,.036-i*.009,.006,.011,side*.057,y,.08,0,side*.44,side*.36)
+    }
+  }
+  ball(shell,.044,.062,.03,0,.306,.083)
+  ball(ember,.027,.045,.023,0,.307,.099)
+  ball(shell,.021,.036,.019,0,.307,.106)
+  ball(vein,.005,.026,.01,0,.307,.121)
+  const group=end()
+  group.userData.animate=(t,progress)=>{
+    pulse.value=t+variant*2.08
+    flare.value=progress
+    group.position.y=-.48+.019*Math.sin(pulse.value*1.4)+progress*.053
+    group.rotation.z=Math.sin(pulse.value*1.23)*.047
+    group.rotation.x=-.13*progress
+  }
+  return group
 }

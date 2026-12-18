@@ -71,3 +71,11 @@ https://esahubble.org/images/heic1522a/
 
 天和核心舱内部造型参考中国载人航天工程办公室《天和核心舱，在轨稳定运行五周年！》中的在轨工作照。舱内模型和屏幕图案为程序绘制，未使用原照片作为贴图。
 https://www.cmse.gov.cn/xwzx/202604/t20260429_57436.html
+
+造型参考，均使用程序建模或着色
+栉水母的虹彩栉板 · MBARI
+https://www.mbari.org/news/biodiversity-and-biooptics-2020-expedition-log-1/
+极光的光带和帘幕 · NASA Astronomy Picture of the Day
+https://science.nasa.gov/image-article/apod-2026-january-1-auroral-corona/
+贝努的岩块 · NASA Astronomy Picture of the Day
+https://science.nasa.gov/image-article/apod-2019-may-24-boulders-on-bennu/

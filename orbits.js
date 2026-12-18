@@ -33,11 +33,16 @@ export function advance(dt){
   byId.tri.p.copy(byId.tris.p).add(lab)
 }
 export const stops={
+ activeSun:['太阳活动','sun',()=>V(0,0,byId.sun.r*2.75)],
+ storm:['大红斑风暴','jupiter',()=>V(0,0,byId.jupiter.r*1.32)],
+ typhoon:['台风与雷暴','earth',()=>V(0,0,byId.earth.r*1.36)],
+ aurora:['极地极光','earth',()=>V(0,0,byId.earth.r*1.44)],
  cabin:['进入天和核心舱','station',()=>V(0,0,.003)],
  system:['俯瞰太阳系','sun',()=>V(0,7.5,3.6).multiplyScalar(orbitScale)],
  earthMoon:['地月公转','earth',()=>V(0,89500,24000)],
  rings:['穿入土星环','saturn',()=>V(0,-Math.sin(.331),Math.cos(.331)).multiplyScalar(1.58*byId.saturn.r).applyAxisAngle(V(0,0,1),.2)],
  arm:['深入涡状星系','heic0506a',()=>V(-.21,.046,.085).multiplyScalar(byId.heic0506a.r)],
+ outside:['从轨道看','tris'],
  lab:['进入智子实验场','tri'],
  galaxy:['银河与猎户臂','milky'],
  core:['银心黑洞','hole'],
@@ -45,4 +50,28 @@ export const stops={
 }
 for(const id of ['sun','earth','moon','saturn','jupiter','tris']){
   stops[id]=['近看'+byId[id].name,id,()=>V(0,0,byId[id].r*1.055)]
+}
+
+// Overview sizes are illustrative. Ease out of them when the observer enters a
+// planetary neighbourhood, without moving the physical centre or the flight path.
+export function apparentScale(b){
+  const fade=(d,inner,outer)=>{
+    const x=Math.max(0,Math.min(1,(d-inner)/(outer-inner)))
+    return 1-x*x*(3-2*x)
+  }
+  if(b===byId.earth||b===byId.moon){
+    const earth=b===byId.earth,other=earth?byId.moon:byId.earth
+    return 1-(earth?.922:.72)*fade(other.d,other.r*3.2,other.r*3.2+12500)
+  }
+  if(b!==byId.sun)return 1
+  let weight=0,limit=1
+  for(const id of planets){
+    const host=byId[id]
+    const influence=fade(host.d,Math.max(76000,host.r*6),Math.max(760000,host.r*18))
+    if(influence>weight){
+      weight=influence
+      limit=Math.min(1,.015*Math.sqrt(orbitScale/b.d)*b.d/b.r)
+    }
+  }
+  return 1-(1-limit)*weight
 }

@@ -65,9 +65,17 @@ session.inputSources=[pad];target=center;tick(10)
 pad.gamepad.axes[3]=-1;tick(16);assert(v.y===1,'controller move')
 pad.gamepad.buttons[4].pressed=true;tick(16);assert(v.menu&&!v.y,'menu blocks game')
 pad.gamepad.axes[3]=0;pad.gamepad.buttons[4].pressed=false;tick(16)
-pad.gamepad.buttons[0].pressed=true;target=button;tick(16);assert(hits===2,'controller confirm')
+target=button;pad.gamepad.buttons[0].pressed=true;tick(16)
+assert(!v.menu&&v.thrust===1&&hits===1&&!v.pressed,'trigger flies even over a menu action')
+target=seal;hold(1400)
+assert(!v.menu&&v.thrust===1&&!v.pressed,'trigger keeps moving across the seal')
+pad.gamepad.buttons[0].pressed=false;tick(16)
+assert(!v.thrust&&!v.menu,'trigger release stops without opening')
+pad.gamepad.buttons[4].pressed=true;tick(16)
+pad.gamepad.buttons[4].pressed=false;tick(16)
+pad.gamepad.buttons[5].pressed=true;target=button;tick(16);assert(hits===2,'controller confirm')
 hold(1200);assert(hits===2,'controller latch')
-pad.gamepad.buttons[0].pressed=false;tick(16);target=exit;pad.gamepad.buttons[0].pressed=true;tick(16);assert(!v.active,'controller exit')
+pad.gamepad.buttons[5].pressed=false;tick(16);target=exit;pad.gamepad.buttons[5].pressed=true;tick(16);assert(!v.active,'controller exit')
 await start()
 let heldRay=center,jointsRead=0,gazeRead=0
 pad.targetRaySpace={}
@@ -78,7 +86,7 @@ frame.getPose=space=>{
  return {transform:target}
 }
 frame.getJointPose=j=>{jointsRead++;return {transform:{position:j}}}
-pad.gamepad.buttons[0].pressed=false
+pad.gamepad.buttons[5].pressed=false
 session.inputSources=[gaze,pad];target=seal;hold(900)
 assert(!v.menu&&v.source==='gaze','idle controller leaves gaze active')
 heldRay={...center,position:new T.Vector3(0,.05,0)}
@@ -90,10 +98,10 @@ pad.gamepad.buttons[4].pressed=true;tick(16)
 assert(v.menu,'face button opens from outside')
 pad.gamepad.buttons[4].pressed=false
 target=away;heldRay=button;hold(1150)
-assert(v.menu&&hits===2&&!gazeRead&&!jointsRead,'controller hover ignores gaze and requires trigger')
-pad.gamepad.buttons[0].pressed=true;tick(16)
+assert(v.menu&&hits===2&&!gazeRead&&!jointsRead,'controller hover ignores gaze and requires B/Y')
+pad.gamepad.buttons[5].pressed=true;tick(16)
 assert(hits===3,'only controller confirms')
-pad.gamepad.buttons[0].pressed=false
+pad.gamepad.buttons[5].pressed=false
 session.inputSources=[gaze,pad];target=exit;heldRay=away;hold(1010)
 assert(v.active&&!v.menu,'only controller dismisses')
 heldRay={...center,position:new T.Vector3(.25,-.30,-.25)}

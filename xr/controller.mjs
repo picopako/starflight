@@ -37,7 +37,7 @@ export function controllerMode() {
         t.p=p;t.q=q
       }
       if(held||moved||engaged){
-        const priority=s===select?5:buttons[0]?.pressed?4:s===owner?3:pressed?2:1
+        const priority=buttons[0]?.pressed||s===select?5:buttons[5]?.pressed?4:s===owner?3:pressed?2:1
         active.push({s,ray,buttons,axes,priority})
       }
     }

@@ -70,7 +70,7 @@ export function visor(scene){
     const yaw=(Math.round(Math.atan2(xr.look.x,-xr.look.z)*180/Math.PI)+360)%360
     const line=(tour>=0?(tour+1)+' / '+itinerary.length+'   ':'')+target.name+(behind?' · 身后':'')+'    '+yaw+'°   '+(paused?'暂停':phase(flight))+'  '+speedText(paused?0:flight.speed)
     const hint=tour>=0&&!flight.route?itinerary[tour][1]:flight.route?'距目标 '+distance(target.d):
-      xr.source==='controller'?'摇杆飞行  ·  扳机选取  ·  A / X 导航':'右捏飞行  ·  左捏选取  ·  翻掌导航'
+      xr.source==='controller'?'扳机前进  ·  B / Y 查看  ·  A / X 导航':'右捏飞行  ·  左捏选取  ·  翻掌导航'
     const key=line+hint
     if(key===last)return
     last=key

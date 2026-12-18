@@ -40,7 +40,7 @@ try{
   await page.waitForTimeout(300)
   await shot('record')
   await go('tri')
-  await page.click('#special button')
+  await page.click('#special button:first-child')
   await page.waitForTimeout(3400)
   await shot('unfold')
   await go('belt')

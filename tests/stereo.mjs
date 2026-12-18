@@ -5,7 +5,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
   const page=await browser.newPage({viewport:{width:1440,height:720},locale:'zh-CN'})
   const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
+  page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
   page.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&!/ReadPixels|readPixels/.test(m.text()))errors.push(m.text())})
   await page.addInitScript(benchmark=>{
     delete window.XRWebGLBinding
@@ -24,7 +24,7 @@ try{
     window.titles=[]
     const fill=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
-      if(this.canvas.width===1152&&args[1]===61)window.titles.push(text)
+      if(this.canvas.width===1712&&args[1]===61)window.titles.push(text)
       return fill.call(this,text,...args)
     }
     const frame={getViewerPose:()=>({views,transform:pose(0)}),getPose:()=>({transform:window.handRay||pose(0)})}
@@ -73,38 +73,43 @@ try{
   await page.waitForTimeout(300)
   await page.screenshot({path:'/tmp/sg-ray.jpg'})
   await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+  await page.waitForTimeout(440)
+  assert.deepEqual(await page.evaluate(()=>window.titles),[])
+  await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
+  await page.waitForTimeout(120)
+  await page.evaluate(()=>window.pad.gamepad.buttons[5].pressed=true)
   await page.waitForFunction(()=>window.titles.some(t=>t.includes('天宫空间站  /  空间站')),null,{timeout:2500})
   await page.evaluate(()=>{
-    window.pad.gamepad.buttons[0].pressed=false
+    window.pad.gamepad.buttons[5].pressed=false
     window.handRay=null
   })
   await page.waitForTimeout(150)
   await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=true)
-  await page.waitForTimeout(100)
+  await page.waitForTimeout(200)
   await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=false)
-  await page.waitForTimeout(100)
+  await page.waitForTimeout(200)
   await page.evaluate(()=>window.pad.gamepad.buttons[4].pressed=true)
   await page.waitForTimeout(500)
   await page.screenshot({path:'/tmp/sg-menu.jpg'})
   const pick=async (col,row,title)=>{
     await page.evaluate(([c,r])=>{
-      const x=(c-1)*364*1.08/1152,y=(456-[167,307,581][r])*1.08/1152
+      const x=((c-1)*364+280)*1.08/1152,y=(456-[167,307,581][r])*1.08/1152
       const w=Math.hypot(x,y,1.25)+1.25,d=Math.hypot(x,y,w)
       window.handRay={position:{x:0,y:0,z:0},orientation:{x:y/d,y:-x/d,z:0,w:w/d}}
       window.titles=[]
       window.pad.gamepad.buttons[4].pressed=false
     },[col,row])
-    await page.waitForTimeout(125)
-    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+    await page.waitForTimeout(210)
+    await page.evaluate(()=>window.pad.gamepad.buttons[5].pressed=true)
     await page.waitForFunction(title=>window.titles.some(s=>s.includes(title)),title,{timeout:4000})
-    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
+    await page.evaluate(()=>window.pad.gamepad.buttons[5].pressed=false)
   }
   await pick(2,0,'操作帮助')
   await pick(0,0,'36 个地点')
-  await page.screenshot({path:'/tmp/sf3/xr-map.jpg'})
+  await page.screenshot({path:'/tmp/sg-xr-map.jpg'})
   await pick(1,1,'银河与河外')
   await pick(1,0,'人马座 A*')
-  await page.screenshot({path:'/tmp/sf3/xr-detail.jpg'})
+  await page.screenshot({path:'/tmp/sg-xr-detail.jpg'})
   await page.evaluate(()=>window.session.end())
   await page.waitForSelector('#hud:not([hidden])',{timeout:2000})
   assert.deepEqual(errors,[])

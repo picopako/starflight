@@ -9,7 +9,8 @@ try {
   const results=await p.evaluate(async()=>{
     const T=await import('/node_modules/three/build/three.module.js')
     const {createWorld}=await import('/worlds.js')
-    const {byId:{earth}}=await import('/universe.js')
+    const {byId:{earth,sun,moon},catalog}=await import('/universe.js')
+    for(const b of catalog)b.d=Infinity
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.036,6000)
     const renderer=new T.WebGLRenderer({logarithmicDepthBuffer:true})
     renderer.setSize(256,256)
@@ -42,7 +43,8 @@ try {
       gl.readPixels(0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,data)
       return data
     }
-    return [-.032,.032].map(x=>{
+    const eyes=[-.032,.032]
+    const results=eyes.map(x=>{
       cam.position.x=x
       const a=read(false),b=read(true)
       let leaks=0,outside=0
@@ -52,12 +54,46 @@ try {
         if(r<74)leaks++
         if(r>90)outside++
       }
-      return {leaks,outside}
+      return {leaks,outside,name:'screen'}
     })
+    // Align discs explicitly to exercise full and partial eclipses, independent
+    // of the optional scale changes used in nearby planetary views.
+    function check(name,front,back,offset,radius){
+      for(const b of [earth,moon,sun])if(b.obj)b.obj.visible=false
+      const distance=earth.d
+      if(back===sun)earth.d=Infinity
+      back.delta.set(offset,0,-1).setLength(back.d)
+      world.draw(back,2)
+      earth.d=distance
+      front.obj.visible=true
+      for(const x of eyes){
+        cam.position.x=x
+        back.obj.visible=false
+        const a=read(false)
+        back.obj.visible=true
+        const b=read(false)
+        let leaks=0,outside=0
+        for(let i=0;i<256*256;i++){
+          if(a[i*4]===b[i*4]&&a[i*4+1]===b[i*4+1]&&a[i*4+2]===b[i*4+2])continue
+          const r=Math.hypot(i%256-127.5,Math.floor(i/256)-127.5)
+          if(r<radius)leaks++
+          if(r>radius+5)outside++
+        }
+        results.push({name,leaks,outside})
+      }
+    }
+    sun.d=2.2e6
+    check('total',earth,sun,0,75)
+    check('partial',earth,sun,.28,75)
+    moon.d=13500
+    moon.delta.set(0,0,-moon.d)
+    world.draw(moon,2)
+    check('lunar transit',moon,earth,-.27,27)
+    return results
   })
   for(const eye of results){
     assert.equal(eye.leaks,0)
-    assert.ok(eye.outside>35000)
+    assert.ok(eye.outside>({screen:35000,total:50,partial:3000,'lunar transit':5000})[eye.name],JSON.stringify(eye))
   }
   console.log('Earth occlusion passed',results)
 }finally{await browser.close()}
