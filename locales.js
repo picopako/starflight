@@ -116,6 +116,26 @@ table(`
 开启声音|Sound on|Activar audio|Activer le son|Ton an|音声オン|소리 켜기
 关闭声音|Mute|Silenciar|Couper le son|Ton aus|消音|음소거
 悬停|Hover|En reposo|En attente|Schweben|静止|정지
+选择飞行模式|Choose a flight mode|Elige un modo de vuelo|Choisissez un mode de vol|Flugmodus wählen|飛行モードを選択|비행 모드 선택
+指向选项，按扳机确认|Point and press the trigger|Apunta y pulsa el gatillo|Visez et appuyez sur la gâchette|Zielen und Abzug drücken|指してトリガーで決定|가리키고 트리거로 선택
+注视选项一秒，或捏合确认|Look at a mode for 1 s or pinch|Mira una opción 1 s o pellizca|Fixez un mode 1 s ou pincez|1 s ansehen oder Finger zusammenführen|1秒間見つめるか、ピンチで決定|1초간 바라보거나 손가락을 맞대세요
+自由活动|Free flight|Vuelo libre|Vol libre|Freier Flug|自由飛行|자유 비행
+跟随讲解游览 32 站|32 stops with a guide|32 paradas con guía|32 étapes commentées|32 geführte Stationen|解説付きで32か所を巡る|해설과 함께 32곳 둘러보기
+先练习飞行，再自由探索|Learn to fly, then explore|Aprende a volar y explora|Apprenez à voler, puis explorez|Fliegen üben und erkunden|操作を練習してから探索|비행 연습 후 자유 탐험
+飞行教学|Flight lesson|Clase de vuelo|Initiation au vol|Flugtraining|飛行練習|비행 연습
+教学完成|Ready to fly|Listo para volar|Prêt au décollage|Flugbereit|練習完了|비행 준비 완료
+开始探索|Explore|Explorar|Explorer|Erkunden|探索を始める|탐험 시작
+继续练习|Keep practicing|Seguir practicando|Continuer|Weiter üben|練習を続ける|연습 계속
+跳过教学|Skip lesson|Omitir clase|Passer|Überspringen|練習をスキップ|연습 건너뛰기
+重新练习|Try again|Repetir|Recommencer|Wiederholen|やり直す|다시 연습
+指向前方，按住扳机飞行。松开悬停。|Point ahead and hold the trigger to fly. Release to stop.|Apunta y mantén el gatillo para volar. Suelta para parar.|Visez et maintenez la gâchette. Relâchez pour arrêter.|Nach vorn zeigen und Abzug halten. Zum Stoppen loslassen.|前方を指してトリガーを長押し。離すと停止。|앞을 가리키고 트리거를 누르세요. 놓으면 멈춥니다.
+按住扳机飞行，同时握住侧键加速。|Hold the trigger and squeeze the grip to boost.|Mantén el gatillo y aprieta el botón lateral para acelerar.|Gardez la gâchette et serrez la poignée pour accélérer.|Abzug halten und Grifftaste zum Beschleunigen drücken.|トリガーを押したままグリップを握って加速。|트리거를 누른 채 그립을 쥐면 가속합니다.
+松开扳机，按 A 或 X 打开控制面板。|Release the trigger. Press A or X to open the panel.|Suelta el gatillo. Pulsa A o X para abrir el panel.|Relâchez la gâchette. A ou X ouvre le panneau.|Abzug loslassen. A oder X öffnet das Menü.|トリガーを離し、AかXでパネルを開く。|트리거를 놓고 A 또는 X로 패널을 여세요.
+抬起右手，伸直食指指向前方。放下手悬停。|Raise your right hand and point ahead. Lower it to stop.|Levanta la mano derecha y apunta. Bájala para parar.|Levez la main droite et pointez. Baissez-la pour arrêter.|Rechte Hand heben und nach vorn zeigen. Senken zum Stoppen.|右手を上げ、人差し指を前に伸ばす。下げると停止。|오른손을 들고 검지로 앞을 가리키세요. 내리면 멈춥니다.
+右手继续指向前方，同时抬起左手加速。|Keep pointing with your right hand. Raise your left to boost.|Sigue apuntando y levanta la izquierda para acelerar.|Continuez à pointer et levez la main gauche pour accélérer.|Rechts weiter zeigen. Linke Hand heben zum Beschleunigen.|右手で前を指したまま、左手も上げて加速。|오른손으로 계속 가리키며 왼손도 들어 가속하세요.
+放下右手，摊开手掌朝上保持一秒，打开控制面板。|Lower your right hand. Hold an open palm up for 1 s for the panel.|Baja la derecha. Abre la palma hacia arriba 1 s para ver el panel.|Baissez la main droite. Paume ouverte vers le haut 1 s pour le menu.|Rechte Hand senken. Offene Handfläche 1 s nach oben halten.|右手を下ろし、手のひらを上に向けて1秒でパネルを開く。|오른손을 내리고 손바닥을 위로 1초간 펼쳐 패널을 여세요.
+从星图选择目的地，点「飞往目标」即可出发。|Pick a destination on the map and select Fly there.|Elige un destino en el mapa y selecciona Volar allí.|Sur la carte, choisissez une destination puis Volez vers la cible.|Ziel in der Karte wählen und Flug starten.|星図で目的地を選び、目的地へ飛行を押してください。|별자리 지도에서 목적지를 선택하고 비행을 시작하세요.
+这里可以循环飞行。要离开，请从星图选择目的地。|Fly here indefinitely. To leave, choose a destination on the map.|Vuela sin fin. Para salir, elige un destino en el mapa.|Volez sans fin. Pour partir, choisissez une destination sur la carte.|Endlos fliegen. Zum Verlassen ein Ziel auf der Karte wählen.|ここでは無限に飛行できます。移動先は星図で選択。|계속 비행할 수 있습니다. 떠나려면 지도에서 목적지를 고르세요.
 转向|Turning|Girando|Virage|Ausrichten|旋回中|회전 중
 进入蓝色星环|Enter the blue ring|Entrar en el anillo azul|Entrer dans l’anneau bleu|In den blauen Ring|青い星環に入る|푸른 고리 진입
 穿越尘埃带|Cross the dust lane|Cruzar la franja de polvo|Traverser la bande de poussière|Staubband durchqueren|ダストレーンを横断|먼지 띠 통과

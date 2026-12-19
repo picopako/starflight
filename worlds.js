@@ -352,6 +352,11 @@ function planet(g,b,mobile){
     if(g.userData.focus){
       const [u,v]=g.userData.focus
       body.rotation.set(Math.atan(Math.tan((v-.5)*Math.PI)*body.scale.y),(.25-u)*Math.PI*2,0)
+      if(g.userData.approachFrom){
+        const {rotation,path}=g.userData.approachFrom
+        if(path.p>=.43)g.userData.approachFrom=null
+        else body.quaternion.slerp(rotation,1-T.MathUtils.smootherstep(path.p,0,.43))
+      }
       if(id==='mars'||id==='jupiter'){
         pitch=body.rotation.x
         start=body.rotation.y-clock.time*spin
@@ -1104,8 +1109,8 @@ export function createWorld(scene,camera,mobile,root=scene){
       // Move the actual three-dimensional object down its arrival sightline.
       // Interpolate apparent size separately from astronomical travel distance.
       const {direction,start,end}=route.presentation
-      const u=T.MathUtils.smoothstep(route.p,.08,1)
-      const angle=T.MathUtils.lerp(start,end,u*u)
+      const u=T.MathUtils.smoothstep(route.p,0,1)
+      const angle=T.MathUtils.lerp(start,end,u*(.26+.74*u))
       const distance=Math.min(d,Math.max(r,r/angle))
       const projected=Math.min(1000*distance,1250+14*Math.log1p(distance))
       g.position.copy(direction).multiplyScalar(projected)
@@ -1117,6 +1122,10 @@ export function createWorld(scene,camera,mobile,root=scene){
       const k=Number.isFinite(ratio)&&Math.abs(s.logDistance)>.2?T.MathUtils.clamp(ratio,0,1):travel
       s.last=Math.max(s.last,.72*k+.28*travel)
       g.scale.setScalar(g.position.length()*s.start*Math.exp(s.logAngle*s.last))
+    }
+    if(route?.target===b&&route.sight&&!route.presentation&&!diagram){
+      const distance=g.position.length()
+      g.position.copy(route.sight).multiplyScalar(distance)
     }
     if(companion&&!g.visible)return
     if(g.userData.kmPerUnit){
@@ -1136,7 +1145,7 @@ export function createWorld(scene,camera,mobile,root=scene){
       if(!path.dock&&detail!=='system'&&b.id!=='belt'&&b.id!=='horizon'&&b.d>path.end.length()*5){
         const range=o=>V().subVectors(o.p,b.p).sub(path.end).length()
         const end=b.r*apparentScale(b,range)/path.end.length()
-        path.presentation={direction:path.end.clone().normalize().negate(),start:Math.min(end,b.r/b.d),end}
+        path.presentation={direction:path.sight||path.end.clone().normalize().negate(),start:Math.min(end,b.r/b.d),end}
       }
       if(b.section<3&&(planets.includes(b.id)||b.id==='moon'||b.id==='sun')&&detail!=='system'){
         const range=o=>V().subVectors(o.p,b.p).sub(path.end).length()
@@ -1148,6 +1157,7 @@ export function createWorld(scene,camera,mobile,root=scene){
     if(tracking)tracking.userData.focus=null
     if(!b.obj)load(b)
     tracking=b.obj
+    if(b.id==='moon')tracking.userData.approachFrom=path?.landing?{rotation:b.obj.children[0].quaternion.clone(),path}:null
     tracking.userData.holdFocus=path?.guided||!!detail
     tracking.userData.focus=({typhoon:[.903,.605],aurora:[.865,.879],storm:[.647,.373]})[detail]??
       ({jupiter:[.647,.373],mars:[.284,.45]})[b.id]
@@ -1166,7 +1176,7 @@ export function createWorld(scene,camera,mobile,root=scene){
     trails.visible=warp>.012
     if(trails.visible){
       phase=(phase+dt*(.14+warp*1.46))%1
-      trails.quaternion.setFromUnitVectors(flightAxis,path?.presentation?.direction||heading)
+      trails.quaternion.setFromUnitVectors(flightAxis,path?.sight||heading)
       trails.material.opacity=warp*(xr.active?.37:.68)
       for(let i=0;i<180;i++){
         const a=i*2.4,len=(i*.61803+phase)%1
@@ -1231,8 +1241,8 @@ export function createWorld(scene,camera,mobile,root=scene){
     }
     const ratio=Math.min(1,camera.aspect/1.26)
     pilot.position.set(-1.42*camera.aspect,-.85+.026*Math.sin(t*1.4),-3.6)
-    pilot.scale.setScalar(.39*ratio)
-    pilot.visible=!xr.active&&camera.userData.suit&&!camera.userData.cabin
+    pilot.scale.setScalar(.39*ratio*(route?.landing?1-T.MathUtils.smoothstep(route.p,.28,.56):1))
+    pilot.visible=!xr.active&&camera.userData.suit&&!camera.userData.cabin&&!route?.landing?.transfer
     if(pilot.visible){
       drive=T.MathUtils.damp(drive,thrust,6,dt)
       relative.copy(forward).applyQuaternion(inverseCamera.copy(camera.quaternion).invert())

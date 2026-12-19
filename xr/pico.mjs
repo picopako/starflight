@@ -252,6 +252,8 @@ export function installXR(T, renderer, scene, base, opts) {
   const buttons = actions.map(([text,run],i)=>({
     text:tr(text),run,x:split+36+(i%3)*364,y:tall?[106,246,520,660][Math.floor(i/3)]:i<3?116:372,w:352,h:tall?122:136
   }))
+  const choices=[{id:0,x:79,y:233,w:698,h:450},{id:1,x:935,y:233,w:698,h:450},
+    {id:count+2,x:626,y:741,w:460,h:106}]
   let paintKey='',chartMode=false,sliderMode=false,dragging=false
   const trackX=split+212,trackWidth=728
   const chartX=split+176,chartY=91
@@ -278,6 +280,39 @@ export function installXR(T, renderer, scene, base, opts) {
       c.textAlign='center';c.textBaseline='middle';c.fillText(translate(str),x,y,max)
     }
     box(6,6,pw-12,ph-12,opts.sides===4?12:58,dark,ink)
+    if(page?.choice){
+      text(page.title,pw/2,102,62,light,1310)
+      const control=state.source==='controller'
+      text(control?'指向选项，按扳机确认':'注视选项一秒，或捏合确认',pw/2,171,34,ink,1320)
+      for(const [i,b] of choices.entries()){
+        const x=b.x+b.w/2,on=hit===b.id
+        box(b.x,b.y,b.w,b.h,38,on?'#123f50':'#0b2438',on?light:'#2e7885')
+        if(i===2){
+          text('退出全空间',x,794,37,on?light:ink,400)
+          continue
+        }
+        const y=361
+        const grad=c.createRadialGradient(x-29,y-34,0,x,y,69)
+        grad.addColorStop(0,'#e4fffa');grad.addColorStop(.34,i?'#7aa5ff':ink)
+        grad.addColorStop(1,'#08152e')
+        c.fillStyle=grad;c.beginPath();c.arc(x,y,65,0,tau);c.fill()
+        c.strokeStyle=i?'#93bdff':ink;c.lineWidth=4
+        c.beginPath();c.ellipse(x,y,135,38,-.31,0,tau);c.stroke()
+        if(i){
+          c.beginPath();c.moveTo(x-5,y+13);c.lineTo(x+37,y-33)
+          c.lineTo(x+19,y+28);c.lineTo(x+10,y+8);c.fillStyle=light;c.fill()
+        }else{
+          for(const a of [.2,2.4,4.2]){
+            c.beginPath();c.arc(x+128*Math.cos(a)+12*Math.sin(a),y-41*Math.cos(a)+36*Math.sin(a),10,0,tau)
+            c.fillStyle=light;c.fill()
+          }
+        }
+        text(buttons[i].text,x,504,59,light,606)
+        text(page.choice[i],x,595,36,ink,608)
+      }
+      pad.map.needsUpdate=true
+      return
+    }
     text(page?.title||tr(opts.title),split+576,61,46,light,1000)
     if(tall){
       box(28,28,525,ph-56,34,'#102d40','#245062')
@@ -358,6 +393,7 @@ export function installXR(T, renderer, scene, base, opts) {
     if(target===seal) return point.lengthSq()<.0225 ? 6 : -2
     const x=(point.x/width+.5)*pw, y=(.5-point.y/height)*ph
     if(x<0 || y<0 || x>pw || y>ph)return -2
+    if(opts.choosing?.())return choices.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)?.id??-1
     if(sliderMode&&(dragging||y>=106&&y<=228)){
       state.fraction=Math.max(0,Math.min(1,(x-trackX)/trackWidth))
       if(dragging||x>=trackX-32&&x<=trackX+trackWidth+32)return 1
@@ -420,6 +456,8 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     let hands={},gaze,right=false,left=false,menu=false,trigger=false,inspect=false,grip=false
     let quick=false,sx=0,sy=0,spin=0,lift=0
+    const choosing=opts.choosing?.()
+    if(choosing&&!state.menu){open(view);paint(-1)}
     const target=state.menu?panel:seal
     if(pointer){
       trigger=!!pointer.buttons[0]?.pressed||selected
@@ -464,11 +502,12 @@ export function installXR(T, renderer, scene, base, opts) {
     const confirm=(edge||click)&&(!blocked||changed&&!!pointer)
     transient=null;click=false
     const tick=focus(!pointer&&h>=0?state.source+h:null,now,confirm)
-    if(menuPress){if(state.menu)close();else open(view)}
+    if(choosing&&(menuPress||hands.open))open(view)
+    else if(menuPress&&!choosing){if(state.menu)close();else open(view)}
     else if(!state.menu){
       if(hands.open)open(view)
       else if(tick.fire)open(pose)
-    }else if(away(inside?null:'away',now).fire)close()
+    }else if(!choosing&&away(inside?null:'away',now).fire)close()
     else if(dragging&&h===1)buttons[1].run()
     else if(h>=0&&(pointer?confirm:tick.fire)){
       dragging=sliderMode&&h===1&&down

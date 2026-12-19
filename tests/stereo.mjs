@@ -27,7 +27,7 @@ async function checkStereo(){
     const fill=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
       if(this.canvas.width===1024&&this.canvas.height===232)window.captions.push(text)
-      if(this.canvas.width===1712&&args[1]===61)window.titles.push(text)
+      if(this.canvas.width===1712&&[61,102].includes(args[1]))window.titles.push(text)
       return fill.call(this,text,...args)
     }
     const frame={getJointPose:position=>({transform:{position}}),getViewerPose:()=>({views,transform:pose(0)}),getPose:()=>({transform:window.handRay||pose(0)})}
@@ -53,10 +53,64 @@ async function checkStereo(){
     }}})
   },!!process.env.BENCH)
   await page.goto(process.env.URL||'http://localhost:5286/')
+  async function choose(guided,hands=false){
+    await page.click('.pico-enter')
+    await page.waitForFunction(()=>window.titles.includes('选择飞行模式'))
+    await page.waitForTimeout(250)
+    await page.screenshot({path:'/tmp/choice11.jpg'})
+    await page.evaluate(([guided,hands])=>{
+      const x=guided?-.4:.4,w=Math.hypot(x,1.25)+1.25,d=Math.hypot(x,w)
+      window.handRay={position:{x:0,y:0,z:0},orientation:{x:0,y:-x/d,z:0,w:w/d}}
+      if(hands)window.session.inputSources=[{targetRayMode:'gaze',targetRaySpace:{}}]
+      else window.pad.gamepad.buttons[1].touched=true
+    },[guided,hands])
+    if(!hands){
+      await page.waitForTimeout(260)
+      await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+      await page.waitForTimeout(220)
+      await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
+    }
+    await page.waitForFunction(term=>window.captions.some(s=>s.includes(term)),guided?'星际漫游':'飞行教学')
+    await page.evaluate(()=>{window.handRay=null;window.titles=[]})
+    await page.waitForTimeout(160)
+  }
+  if(process.env.HANDS){
+    await choose(false,true)
+    await page.evaluate(()=>{
+      const joint=(x,z)=>({x,y:-.22,z})
+      const hand=new Map(Object.entries({
+        wrist:joint(.16,-.23),'middle-finger-phalanx-proximal':joint(.16,-.31),
+        'index-finger-phalanx-proximal':joint(.13,-.31),'index-finger-tip':joint(.13,-.39)
+      }))
+      window.session.inputSources=[{handedness:'right',hand}]
+    })
+    await page.waitForFunction(()=>window.captions.some(s=>s.includes('抬起左手')))
+    await page.evaluate(()=>window.session.inputSources.push({handedness:'left',hand:window.session.inputSources[0].hand}))
+    await page.waitForFunction(()=>window.captions.some(s=>s.includes('摊开手掌')))
+    await page.evaluate(()=>{
+      const hand=window.session.inputSources[0].hand
+      window.session.inputSources.splice(1)
+      hand.set('pinky-finger-phalanx-proximal',{x:.07,y:-.22,z:-.31})
+      hand.set('middle-finger-tip',{x:.16,y:-.22,z:-.39})
+    })
+    await page.waitForFunction(()=>window.titles.includes('教学完成'))
+    await page.evaluate(()=>window.session.end())
+    assert.deepEqual(errors,[])
+    console.log('Gaze choice, pointing, two hands and palm menu passed')
+    return
+  }
+  if(process.env.AUTO){
+    await choose(true)
+    assert(await page.evaluate(()=>!document.querySelector('#journey').hidden))
+    await page.evaluate(()=>window.session.end())
+    assert.deepEqual(errors,[])
+    console.log('Direct tour entry passed')
+    return
+  }
   if(process.env.RECORD){
     await page.click('#tour');await page.click('#legs');await page.click('[data-leg="20"]')
     await page.waitForSelector('#caption:text("唱片封套")',{timeout:60000})
-    await page.click('.pico-enter')
+    await choose(true)
     await page.evaluate(()=>{
       const joint=(x,z)=>({x,y:-.28,z})
       const hand=new Map(Object.entries({
@@ -78,8 +132,28 @@ async function checkStereo(){
     console.log('Stereo record close-up passed')
     return
   }
-  await page.click('.pico-enter')
-  await page.waitForTimeout(1300)
+  await choose(false)
+  await page.screenshot({path:'/tmp/lesson11.jpg'})
+  await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+  await page.waitForFunction(()=>window.captions.some(s=>s.includes('侧键加速')))
+  await page.evaluate(()=>window.pad.gamepad.buttons[1].pressed=true)
+  await page.waitForFunction(()=>window.captions.some(s=>s.includes('打开控制面板')))
+  await page.evaluate(()=>{
+    const b=window.pad.gamepad.buttons
+    b[0].pressed=b[1].pressed=false
+    b[4].pressed=true
+  })
+  await page.waitForFunction(()=>window.titles.includes('教学完成'))
+  await page.evaluate(()=>{
+    window.pad.gamepad.buttons[4].pressed=false
+    const x=-84*1.08/1152,y=289*1.08/1152,w=Math.hypot(x,y,1.25)+1.25,d=Math.hypot(x,y,w)
+    window.handRay={position:{x:0,y:0,z:0},orientation:{x:y/d,y:-x/d,z:0,w:w/d}}
+  })
+  await page.waitForTimeout(220)
+  await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=true)
+  await page.waitForTimeout(230)
+  await page.evaluate(()=>{window.pad.gamepad.buttons[0].pressed=false;window.titles=[];window.handRay=null})
+  await page.waitForTimeout(360)
   assert.equal(await page.evaluate(()=>window.rate),90)
   if(process.env.BENCH){
     await page.evaluate(()=>window.trace=[])

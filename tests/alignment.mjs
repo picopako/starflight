@@ -26,18 +26,18 @@ try{
     xr.turn=-.81;xr.pitch=.27
     const route={target:byId.mars,end:V(.22,.23,.9),p:0}
     planTurn(route)
-    steer(route,5)
+    route.p=.48;steer(route)
     const view=()=>xr.roomLook.clone().applyAxisAngle(V(0,1,0),-xr.roomYaw)
       .applyEuler(new T.Euler(xr.pitch,camera.rotation.y+xr.turn,0,'YXZ'))
-    const first=view().angleTo(route.target.delta)
+    const first=view().angleTo(route.end.clone().negate())
     route.p=1
-    steer(route,.05)
+    steer(route)
     const last=view().angleTo(route.end.negate())
     xr.active=false
     xr.roomYaw=xr.pitch=xr.turn=0
     return Math.max(first,last)
   })
-  assert(xrError<1e-6,'room heading must be accounted for at both ends')
+  assert(xrError<1e-6,'room heading must be accounted for at midpoint and arrival')
   for(const [id,stage] of [['mars',0],['jupiter',0],['mars',12],['jupiter',14],['m31',0],['opo0328a',0]]){
     await p.evaluate(id=>{
       const {camera,byId}=window.run
@@ -52,15 +52,20 @@ try{
     const motion=await p.evaluate(async()=>{
       const {flight,camera,V}=window.run,r=flight.route
       const from=flight.offset.clone()
-      let frames=0
-      while(!r.p){
-        if(flight.speed||flight.offset.distanceTo(from)>1e-6)throw Error('Translation during turn')
-        await new Promise(requestAnimationFrame)
+      let moving=false,frames=0,error=0,locked
+      while(flight.route){
+        const facing=camera.getWorldDirection(V())
+        if(r.p<.46&&flight.speed>0&&flight.offset.distanceTo(from)>0)moving=true
+        if(r.p>=.46){
+          locked??=facing.clone()
+          error=Math.max(error,facing.angleTo(r.target.obj.position),facing.angleTo(locked))
+        }
         frames++
+        await new Promise(requestAnimationFrame)
       }
-      return [frames,camera.getWorldDirection(V()).angleTo(r.target.delta)]
+      return [frames,error,moving,!!locked]
     })
-    assert(motion[0]>10&&motion[1]<.01,id+' initial turn '+motion)
+    assert(motion[2]&&motion[3]&&motion[1]<.01,id+' early lock '+motion)
     await p.waitForFunction(()=>!window.run.flight.route)
     const error=await p.evaluate(id=>{
       const {camera,V,byId}=window.run,b=byId[id]
@@ -79,7 +84,7 @@ try{
       return dir.angleTo(b.obj.children[0].localToWorld(point))
     },id)
     assert(error<.01,id+' arrival error '+error)
-    console.log(id,stage?'tour':'atlas',motion[0],'turn frames, arrival error',error)
+    console.log(id,stage?'tour':'atlas',motion[0],'flight frames, arrival error',error)
     if(stage)await p.click('#leaveTour')
   }
   assert.deepEqual(errors,[])

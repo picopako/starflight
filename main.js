@@ -237,24 +237,88 @@ const backdrop=new T.Mesh(new T.SphereGeometry(460,32,20),new T.MeshBasicMateria
   color:0x01030d,transparent:true,side:T.BackSide,depthWrite:false
 }))
 backdrop.renderOrder=92
-function previewScene(site,mode){
+function previewScene(site,mode,from){
   const group=new T.Group()
   scene.add(group,backdrop)
   const content=site?lunarSurface(group,renderer,site,mobile):encounter(group,mode)
-  const range=site?165:mode==='pale'?140:680
+  const range=mode==='pale'?140:680
   const lights=space.children.filter(o=>o.isLight).map(o=>[o,o.intensity])
+  function lunarLayers(root){
+    const layers=new Set()
+    root.traverse(o=>{
+      if(o.isGroup)o.renderOrder=100
+      if(o.material){o.material.transparent=true;layers.add(o.material)}
+    })
+    return layers
+  }
+  const layers=site&&lunarLayers(group)
   if(!site)for(const root of group.children)root.renderOrder=100
+  let outgoing,oldLayers
+  if(from){
+    outgoing=new T.Group()
+    outgoing.add(from.group,from.sky)
+    scene.add(outgoing)
+    oldLayers=lunarLayers(outgoing)
+  }
+  function releaseOldSite(){
+    if(!from)return
+    from.dispose()
+    outgoing.removeFromParent()
+    from=oldLayers=outgoing=null
+    renderer.shadowMap.enabled=true
+  }
   function approach(p){
+    if(site){
+      const climb=from?1-T.MathUtils.smootherstep(p,.13,.35):0
+      if(from){
+        const lift=T.MathUtils.smoothstep(p,0,.41)
+        outgoing.position.set(0,-44*lift,-82*lift)
+        for(const m of oldLayers)m.opacity=climb
+        if(!climb)releaseOldSite()
+      }
+      const blend=T.MathUtils.smootherstep(p,.47,.74)
+      group.visible=blend>0
+      const remaining=1-T.MathUtils.smoothstep(p,.42,1)
+      const height=-44*remaining**2,depth=-110*remaining**2
+      const path=flight.route
+      if(path?.landing){
+        const dt=path.duration*(p-path.landing.last)
+        if(dt>0){
+          const localSpeed=Math.hypot(height-group.position.y,depth-group.position.z)/dt/1000
+          flight.speed=T.MathUtils.lerp(flight.speed,localSpeed,blend)
+        }
+        path.landing.last=p
+        path.landing.altitude=content.altitude-height
+      }
+      group.position.set(0,height,depth)
+      for(const [light,intensity] of lights)light.intensity=intensity*(1-blend-climb)
+      for(const m of layers)m.opacity=blend
+      backdrop.material.opacity=climb+T.MathUtils.smoothstep(p,.53,.74)
+      // Keep depth intact between orbital bodies. Start a fresh depth layer
+      // for the local terrain only after compositing the orbital background.
+      backdrop.visible=blend+climb>0
+      backdrop.scale.setScalar(11)
+      backdrop.material.depthFunc=T.AlwaysDepth
+      backdrop.material.depthWrite=true
+      return
+    }
     const t=T.MathUtils.smoothstep(p,.37,1)
     group.visible=t>0
     group.position.z=-range*(1-t)**2
-    group.position.y=site?-65*(1-t)**3:0
-    if(site)for(const [light,intensity] of lights)light.intensity=intensity*(1-t)
     backdrop.material.opacity=T.MathUtils.smoothstep(p,.43,.82)
-    if(!site)content.update(0)
+    content.update(0)
     if(mode==='pale')$('aim').hidden=true
   }
   function finish(cancel){
+    releaseOldSite()
+    if(site){
+      backdrop.visible=true
+      backdrop.scale.setScalar(1)
+      backdrop.material.depthFunc=T.LessEqualDepth
+      backdrop.material.depthWrite=false
+      for(const m of layers){m.transparent=false;m.opacity=1}
+      group.traverse(o=>{if(o.isGroup)o.renderOrder=0})
+    }
     for(const [light,intensity] of lights)light.intensity=intensity
     if(cancel)content.dispose()
     else scene.add(...group.children.slice())
@@ -266,12 +330,12 @@ function previewScene(site,mode){
   approach(0)
   return {approach,finish,site}
 }
-function depart(){
+function depart(keepSite=false){
   preview?.finish(true)
   if(!surface&&!exhibit)return
   exhibit?.dispose();exhibit=null;vision=-1
   $('aim').hidden=false
-  surface?.dispose()
+  if(!keepSite)surface?.dispose()
   surface=null
   space.visible=true
   scene.background=space.background
@@ -368,6 +432,7 @@ function pauseTour(){
 function nextStop(){
   if(tour+1===itinerary.length){
     stop();interrupted=false;bookmark=0;shortcutUntil=0;refreshTour()
+    if(exhibit?.mode==='horizon')horizonHint=now+5
     try{localStorage.removeItem('starflight.route8')}catch{}
     return
   }
@@ -414,23 +479,30 @@ function planTurn(route){
   const yaw=camera.rotation.y+(xr.active?xr.turn:0)
   const pitch=xr.active?xr.pitch:camera.rotation.x
   const start=azimuth(aim),lift=elevation(aim)
-  const dy=wrap(start-yaw-recenter),dp=lift-tilt-pitch
-  const angle=Math.hypot(dy,dp)
-  route.turn={yaw,pitch,room,recenter,tilt,dy,dp,start,lift,elapsed:0,
-    duration:angle<.025?0:.14+angle*.64,
-    sweep:wrap(azimuth(end)-start),rise:elevation(end)-lift}
+  const dest=azimuth(end),rise=elevation(end)
+  const dy=wrap(dest-yaw-recenter),dp=rise-tilt-pitch
+  // Ease into the approach bearing without turning twice when the flight
+  // curves around a planet to reach its illuminated side.
+  const bend=wrap(start-yaw-recenter-dy*.5)
+  route.turn={yaw,pitch,room,recenter,tilt,dy,dp,start,lift,bend,
+    sweep:wrap(dest-start),rise:rise-lift}
+  if(!route.dock)route.sight=aim.clone().normalize()
+  route.duration=Math.max(route.duration,3.3+Math.abs(dy)*1.37)
   if(xr.active){camera.rotation.y=yaw;xr.turn=0}
 }
-function steer(route,dt){
+function steer(route){
   const t=route.turn
-  const turning=t.elapsed<t.duration
-  t.elapsed+=dt
-  const k=turning?T.MathUtils.smoothstep(t.elapsed,0,t.duration):1
-  const progress=T.MathUtils.smoothstep(route.p,0,preview||route.target===byId.tris?.46:1)
-  const yaw=t.start+t.sweep*progress,pitch=t.lift+t.rise*progress
-  route.presentation?.direction.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
-  const y=turning?t.yaw+(t.dy+t.recenter)*k:yaw
-  const x=turning?t.pitch+t.dp*k:pitch-t.tilt+(route.target===byId.tris?.123*progress:0)
+  const k=T.MathUtils.smootherstep(route.p,0,.46)
+  const yaw=t.start+t.sweep*k,pitch=t.lift+t.rise*k
+  route.sight?.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+  const bank=.38*k*(1-k)
+  const y=t.yaw+(t.dy+t.recenter)*k+bank*t.bend
+  let x=t.pitch+(t.dp+(route.target===byId.tris?.123:0))*k+bank*(t.lift-t.pitch-t.tilt)
+  if(route.landing){
+    const descent=T.MathUtils.smoothstep(route.p,.34,.64)
+    const level=T.MathUtils.smoothstep(route.p,.64,1)
+    x+=descent*T.MathUtils.lerp(-.26,route.landing.pitch,level)
+  }
   camera.rotation.set(xr.active?0:x,y,0)
   if(xr.active){
     xr.roomYaw=t.room+t.recenter*k
@@ -440,7 +512,9 @@ function steer(route,dt){
 function goto(b,detail=false,guided=false){
   if(!guided)endTour()
   if(b===byId.voyager)preloadDot()
-  depart();close();release();selected=b
+  const destination=detail?.custom?detail:sites.find(s=>s.id===(detail==='rise'?'ce3':detail))
+  const from=destination&&surface
+  depart(!!from);close();release();selected=b
   music?.cue('launch')
   // Approach from outside even when jumping straight to the cabin chapter.
   const exit=flight.cabin&&detail!=='cabin'
@@ -453,10 +527,12 @@ function goto(b,detail=false,guided=false){
   route.guided=guided
   flight.speed=0
   planTurn(route)
-  const site=detail?.custom?detail:sites.find(s=>s.id===(detail==='rise'?'ce3':detail))
+  const site=next?null:destination
   if(site||detail==='pale'||b===byId.horizon){
-    preview=previewScene(site,detail==='pale'?'pale':'horizon')
-    route.duration=Math.max(5.8,route.duration)
+    preview=previewScene(site,detail==='pale'?'pale':'horizon',from)
+    route.duration=Math.max(site?8.4:5.8,route.duration)
+    if(site)route.landing={pitch:detail==='rise'?.08:site.custom?-.31:site.china?-.063:.045,
+      start:from?.9:Math.min(.99,b.r/b.d),last:0,transfer:from?signpost(from.location,site).km:0}
   }
   world.prepare(b,detail,flight.route)
   if(site)b.obj.userData.focus=[.5+site.lon/360,.5+site.lat/180]
@@ -487,7 +563,12 @@ let stats='',specialId=''
 function updateLocation(){
   const b=at
   const site=surface?.site
-  if(site){
+  const descending=flight.route?.landing&&flight.route.p>=.65
+  if(descending){
+    $('region').textContent=translate(byId.moon.name)
+    $('place').textContent=translate(preview.site.name)
+    $('meta').textContent=translate('高度 '+flight.route.landing.altitude.toFixed(1)+' m')
+  }else if(site){
     $('region').textContent=translate(site.custom?'月球  /  自由探索':site.year+'  /  '+site.kind+' · 任务重建')
     $('place').textContent=translate(site.name)
     $('meta').textContent=translate(site.coords+' · 高度 '+surface.altitude.toFixed(1)+' m'+(showStats?' · '+stats:''))
@@ -526,6 +607,39 @@ const detailKeys=b=>({
   hole:['photon','disk','core'],tris:['suns','lab','tris'],saturn:['rings','saturn'],jupiter:['storm','jupiter'],milky:['core'],heic0506a:['arm'],
   m31:['blueRing','m31View'],opo0328a:['dustLane','hatView']
 })[b.id]||[]
+let choosing=false,lesson=-1,heldFor=0,horizonHint=0
+function chooseMode(guided){
+  choosing=false
+  if(guided){
+    if(tour<0)startAt(0)
+    else if(paused)pauseTour()
+  }else{
+    stop()
+    shortcutUntil=0
+    lesson=0;heldFor=0
+  }
+}
+function practice(dt){
+  if(lesson<0||lesson>=2||xr.menu)return
+  const moving=xr.thrust>0&&(xr.source!=='controller'||!xr.stickFlight)
+  heldFor=moving&&(!lesson||xr.grip)?heldFor+dt:0
+  if(heldFor>=.45){
+    lesson++
+    heldFor=0
+    music?.cue('arrive')
+  }
+}
+const horizonHelp='这里可以循环飞行。要离开，请从星图选择目的地。'
+function promptForLesson(){
+  if(lesson<0){
+    if(exhibit?.mode==='horizon'&&now<horizonHint)return {title:at.name,hint:horizonHelp}
+    return null
+  }
+  const control=xr.source==='controller'
+  const hint=control?['指向前方，按住扳机飞行。松开悬停。','按住扳机飞行，同时握住侧键加速。','松开扳机，按 A 或 X 打开控制面板。']:
+    ['抬起右手，伸直食指指向前方。放下手悬停。','右手继续指向前方，同时抬起左手加速。','放下右手，摊开手掌朝上保持一秒，打开控制面板。']
+  return {title:'飞行教学  '+(lesson+1)+' / 3',hint:hint[lesson]}
+}
 function menu(){
   const b=catalog[index],pad=x=>Array.from({length:9},(_,i)=>x[i]||['',()=>{}])
   const back=['主菜单',show('main')],map=['星图导航',show('groups')]
@@ -538,6 +652,16 @@ function menu(){
   const view=(title,hint,actions,article=false)=>{
     const object=article?b:surface?.site||at
     return {title,hint,actions:pad(actions),article,object,color:color(object.coords?byId.moon:object),range:object.coords||distance(object.d)}
+  }
+  if(choosing)return {title:'选择飞行模式',choice:['跟随讲解游览 32 站','先练习飞行，再自由探索'],
+    actions:pad([['自动漫游',leave(()=>chooseMode(true))],['自由活动',leave(()=>chooseMode(false))]])}
+  if(page==='practice'||page==='graduated'){
+    const done=page==='graduated'
+    const finish=()=>{lesson=-1;heldFor=0}
+    return view(done?'教学完成':'飞行教学',done?'从星图选择目的地，点「飞往目标」即可出发。':promptForLesson().hint,[
+      [done?'开始探索':'继续练习',leave(()=>{if(done)finish()})],
+      done?['星图导航',()=>{finish();page='groups'}]:['跳过教学',leave(finish)],
+      ['重新练习',leave(()=>{lesson=0;heldFor=0})]])
   }
   const journey=['自动漫游',()=>{chapter=Math.floor(bookmark/5);page='journey'}]
   const resume=interrupted?['继续漫游 · '+(bookmark+1),leave(()=>startAt(bookmark))]:journey
@@ -575,6 +699,8 @@ function menu(){
   if(page==='help')return view('操作帮助  /  '+(control?'手柄':'手势'),help+'。从星图选地点看介绍，抵达后再开面板进入近景。',[
     map,journey,settings,[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody],
     [marking?'关闭标注':'开启标注',toggleLabels],back,[audible?'关闭声音':'开启声音',sound],jump('rings'),jump('lab')])
+  if(exhibit?.mode==='horizon')return view(at.name,horizonHelp,[
+    map,journey,settings,local,manual,tour>=0?[paused?'继续':'暂停',leave(pauseTour)]:[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody]])
   if(page==='leave'&&tour>=0)return view('自由飞行','确认退出漫游？',[
     ['继续漫游',show('main')],null,null,null,null,null,['自由飞行',leave(stop)]])
   if(tour>=0)return view('自动漫游  '+(tour+1)+' / '+itinerary.length,itinerary[tour][1],[
@@ -591,9 +717,13 @@ const xr=installXR(T,renderer,scene,camera,{
   title:'星海漫游',atlas:true,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'抬右手指向飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
-  guided:()=>tour>=0,page:menu,feedback:()=>music?.cue('click'),menuOpen:()=>{page='main'},dismiss:()=>{const d=dismiss;dismiss=false;return d},
-  enter:()=>{unlock();close();release();page='main';camera.rotation.set(0,0,0);$('hud').hidden=true},
-  leave:()=>{$('hud').hidden=false;resize()},release,
+  choosing:()=>choosing,guided:()=>tour>=0&&exhibit?.mode!=='horizon',page:menu,feedback:()=>music?.cue('click'),
+  menuOpen:()=>{
+    page=lesson===2?'graduated':lesson>=0?'practice':'main'
+    if(lesson===2)lesson=-1
+  },dismiss:()=>{const d=dismiss;dismiss=false;return d},
+  enter:()=>{unlock();close();release();choosing=true;page='main';$('hud').hidden=true},
+  leave:()=>{choosing=false;lesson=-1;$('hud').hidden=false;resize()},release,
   resolution:.81
 })
 const ticks=[]
@@ -710,12 +840,12 @@ function markers(){
   }
 }
 let lastTime=0,lastLabels=0,lastHud=0,period=0,frames=0,slow=0
-const motion=V()
+const motion=V(),landingAxis=V(1,0,0)
 function updateHud(){
   const v=flight.speed
   $('speed').textContent=translate(speedText(paused?0:v))
   const target=selected||at
-  const {angle,behind,aligned}=bearing(flight.route?.presentation?.direction||target.delta,camera.quaternion)
+  const {angle,behind,aligned}=bearing(flight.route?.sight||target.delta,camera.quaternion)
   const cue=$('pointer')
   cue.hidden=!!preview||!!exhibit||!!surface||aligned||!marking
   if(!cue.hidden){
@@ -748,8 +878,13 @@ function frame(ms,frame){
     if(xr.stickFlight)motion.set(xr.steer,0,-xr.thrust).applyQuaternion(xr.suitRotation)
     else motion.copy(xr.rayDirection).multiplyScalar(xr.thrust)
     markers()
-    if(tour>=0&&xr.source!=='controller')motion.setScalar(0)
-    if(xr.quick||xr.pressed&&xr.source!=='controller'&&interrupted&&!aimed){
+    if(tour>=0&&exhibit?.mode!=='horizon'&&xr.source!=='controller')motion.setScalar(0)
+    practice(dt)
+    if(lesson>=0){
+      if(xr.pressed)xr.openMenu()
+      if(lesson===2||xr.menu)motion.setScalar(0)
+      else motion.multiplyScalar(.16)
+    }else if(xr.quick||xr.pressed&&xr.source!=='controller'&&interrupted&&!aimed){
       quickAction()
       motion.setScalar(0)
     }else if(xr.pressed&&(aimed||xr.source==='controller')){
@@ -768,19 +903,24 @@ function frame(ms,frame){
     if(!motion.lengthSq())boarding=false
     else motion.setScalar(0)
   }
-  if(motion.lengthSq()){
+  const horizon=exhibit?.mode==='horizon'
+  if(motion.lengthSq()&&!horizon){
     if(flight.route||tour>=0)stop()
     if(exhibit)depart()
   }
   const flying=!xr.menu&&!paused&&$('panel').hidden&&(xr.active||!document.hidden)
   const adjusting=xr.active?xr.menu&&page==='settings':!$('panel').hidden&&!!$('orbitRate')
-  if(!surface&&(flying||adjusting&&!paused&&!flight.route))flight.tick(dt)
+  if(!surface&&!exhibit&&(flying||adjusting&&!paused&&!flight.route))flight.tick(dt)
   if(flying&&tour>=0&&!flight.route&&(dwell-=dt)<=0)nextStop()
   if(flight.route&&flying){
     const route=flight.route
     const view=route.detail
-    const arrival=route.turn.elapsed<route.turn.duration?null:flight.cruise(dt)
-    steer(route,dt)
+    const arrival=flight.cruise(dt)
+    if(route.landing?.transfer){
+      // Two sites share the Moon's orbital anchor. Measure the surface arc.
+      flight.speed=route.landing.transfer*6*route.p*(1-route.p)/route.duration
+    }
+    steer(route)
     preview?.approach(route.p)
     if(arrival&&route.next){
       goto(...route.next)
@@ -807,7 +947,6 @@ function frame(ms,frame){
         space.visible=false
         scene.background=new T.Color(0x010206)
         if(view==='rise'){surface.descent=0;surface.eye.set(2.86,1.64,8.65);surface.rise=0;surface.earthrise(0)}
-        if(!xr.active)camera.rotation.x=view==='rise'?.08:site.custom?-.31:site.china?-.063:.045
         if(!xr.active&&tour<0)notify(site.custom?'自由着陆 · 选择月面路标前往历史任务现场':site.kind+' · '+site.year+' 年任务现场')
       }
     }
@@ -818,6 +957,9 @@ function frame(ms,frame){
     if(flying)surface.update(dt,motion,flight.throttle*(xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1))
     if(descending&&!surface.descent&&surface.altitude<1.7)music?.cue('touchdown')
     flight.speed=surface.speed
+  }else if(horizon){
+    const boost=xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')
+    flight.speed=flying?exhibit.fly(motion,dt,flight.throttle*(boost?4:1)):0
   }else if(flying&&flight.move(motion,dt,xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight'))==='board'){
     boarding=true
     goto(byId.station,'cabin')
@@ -828,10 +970,14 @@ function frame(ms,frame){
       vision=index
       const text=index<0?itinerary.at(-1)[1]:story(itinerary.length+index,visions[index])
       if(tour>=0)$('caption').textContent=text
-      else notify(text)
+      else if(index<0&&!exhibit.helpShown){
+        exhibit.helpShown=true
+        horizonHint=now+5
+        if(!xr.active)notify(horizonHelp)
+      }else if(index>=0&&!xr.active)notify(text)
     }
   }
-  if(!surface&&!flight.route&&flight.speed>0&&at.d>at.r*5&&at!==flight.nearest)at=flight.nearest
+  if(!surface&&!exhibit&&!flight.route&&flight.speed>0&&at.d>at.r*5&&at!==flight.nearest)at=flight.nearest
   const thrust=Number(flying&&flight.speed>0)
   const warp=!flying||flight.route?.dock?0:flight.route?Math.sin(flight.route.p*Math.PI)**2*(preview?1-T.MathUtils.smoothstep(flight.route.p,.32,.67):1):thrust*(.26+.74*Math.min(1,Math.log1p(flight.speed/C)*.25))
   music?.update(warp,T.MathUtils.smoothstep(byId.hole.r/byId.hole.d,.012,.22))
@@ -841,9 +987,12 @@ function frame(ms,frame){
     world.update(now,xr,gloves.group,dt,thrust,warp,flight.heading,flight.speed,flight.route)
     for(const b of catalog)world.draw(b,now)
     if(preview?.site){
-      const moon=byId.moon.obj
-      // The orbital globe drops below the approaching local horizon.
-      moon.position.y-=moon.scale.x*2.1*T.MathUtils.smoothstep(flight.route.p,.25,.61)
+      // Let the upper limb of the globe become the local horizon.
+      const {p,landing}=flight.route,moon=byId.moon.obj
+      const radius=T.MathUtils.lerp(landing.start,.992,T.MathUtils.smootherstep(p,0,.72))
+      const below=T.MathUtils.smootherstep(p,.27,.65)+(landing.transfer?1-T.MathUtils.smootherstep(p,.21,.44):0)
+      moon.position.setLength(2700).applyAxisAngle(landingAxis,-(Math.asin(radius)+.08)*below)
+      moon.scale.setScalar(2700*radius)
     }
     if(preview&&flight.route?.detail==='pale'){
       byId.voyager.obj.position.y-=10*T.MathUtils.smoothstep(flight.route.p,.12,.74)
@@ -853,7 +1002,7 @@ function frame(ms,frame){
   if(!xr.active&&ms-lastHud>90){updateHud();lastHud=ms}
   const shortcut=interrupted&&now<shortcutUntil&&!flight.route?
     (xr.source==='controller'?'按下摇杆继续':'左手捏合继续')+' · '+guidebook[bookmark][0]:''
-  instruments(now,xr,flight,selected||at,tour,paused,$('caption').textContent,shortcut)
+  instruments(now,xr,flight,selected||at,tour,paused,$('caption').textContent,shortcut,promptForLesson())
   if(xr.active)xr.draw()
   else renderer.render(scene,camera)
 }

@@ -19,6 +19,7 @@ export function preloadDot(){
 export function encounter(scene,mode){
   const root=new T.Group()
   scene.add(root)
+  const travel=V()
   let elapsed=0,tick
   if(mode==='pale'){
     preloadDot()
@@ -56,12 +57,31 @@ export function encounter(scene,mode){
       for(const [a,b] of [[0,1],[.09,.91],[.2,.4],[.45,.1],[1,0]])f.addColorStop(a,'rgba(255,255,255,'+b+')')
       c.fillStyle=f;c.fillRect(0,0,64,64)
     })
-    function stars(p,c,size){
+    function stars(p,c,size,period){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(p,3))
       g.setAttribute('color',new T.Float32BufferAttribute(c,3))
       const cloud=new T.Points(g,new T.PointsMaterial({map:stamp,size,vertexColors:true,
         blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
+      // Repeat in world axes. Wrapping before projection preserves stereo
+      // parallax, and the edge fade hides points as they cross between cells.
+      cloud.frustumCulled=false
+      cloud.material.onBeforeCompile=s=>{
+        s.uniforms.travel={value:travel}
+        s.uniforms.period={value:period}
+        s.uniforms.center={value:cloud.position}
+        s.vertexShader='uniform vec3 travel,period,center;\n'+s.vertexShader
+          .replace('#include <begin_vertex>',`
+            mat3 spin=mat3(modelMatrix);
+            vec3 delta=mod(spin*position+center-travel+.5*period,period)-.5*period;
+            vec3 transformed=transpose(spin)*(delta-center);
+            vec3 edge=abs(delta)/period;
+            vColor*=1.-smoothstep(.37,.499,max(edge.x,max(edge.y,edge.z)));
+          `).replace('#include <logdepthbuf_vertex>',`
+            gl_PointSize=min(gl_PointSize,92.);
+            #include <logdepthbuf_vertex>
+          `)
+      }
       root.add(cloud)
       return cloud
     }
@@ -83,7 +103,7 @@ export function encounter(scene,mode){
       }
       dust.push(...a);light.push(1,.55,.18)
     }
-    const web=stars(p,c,.43),knots=stars(dust,light,3.3)
+    const web=stars(p,c,.43,V(110,110,110)),knots=stars(dust,light,3.3,V(110,110,110))
     const arcs=[],spectrum=[],cells=[],hue=[]
     for(let i=0;i<34000;i++){
       const k=i%24,t=rand()*Math.PI*2
@@ -92,7 +112,7 @@ export function encounter(scene,mode){
       arcs.push(...v)
       spectrum.push(.21+.72*Math.abs(Math.cos(t)),.78,.99)
     }
-    const globe=stars(arcs,spectrum,.126)
+    const globe=stars(arcs,spectrum,.126,V(78,78,78))
     // One spiral repeated periodically in three dimensions.
     const template=Array.from({length:850},(_,i)=>{
       const r=rand()**1.55*2.2,t=r*3.2+i%2*Math.PI+rand()*.53
@@ -105,7 +125,7 @@ export function encounter(scene,mode){
         hue.push(1-.65*f,.64,.34+.66*f)
       }
     }
-    const repeat=stars(cells,hue,.16)
+    const repeat=stars(cells,hue,.16,V(40,18,36))
     tick=t=>{
       const a=t%34
       const sphere=T.MathUtils.smoothstep(a,11,13)*(1-T.MathUtils.smoothstep(a,21,23))
@@ -113,16 +133,26 @@ export function encounter(scene,mode){
       for(const o of [web,knots]){
         o.position.z=6+Math.sin(t*.1)*9
         o.rotation.y=t*.026
-        o.material.opacity=.08+.92*(1-sphere-lattice)
+        o.material.opacity=.19+.81*(1-sphere-lattice)
       }
       globe.visible=sphere>0;globe.material.opacity=sphere
       globe.position.set(0,.9,-23);globe.rotation.set(.14+t*.06,t*.19,t*.04)
       repeat.visible=lattice>0;repeat.material.opacity=lattice
-      repeat.position.set(0,0,-17+(a-21)*.83)
+      repeat.position.set(0,0,-8+(a-21)*.83)
       repeat.rotation.z=.32
     }
   }
-  return {mode,update(dt){elapsed+=dt;tick(elapsed);return elapsed%34<4?-1:Math.floor((elapsed%34-2)/10)},
+  return {mode,fly(motion,dt,rate){
+      const speed=Math.min(1,motion.length())*T.MathUtils.clamp(4*rate,.24,31)
+      if(speed)travel.addScaledVector(motion,speed*dt/motion.length())
+      return speed/1000
+    },
+    update(dt){
+      elapsed+=dt
+      tick(elapsed)
+      const a=elapsed%34
+      return a<4?-1:a<12?0:a<22?1:2
+    },
     dispose(){
       root.removeFromParent()
       root.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()})

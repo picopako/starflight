@@ -96,6 +96,15 @@ function hardware(site,rand){
     const x=s*R*1.5,z=t*R*1.5
     cyl(gold,cn?.24:.46,.1,x,.068,z)
     cyl(grey,cn?.13:.31,.07,x,.15,z)
+    put(new T.CylinderGeometry(cn?.105:.18,cn?.24:.46,.09,22),gold,x,.124,z)
+    for(const q of [.165,.29,.63,.72]){
+      const axle=u=>[x*(1-.58*u),.18+u*(H+.10),z*(1-.58*u)]
+      rod(q>.5?black:steel,cn?.089:.118,axle(q),axle(q+.039))
+    }
+    for(const j of [-1,1]){
+      rod(steel,.025,[x,.16,z],[x*.48+j*.16,H*.71,z*.48-j*.16])
+      rod(black,.019,[x*.75,.52*H,z*.75],[x*.39+j*.34,H*.86,z*.39-j*.34])
+    }
     rod(steel,.068,[x,.18,z],[x*.42,H+.28,z*.42])
     rod(gold,.105,[x*.8,H*.32,z*.8],[x*.5,H,z*.5])
     for(const k of [0,1])rod(black,.045,[x,.19,z],[k?0:x*.55,H*.68,k?z*.55:0])
@@ -112,17 +121,40 @@ function hardware(site,rand){
       box(steel,.28,.075,3.82,.44*s,.73,2.64,.395)
       for(let i=0;i<21;i++)box(grey,.31,.05,.035,.44*s,1.48-i*.068,1.02+i*.164,.395)
     }
+    for(const s of [-1,1]){
+      for(let i=0;i<4;i++){
+        box(steel,.052,.055,1.41,s*(1.059+i*.513),1.912,0,.25)
+        box(black,.043,.09,.07,s*.44,1.43-i*.48,1.12+i*1.15,.395)
+      }
+      box(white,.39,.51,.14,s*.61,1.45,.818)
+      for(let k=0;k<7;k++)box(grey,.304,.023,.057,s*.61,1.265+k*.057,.894)
+      box(gold,.21,.146,.264,s*.81,2.01,.624)
+      cyl(black,.058,.102,s*.81,2.01,.778,pi/2)
+      for(const k of [0,1,2])rod(white,.011,[s*.79,2.74-k*.08,-.68],[s*(1.09-k*.06),2.74-k*.08,-.68])
+    }
+    for(let i=0;i<19;i++)box(steel,.029,.028,.25,-.86+i*.095,1.971,.816)
     box(white,.53,.48,.68,-.44,2.13,0);dish(.45,2.68,-.13,.44)
     box(flag,.53,.32,.01,0,1.64,.975)
   }else{
     put(new T.CylinderGeometry(1.85,2.17,.26,8),black,0,3.26,0,0,pi/8)
     box(grey,2.3,2.1,2.6,0,4.48,-.36)
-    put(new T.CylinderGeometry(1.43,1.43,1.75,8),steel,0,4.64,.74,pi/2,0,pi/8)
+    const skin=canvasMap(512,512,c=>{
+      c.fillStyle='#b8b9b2';c.fillRect(0,0,512,512)
+      for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=86){
+        c.fillStyle=rand()<.5?'#d5d5ca':'#b9bcb9'
+        c.fillRect(x+1,y+1,84,126)
+        c.strokeStyle='#676965';c.strokeRect(x+1,y+1,84,126)
+        for(let j=0;j<8;j++){
+          c.fillStyle='#565752'
+          c.fillRect(x+4+j*11,y+4,2,2);c.fillRect(x+4+j*11,y+122,2,2)
+        }
+      }
+    })
+    const alloy=new T.MeshStandardMaterial({map:skin,bumpMap:skin,bumpScale:.014,metalness:.19,roughness:.51})
+    put(new T.CylinderGeometry(1.43,1.43,1.75,8),alloy,0,4.64,.74,pi/2,0,pi/8)
     for(const s of [-1,1]){
       box(black,.99,1.53,1.75,1.37*s,4.46,-.69)
       ball(s<0?gold:steel,.53,.74,.69,1.54*s,4.8,.35)
-      box(black,.8,.61,.14,s*.72,5.01,1.64,0,0,-s*.34)
-      box(0x1f384b,.61,.43,.15,s*.72,5.01,1.655,0,0,-s*.34)
       box(grey,.62,.9,.66,s*.93,5.48,-.48)
       for(const z of [-.95,.56])cyl(black,.11,.37,s*1.91,4.27,z)
       rod(steel,.021,[s*.72,5.43,0],[s*.72,6.98,0])
@@ -145,6 +177,72 @@ function hardware(site,rand){
     box(steel,1.34,.12,1.06,0,3.46,2.01)
     for(let i=0;i<10;i++)box(steel,.53,.044,.095,0,.43+i*.305,3.5-i*.145)
     dish(-.75,6.35,-.48,.57)
+    // Sun shades and the offset communications antenna above the cabin.
+    dish(-1.43,6.76,.41,.53)
+    rod(steel,.033,[-1.43,6.76,.41],[-.74,5.78,.11])
+    rod(black,.023,[-1.43,6.76,.41],[-1.5,4.9,.41])
+    box(black,.71,.143,.17,.27,5.86,1.527)
+    for(let i=0;i<6;i++)box(steel,.043,.14,.038,.012+.099*i,5.86,1.621)
+    for(const s of [-1,1]){
+      box(black,1.09,.072,.41,s*.7,5.412,1.778,0,0,-s*.149)
+      box(steel,1.113,.026,.408,s*.7,5.461,1.775,0,0,-s*.149)
+      box(black,.16,.78,.26,s*1.228,4.976,1.55,0,0,s*.21)
+      box(gold,.225,.62,.25,s*1.183,4.12,1.41)
+      for(let j=0;j<7;j++)box(j%2===0?grey:black,.031,.55,.33,s*(.46+.132*j),5.691,.787)
+      rod(steel,.021,[s*.18,5.56,1.652],[s*.14,4.68,1.659])
+      box(black,.36,.22,.1,s*.69,4.303,1.68)
+      for(let j=0;j<4;j++)box(steel,.31,.017,.028,s*.69,4.227+j*.05,1.74)
+    }
+    // Faceted pressure cabin, recessed triangular panes and hatch hardware.
+    const glass=new T.MeshStandardMaterial({color:0x0f2839,roughness:.16,metalness:.45,emissive:0x03101b})
+    for(const s of [-1,1]){
+      const pane=[[.22,5.34],[1.16,5.21],[.63,4.71],[.26,4.86]]
+      const outline=pane.map(([x,y])=>new T.Vector2(s*x,y))
+      put(new T.ShapeGeometry(new T.Shape(outline)),glass,0,0,1.686)
+      for(let i=0;i<4;i++){
+        const a=outline[i],b=outline[(i+1)%4]
+        rod(black,.055,[a.x,a.y,1.68],[b.x,b.y,1.68])
+        rod(grey,.016,[a.x,a.y,1.734],[b.x,b.y,1.734])
+      }
+      for(let i=0;i<4;i++)box(grey,.035,.31,.043,s*(.71+.095*i),4.24,1.646)
+      rod(white,.024,[s*.46,4.59,1.78],[s*1.21,4.53,1.68])
+      box(grey,.13,.44,.06,s*.49,4.04,1.764)
+      for(const y of [3.69,4.39])box(steel,.21,.09,.065,s*.45,y,1.80)
+      rod(black,.045,[s*.44,3.34,2.42],[s*.44,.32,3.76])
+      for(const z of [-1.12,.86]){
+        box(gold,.43,.4,.52,s*1.91,4.55,z)
+        for(const j of [-1,1]){
+          put(new T.CylinderGeometry(.079,.145,.24,12),grey,s*2.15,4.55+j*.11,z,0,0,s*pi/2)
+          cyl(black,.14,.01,s*2.276,4.55+j*.11,z,0,0,pi/2)
+          put(new T.CylinderGeometry(.065,.133,.24,12),black,s*1.89,4.55+.31*j,z,0,0,j>0?pi:0)
+        }
+      }
+      for(let i=0;i<3;i++){
+        box(i===1?black:gold,.49,.51,.19,s*1.26,1.77+i*.55,1.62)
+        box(grey,.54,.03,.22,s*1.26,1.54+i*.55,1.62)
+      }
+    }
+    for(let k=0;k<11;k++)box(grey,.7,.021,.018,0,3.535,1.65+.084*k)
+    box(black,.34,.107,.049,0,3.782,1.77)
+    rod(steel,.02,[-.126,3.786,1.808],[.126,3.786,1.808])
+    put(new T.CylinderGeometry(.55,.71,.31,24),black,0,6.01,.74)
+    cyl(steel,.56,.065,0,6.195,.74)
+    cyl(black,.41,.067,0,6.206,.74)
+    for(let i=0;i<24;i++){
+      const a=i*pi/12
+      cyl(white,.021,.048,.497*Math.cos(a),6.24,.74+.497*Math.sin(a))
+    }
+    // Foil-wrapped seismic package, splayed feet and a cable on the regolith.
+    const lead=[]
+    for(let i=0;i<30;i++)lead.push(V(-3.76-.097*i,.016,5+.36*Math.sin(i*.41)))
+    put(new T.TubeGeometry(new T.CatmullRomCurve3(lead),54,.014,5),black,0,0,0)
+    put(new T.CylinderGeometry(.28,.56,.17,12),white,-6.64,.11,4.78)
+    cyl(gold,.24,.34,-6.64,.36,4.78)
+    cyl(steel,.26,.057,-6.64,.55,4.78)
+    for(let i=0;i<3;i++){
+      const a=i*pi*2/3
+      rod(black,.018,[-6.64,.31,4.78],[-6.64+.63*Math.sin(a),.015,4.78+.63*Math.cos(a)])
+    }
     const fabric=new T.PlaneGeometry(1.52,.94,32,6),p=fabric.attributes.position
     for(let i=0;i<p.count;i++)p.setZ(i,.067*Math.sin(14*p.getX(i)+p.getY(i)*3)+.04*Math.cos(p.getX(i)*8))
     put(fabric,flag,5.49,1.91,3)
@@ -203,7 +301,36 @@ function hardware(site,rand){
       box(flag,.39,.23,.01,x,.5,z+.695)
       cyl(steel,.038,.72,x,1.03,z+.38)
       box(white,.4,.16,.18,x,1.41,z+.38)
-      for(const s of [-1,1])cyl(black,.064,.11,x+s*.116,1.41,z+.51,pi/2)
+      // Stereo cameras, insulated mast, instrument tray and optical heads.
+      box(black,.47,.18,.123,x,1.416,z+.45)
+      for(const s of [-1,1]){
+        const lens=x+.134*s
+        for(const [r,d,c] of [[.087,.53,steel],[.073,.55,black],[.047,.564,0x29516c],[.029,.57,black]])
+          cyl(c,r,.02,lens,1.414,z+d,pi/2)
+        box(grey,.045,.39,1.42,x+.454*s,.51,z)
+        box(white,.146,.104,.092,x+.332*s,.606,z+.713)
+        cyl(black,.035,.056,x+.332*s,.606,z+.78,pi/2)
+        for(const d of [-.64,0,.64])box(steel,.697,.046,.019,x+.86*s,.723,z+d,0,0,.12*s)
+        for(const u of [.51,1.21])box(steel,.017,.052,1.303,x+u*s,.718+(u-.86)*.12,z)
+        for(let k=0;k<3;k++){
+          const axle=x+w*s,offset=(k-1)*.515
+          rod(white,.036,[axle,.17,z+offset],[x+.51*s,.42,z+offset*.54])
+          rod(grey,.022,[axle,.184,z+offset],[x+.51*s,.39,z+offset*.54-.18])
+          cyl(steel,.062,.253,axle,.165,z+offset,0,0,pi/2)
+          for(let j=0;j<8;j++){
+            const a=j*pi/4
+            rod(grey,.009,[axle+s*.106,.165,z+offset],[axle+s*.106,.165+.136*Math.sin(a),z+offset+.136*Math.cos(a)])
+          }
+        }
+      }
+      for(let k=0;k<9;k++)cyl(k%3?steel:black,.048,.027,x,.784+k*.063,z+.38)
+      const cable=[V(x-.13,.75,z+.25),V(x-.059,.86,z+.42),V(x-.071,1.2,z+.42),V(x,1.376,z+.39)]
+      put(new T.TubeGeometry(new T.CatmullRomCurve3(cable),14,.013,6),black,0,0,0)
+      cyl(white,.155,.079,x,.77,z+.38)
+      box(grey,.42,.095,.31,x+.18,.781,z-.27)
+      for(let k=0;k<8;k++)box(black,.022,.021,.265,x+.028+k*.044,.836,z-.27)
+      cyl(steel,.011,.643,x+.326,1.053,z-.49)
+      ball(white,.03,.03,.03,x+.326,1.37,z-.49)
       dish(x-.2,1.12,z-.37,.24)
     }else{
       for(const s of [-1,1])box(white,.55,.64,.1,x+s*.39,1,z-.34,-.21)
@@ -230,11 +357,14 @@ function tracks(site){
   if(site.rover||site.china){
     // Sample a turn with zero lateral velocity where it meets the rover.
     const x=site.china?4:6.7,z=site.china?5.4:6.5
+    if(site.china)for(let i=0;i<12;i++)for(const s of [-1,1]){
+      p.box(0x686362,.17,.004,.026,(.46+i*.01)*s,.0045,4.4+i*.05)
+    }
     for(let i=0;i<104;i++){
       const t=i/104,a=t*pi,r=x*.5
       for(const s of [-1,1]){
         const d=r+s*(site.china?.58:.92)
-        p.box(0x535252,.185,.007,.038,r-d*Math.cos(a),.008,z-1+d*Math.sin(a),0,a)
+        p.box(i%3?0x64625f:0x54504e,.169,.004,.023,r-d*Math.cos(a),.0045,z-.4+d*Math.sin(a),0,a)
       }
     }
   }
@@ -271,7 +401,8 @@ function landscape(group,site,rand){
     const x=pos.getX(i),z=pos.getZ(i),h=height(x,z)
     pos.setY(i,h)
     g.attributes.uv.setXY(i,x/8,z/8)
-    const v=(site.id==='a16'?1:.82)*(.89+.14*rand()+.08*Math.sin(.43*x)*Math.cos(.25*z))
+    const plume=site.custom?0:Math.exp(-.087*(x*x+z*z))
+    const v=(site.id==='a16'?1:.82)*(.9-.37*plume+.17*rand()+.13*Math.sin(.43*x)*Math.cos(.25*z))
     colors.push(v,v*.968,v*.95)
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -283,13 +414,21 @@ function landscape(group,site,rand){
       im.data.set([k,k,k,255],i)
     }
     c.putImageData(im,0,0)
+    // Soft patches of compacted dust under the sharp, sunlit grit.
+    for(let j=0;j<480;j++){
+      const x=rand()*w,y=rand()*h,r=rand()*74+7
+      const gradient=c.createRadialGradient(x,y,0,x,y,r)
+      gradient.addColorStop(0,rand()<.5?'#322f3024':'#e8e3d920')
+      gradient.addColorStop(1,'#88888800')
+      c.fillStyle=gradient;c.fillRect(x-r,y-r,2*r,2*r)
+    }
     for(let i=0;i<14000;i++){
       const x=rand()*w,y=rand()*h,r=.4+rand()**8*5
       c.fillStyle='#25252859';c.beginPath();c.ellipse(x+r*.61,y,r*1.24,r*.68,-.3,0,2*pi);c.fill()
       c.fillStyle='#e3dfda6b';c.beginPath();c.arc(x,y,r*.71,0,2*pi);c.fill()
     }
   })
-  soil.wrapT=soil.wrapS=T.RepeatWrapping
+  soil.wrapT=soil.wrapS=T.RepeatWrapping;soil.anisotropy=4
   const soilMat=new T.MeshStandardMaterial({vertexColors:true,map:soil,bumpMap:soil,bumpScale:.026,roughness:1})
   if(site.id==='a17'){
     const patch=new T.Mesh(new T.CircleGeometry(1.2,29),new T.MeshStandardMaterial({map:soil,color:0xb16841}))
@@ -298,8 +437,14 @@ function landscape(group,site,rand){
   }
   const ground=new T.Mesh(g,soilMat)
   ground.receiveShadow=true;group.add(ground)
-  const pebble=new T.DodecahedronGeometry(1,1)
-  const rock=new T.InstancedMesh(pebble,new T.MeshStandardMaterial({roughness:1,flatShading:true}),3400)
+  const pebble=new T.IcosahedronGeometry(1,2),v=pebble.attributes.position
+  for(let i=0;i<v.count;i++){
+    const x=v.getX(i),y=v.getY(i),z=v.getZ(i)
+    const k=.86+.15*Math.sin(5*x+3*z)*Math.cos(7*y)+.084*Math.cos(11*z-3*y)
+    v.setXYZ(i,x*k+.21*y,Math.min(.61,y*k),z*k)
+  }
+  pebble.computeVertexNormals()
+  const rock=new T.InstancedMesh(pebble,new T.MeshStandardMaterial({map:soil,bumpMap:soil,bumpScale:.067,roughness:1}),2700)
   const pose=new T.Object3D(),color=new T.Color()
   for(let i=0;i<rock.count;i++){
     const a=rand()*pi*2,d=1+rand()**2*103
@@ -310,7 +455,7 @@ function landscape(group,site,rand){
     pose.rotation.set(rand(),rand()*6,rand()*.7)
     pose.updateMatrix()
     rock.setMatrixAt(i,pose.matrix)
-    rock.setColorAt(i,color.setScalar(.082+rand()*.27))
+    rock.setColorAt(i,color.setScalar(.18+rand()*.49))
   }
   rock.castShadow=rock.receiveShadow=true;group.add(rock)
   return height
@@ -351,7 +496,7 @@ export function lunarSurface(scene,renderer,site,mobile){
     sky.add(earth)
   }
   const eye=V(),previous=V(),start=site.custom?0:site.china?10.9:site.rover?17:14
-  const state={site,location:site,altitude:0,speed:0,descent:0,eye,reset,update,dispose}
+  const state={site,group,sky,location:site,altitude:0,speed:0,descent:0,eye,reset,update,dispose}
   // A deliberately time-compressed, imaginary earthrise above the rover.
   state.earthrise=t=>{
     if(!earth)return
