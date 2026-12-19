@@ -187,7 +187,10 @@ function open(html){
 function close(){$('panel').hidden=true}
 function visit(key){
   if(key==='landing')return landings()
-  if(key==='rise'&&surface?.site.id==='ce3'){startAt(itinerary.findIndex(a=>a[2]==='rise'));return}
+  if(key==='rise'&&surface?.site.id==='ce3'){
+    close();stop();earthrise()
+    return
+  }
   if(key==='reset'){close();surface.reset();camera.rotation.set(0,0,0);xr.roomYaw=xr.turn=xr.pitch=0;return}
   const [,id,end]=stops[key]
   goto(byId[id],end?key:false)
@@ -383,12 +386,12 @@ function notify(text){
   $('message').textContent=translate(text);$('message').hidden=false
   clearTimeout(notice);notice=setTimeout(()=>$('message').hidden=true,4000)
 }
-let tour=-1,paused=false,dwell=0,bookmark=0,chapter=0,interrupted=false,shortcutUntil=0
+let tour=-1,paused=false,dwell=0,bookmark=0,chapter=0,hasBookmark=false,shortcutUntil=0
 const chapters=Math.ceil(itinerary.length/5)
 try{
   const saved=localStorage.getItem('starflight.route8')
   bookmark=Number(saved)||0
-  interrupted=saved!=null&&!!itinerary[bookmark]
+  hasBookmark=saved!=null&&!!itinerary[bookmark]
 }catch{}
 if(!Number.isInteger(bookmark)||!itinerary[bookmark])bookmark=0
 function remember(i){
@@ -408,18 +411,22 @@ function directory(){
 }
 
 function refreshTour(){
-  $('tour').textContent=translate(interrupted?'继续漫游 · '+(bookmark+1):'自动漫游')
+  $('tour').textContent=translate(hasBookmark?'继续漫游 · '+(bookmark+1):'自动漫游')
+}
+function canQuickResume(){
+  return hasBookmark&&!motion.lengthSq()&&xr.source==='controller'&&now<shortcutUntil&&!flight.route
 }
 function quickAction(){
   if(tour>=0){pauseTour();return}
-  if(interrupted){startAt(bookmark);return}
+  if(hasBookmark){startAt(bookmark);return}
   if(at===byId.station&&!flight.cabin&&!flight.route)visit('cabin')
 }
 refreshTour()
 function endTour(){
+  shortcutUntil=0
   if(tour>=0){
-    interrupted=true;shortcutUntil=now+6
-    if(surface)surface.guided=0
+    hasBookmark=true
+    if(surface){surface.guided=0;surface.rise=null}
   }
   refreshTour()
   tour=-1;paused=false;dwell=0
@@ -429,9 +436,12 @@ function pauseTour(){
   paused=!paused
   $('pause').textContent=translate(paused?'继续':'暂停')
 }
+function earthrise(){
+  surface.guided=0;surface.rise=0;surface.earthrise(0)
+}
 function nextStop(){
   if(tour+1===itinerary.length){
-    stop();interrupted=false;bookmark=0;shortcutUntil=0;refreshTour()
+    stop();hasBookmark=false;bookmark=0;shortcutUntil=0;refreshTour()
     if(exhibit?.mode==='horizon')horizonHint=now+5
     try{localStorage.removeItem('starflight.route8')}catch{}
     return
@@ -439,7 +449,7 @@ function nextStop(){
   if(paused)pauseTour()
   const [id,hint,detail]=itinerary[++tour]
   remember(tour)
-  interrupted=false;shortcutUntil=0
+  hasBookmark=false;shortcutUntil=0
   const b=byId[id]
   $('journey').hidden=false;$('tour').hidden=true
   $('stage').textContent=(tour+1)+' / '+itinerary.length+'　'+guidebook[tour][0]
@@ -449,14 +459,14 @@ function nextStop(){
   dwell=0
   if(detail==='rise'&&surface?.site.id==='ce3'&&!flight.route){
     $('caption').textContent=hint
-    surface.guided=0;surface.rise=0;surface.earthrise(0);dwell=itinerary[tour][3]
+    earthrise();dwell=itinerary[tour][3]
     $('special').replaceChildren();specialId=''
   }else if(tour===0&&at===b&&b.d<.08&&!flight.route&&!flight.cabin){
     $('special').replaceChildren();specialId=''
     selected=b;dwell=6;$('caption').textContent=hint
   }else goto(b,detail,true)
 }
-$('tour').onclick=()=>interrupted?startAt(bookmark):startAt(0)
+$('tour').onclick=()=>hasBookmark?startAt(bookmark):startAt(0)
 $('legs').onclick=directory
 $('pause').onclick=pauseTour
 $('leaveTour').onclick=stop
@@ -615,7 +625,6 @@ function chooseMode(guided){
     else if(paused)pauseTour()
   }else{
     stop()
-    shortcutUntil=0
     lesson=0;heldFor=0
   }
 }
@@ -665,13 +674,13 @@ function menu(){
       ['重新练习',leave(()=>{lesson=0;heldFor=0})]])
   }
   const journey=['自动漫游',()=>{chapter=Math.floor(bookmark/5);page='journey'}]
-  const resume=interrupted?['继续漫游 · '+(bookmark+1),leave(()=>startAt(bookmark))]:journey
+  const resume=hasBookmark?['继续漫游 · '+(bookmark+1),leave(()=>startAt(bookmark))]:journey
   if(page==='journey'){
     const first=chapter*5,legs=guidebook.slice(first,first+5)
     const rows=legs.map(([name],i)=>[(first+i+1)+' · '+name,leave(()=>startAt(first+i))])
     while(rows.length<5)rows.push(['',()=>{}])
     return view('星际漫游  /  行程目录   '+(chapter+1)+' / '+chapters,'任选一站出发。途中按 A / X 或翻掌可暂停、换站。直接推进可中断，进度保存在本机。',[
-      [interrupted||bookmark?'继续第 '+(bookmark+1)+' 站':'从天宫出发',leave(()=>startAt(bookmark))],...rows,
+      [hasBookmark||bookmark?'继续第 '+(bookmark+1)+' 站':'从天宫出发',leave(()=>startAt(bookmark))],...rows,
       ['上一页',()=>chapter=(chapter+chapters-1)%chapters],back,['下一页',()=>chapter=(chapter+1)%chapters]])
   }
   if(page==='chart'){
@@ -715,7 +724,7 @@ function menu(){
 }
 const gloves=createGloves()
 const xr=installXR(T,renderer,scene,camera,{
-  aimPitch:subtitlePitch,entryParent:document.querySelector('header'),practising:()=>lesson===0||lesson===1,
+  aimLimit:Math.abs(subtitlePitch),entryParent:document.querySelector('header'),practising:()=>lesson===0||lesson===1,
   title:'星海漫游',atlas:true,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'抬右手指向飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
@@ -886,7 +895,7 @@ function frame(ms,frame){
       if(xr.pressed&&xr.source==='controller')xr.openMenu()
       if(lesson===2||xr.menu)motion.setScalar(0)
       else motion.multiplyScalar(.16)
-    }else if(xr.quick||xr.pressed&&xr.source!=='controller'&&interrupted&&!aimed){
+    }else if(xr.quick&&(tour>=0||!hasBookmark||canQuickResume())){
       quickAction()
       motion.setScalar(0)
     }else if(xr.pressed&&(aimed||xr.source==='controller')){
@@ -907,7 +916,13 @@ function frame(ms,frame){
   }
   const horizon=exhibit?.mode==='horizon'
   if(motion.lengthSq()&&!horizon){
-    if(flight.route||tour>=0)stop()
+    if(flight.route||tour>=0){
+      // Only a momentary manual takeover offers the stick shortcut.
+      // Leaving via the menu saves the chapter without arming any inputs.
+      const takeover=tour>=0&&xr.active&&xr.source==='controller'
+      stop()
+      if(takeover)shortcutUntil=now+6
+    }
     if(exhibit)depart()
   }
   const flying=!xr.menu&&!paused&&$('panel').hidden&&(xr.active||!document.hidden)
@@ -948,7 +963,7 @@ function frame(ms,frame){
         surface=preview.finish(false)
         space.visible=false
         scene.background=new T.Color(0x010206)
-        if(view==='rise'){surface.descent=0;surface.eye.set(2.86,1.64,8.65);surface.rise=0;surface.earthrise(0)}
+        if(view==='rise'){surface.descent=0;surface.eye.set(2.86,1.64,8.65);earthrise()}
         if(!xr.active&&tour<0)notify(site.custom?'自由着陆 · 选择月面路标前往历史任务现场':site.kind+' · '+site.year+' 年任务现场')
       }
     }
@@ -1002,8 +1017,7 @@ function frame(ms,frame){
   }else world.pose(xr,gloves.group,thrust,dt)
   if(!xr.active&&ms-lastLabels>45){markers();lastLabels=ms}
   if(!xr.active&&ms-lastHud>90){updateHud();lastHud=ms}
-  const shortcut=interrupted&&now<shortcutUntil&&!flight.route?
-    (xr.source==='controller'?'按下摇杆继续':'左手捏合继续')+' · '+guidebook[bookmark][0]:''
+  const shortcut=canQuickResume()?'按下摇杆继续 · '+guidebook[bookmark][0]:''
   instruments(now,xr,flight,selected||at,tour,paused,$('caption').textContent,shortcut,promptForLesson())
   if(xr.active)xr.draw()
   else renderer.render(scene,camera)

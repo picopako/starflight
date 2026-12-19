@@ -27,6 +27,13 @@ try{
    await page.waitForSelector('#message[hidden]',{state:'attached'})
    await shot(s.id)
    console.log(s.id,await page.innerText('#meta'))
+   if(s.id==='ce3'){
+     const bookmark=await page.evaluate(()=>localStorage.getItem('starflight.route8'))
+     await page.click('#special button:text("月面地出")')
+     await page.waitForTimeout(450)
+     assert(await page.evaluate(()=>document.querySelector('#journey').hidden))
+     assert.equal(await page.evaluate(()=>localStorage.getItem('starflight.route8')),bookmark)
+   }
    await page.keyboard.down('e')
    await page.waitForTimeout(350)
    await page.keyboard.up('e')

@@ -74,6 +74,68 @@ async function checkStereo(){
     await page.evaluate(()=>{window.handRay=null;window.titles=[]})
     await page.waitForTimeout(160)
   }
+  if(process.env.GAZE){
+    await choose(true,true)
+    // Simulate physical gaze elevations. The reticle traverses twice
+    // that angle in the central field, in either direction.
+    const aim=async(col,row)=>{
+      await page.evaluate(([col,row])=>{
+        const x=((col-1)*364+280)*1.08/1152,y=(456-[167,307,581][row])*1.08/1152
+        const yaw=-Math.atan2(x,1.25)/2,pitch=Math.atan2(y,Math.hypot(x,1.25))/4
+        const a=Math.sin(yaw),b=Math.cos(yaw),c=Math.sin(pitch),d=Math.cos(pitch)
+        window.handRay={position:{x:0,y:0,z:0},orientation:{x:b*c,y:a*d,z:-a*c,w:b*d}}
+      },[col,row])
+    }
+    const openPalm=async()=>{
+      await page.evaluate(()=>{
+        const pos=(x,z)=>({x,y:-.28,z})
+        window.titles=[];window.handRay=null
+        window.session.inputSources.push({handedness:'left',hand:new Map(Object.entries({
+          wrist:pos(0,-.23),'middle-finger-phalanx-proximal':pos(0,-.31),
+          'index-finger-phalanx-proximal':pos(-.035,-.31),'index-finger-tip':pos(-.035,-.39),
+          'pinky-finger-phalanx-proximal':pos(.035,-.31),'middle-finger-tip':pos(0,-.39)
+        }))})
+      })
+      await page.waitForFunction(()=>window.titles.length>0)
+      await page.evaluate(()=>window.session.inputSources.splice(1))
+    }
+    await openPalm()
+    await aim(2,0)
+    await page.waitForTimeout(520)
+    await page.screenshot({path:'/tmp/xr-upper.jpg'})
+    await page.waitForFunction(()=>window.titles.includes('自由飞行'))
+    await aim(0,2)
+    await page.waitForTimeout(520)
+    await page.screenshot({path:'/tmp/xr-lower.jpg'})
+    await page.waitForFunction(()=>document.querySelector('#journey').hidden)
+    // A left pinch, a system select event and ordinary flight are not
+    // invitations to resume a saved tour.
+    await page.evaluate(()=>{
+      window.handRay=null
+      const tip={x:-.12,y:-.3,z:-.4}
+      window.session.inputSources.push({handedness:'left',hand:new Map(Object.entries({
+        wrist:{...tip,z:-.24},'middle-finger-phalanx-proximal':{...tip,z:-.32},
+        'thumb-tip':tip,'index-finger-tip':tip
+      }))})
+    })
+    await page.waitForTimeout(450)
+    await page.evaluate(()=>{
+      window.session.inputSources.splice(1)
+      const pose={position:{x:0,y:0,z:0},orientation:{x:0,y:0,z:0,w:1}}
+      window.session.dispatchEvent(Object.assign(new Event('selectstart'),{
+        inputSource:{targetRayMode:'transient-pointer'},frame:{getPose:()=>({transform:pose})}
+      }))
+    })
+    await page.waitForTimeout(1300)
+    assert(await page.evaluate(()=>document.querySelector('#journey').hidden),'unprompted tour restart')
+    await openPalm()
+    await aim(0,2)
+    await page.waitForFunction(()=>!document.querySelector('#journey').hidden)
+    await page.evaluate(()=>window.session.end())
+    assert.deepEqual(errors,[])
+    console.log('Upper and lower gaze, free flight, stray pinch/select and explicit resume passed')
+    return
+  }
   if(process.env.HANDS){
     await choose(false,true)
     await page.screenshot({path:'/tmp/xr-pointing.jpg'})
@@ -221,7 +283,11 @@ async function checkStereo(){
     if(!title){
       await page.waitForTimeout(650)
     }else await page.waitForFunction(title=>window.titles.some(s=>s.includes(title)),title,{timeout:4000})
-    await page.evaluate(()=>window.pad.gamepad.buttons[0].pressed=false)
+    // Let the XR loop consume button-up before reusing the trigger to fly.
+    await page.evaluate(()=>new Promise(resolve=>{
+      window.pad.gamepad.buttons[0].pressed=false
+      requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))
+    }))
   }
   if(process.env.GUIDED){
     await pick(1,2,'自转与公转')
@@ -256,10 +322,21 @@ async function checkStereo(){
     await toggle()
     await pick(2,0,null)
     assert.equal(await page.evaluate(()=>localStorage.getItem('starflight.route8')),'2')
-    await page.evaluate(()=>window.pad.gamepad.buttons[3].pressed=true)
-    await page.waitForTimeout(250)
-    await page.evaluate(()=>window.pad.gamepad.buttons[3].pressed=false)
-    await page.waitForFunction(()=>window.captions.slice(-3).some(t=>t.includes('前往途中')))
+    const press=async i=>{
+      await page.evaluate(i=>window.pad.gamepad.buttons[i].pressed=true,i)
+      await page.waitForTimeout(260)
+      await page.evaluate(i=>window.pad.gamepad.buttons[i].pressed=false,i)
+      await page.waitForTimeout(220)
+    }
+    const inFreeFlight=()=>page.evaluate(()=>document.querySelector('#journey').hidden)
+    await press(3)
+    assert(await inFreeFlight(),'clicking the stick after leaving must stay in free flight')
+    await toggle();await pick(0,2,null)
+    assert(!await inFreeFlight(),'explicit resume from the menu')
+    await press(0)
+    assert(await inFreeFlight(),'manual takeover')
+    await press(3)
+    assert(!await inFreeFlight(),'quick resume for a temporary takeover')
     await toggle()
     await pick(2,0,null)
     await toggle()

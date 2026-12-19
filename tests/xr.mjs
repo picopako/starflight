@@ -292,18 +292,47 @@ for(const v of [[.23,-.12,.02],[.24,-.62,-.18],[.23,-.23,-.74]]){
 }
 // Use the app's actual subtitle angle and full-size navigation panel.
 const {subtitlePitch}=await import('../navigation.js')
-v=installXR(T,r,scene,base,{...config,atlas:true,aimPitch:subtitlePitch,page:()=>({actions:config.actions,object:{name:'天宫',kind:'空间站',info:'天宫空间站'}})})
+v=installXR(T,r,scene,base,{...config,atlas:true,aimLimit:Math.abs(subtitlePitch),page:()=>({actions:config.actions,object:{name:'天宫',kind:'空间站',info:'天宫空间站'}})})
 await start()
 head=target=center
 session.inputSources=[]
 tick(16)
-const subtitle=new T.Vector3(0,-.62,-1.62).normalize()
-assert(v.look.angleTo(front)<1e-6&&v.rayDirection.angleTo(subtitle)<1e-6,'head aim follows subtitles without pitching the camera')
-session.inputSources=[gaze]
-tick(16)
-assert(v.rayDirection.angleTo(subtitle)<1e-6,'continuous gaze and head aim use the same reticle')
+const pitchRay=a=>ray(0,Math.sin(a),-Math.cos(a))
+const limit=Math.abs(subtitlePitch)
+for(const mode of ['head','gaze']){
+  session.inputSources=mode==='head'?[]:[gaze]
+  let previous=-Math.PI
+  for(let i=-90;i<=90;i++){
+    const pitch=i*Math.PI/180
+    head=mode==='head'?pitchRay(pitch):center
+    target=pitchRay(pitch);tick(12)
+    const angle=Math.atan2(v.rayDirection.y,-v.rayDirection.z)
+    if(angle<previous||angle-previous>.036&&i>-90)throw Error(mode+' vertical discontinuity at '+i)
+    previous=angle
+    if(Math.abs(i)<=20&&Math.abs(angle-pitch*2)>1e-6)throw Error(mode+' proportional error at '+i)
+    if(v.look.angleTo(front.clone().applyQuaternion(head.orientation))>1e-6)throw Error('camera pitch changed')
+  }
+  for(const a of [-limit,0,limit]){
+    head=mode==='head'?pitchRay(a):center
+    target=pitchRay(a);tick(12)
+    assert(v.rayDirection.angleTo(front.clone().applyQuaternion(pitchRay(2*a).orientation))<1e-6,mode+' symmetric offset '+a)
+  }
+}
+head=center
+target=pitchRay(.1)
+tick(12)
+const highlighted=v.rayDirection.clone()
+session.dispatchEvent(Object.assign(new Event('selectstart'),{
+  inputSource:{targetRayMode:'transient-pointer'},frame:{getPose:()=>({transform:away})}
+}))
+tick(12)
+assert(v.pressed&&v.rayDirection.angleTo(highlighted)<1e-6,'a transient pinch confirms the visible gaze target')
+target=center;tick(12)
 const horizontal=ray(.87,0,-1.26)
-target=horizontal
+const sealAim={position:origin,orientation:horizontal.orientation.clone().multiply(pitchRay(-Math.atan2(.56,Math.hypot(.87,1.26))/2).orientation)}
+target=horizontal;hold(1200)
+assert(!v.menu,'a level glance to the right misses the lower emblem')
+target=sealAim
 hold(850)
 session.dispatchEvent(Object.assign(new Event('selectstart'),{inputSource:{targetRayMode:'transient-pointer'},frame}))
 tick(12)
@@ -315,7 +344,7 @@ const knuckle=dive.hand.get('index-finger-phalanx-proximal')
 const jointAt=(y,z)=>({x:knuckle.x,y,z})
 dive.hand.set('index-finger-phalanx-intermediate',jointAt(-.744,-.20))
 dive.hand.set('index-finger-tip',jointAt(-.79,-.20))
-session.inputSources=[dive,gaze];target=horizontal
+session.inputSources=[dive,gaze];target=sealAim
 hold(1200)
 assert(v.thrust&&v.rayDirection.y<-.999&&!v.menu,'a low hand can start a vertical dive across the seal')
 session.inputSources.push(left)
@@ -344,16 +373,16 @@ for(const q of left.hand.values())q.y=-.62
 hold(1150)
 assert(!v.menu,'a relaxed palm in the lap cannot open navigation')
 session.inputSources=[]
-head=horizontal
+head=sealAim
 hold(980)
-assert(!v.menu,'level head aim requires the entire dwell')
+assert(!v.menu,'lower emblem requires the entire dwell')
 tick(20)
-assert(v.menu,'turning right without looking down hits the seal')
+assert(v.menu,'half the downward tilt hits the seal')
 const initialHits=hits
 hold(1400)
 assert(v.menu&&hits===initialHits,'resting reticle does not act on a new panel')
 head=ray(-1);hold(1000);assert(!v.menu,'looking away dismisses full panel')
-head=horizontal;hold(1200)
+head=sealAim;hold(1200)
 assert(!v.menu,'the seal must be left before a second activation')
 await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')

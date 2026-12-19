@@ -50,15 +50,25 @@ export function installXR(T, renderer, scene, base, opts) {
   let lastView
   const rot = new T.Quaternion(), up = new T.Vector3(0,1,0)
   const pitchRot=new T.Quaternion(),rightAxis=vector().set(1,0,0)
-  const aimPitch=opts.aimPitch??0
-  const aimOffset=new T.Quaternion().setFromAxisAngle(rightAxis,aimPitch)
+  const aimLimit=opts.aimLimit??0
   const aimPose={position:viewer,orientation:new T.Quaternion()}
-  // Keep the bottom row close to a level head pose, with the resting
-  // cursor in the gap just above it.
-  const panelPitch=aimPitch*.6
-  const restingY=1.25*Math.tan(aimPitch-panelPitch)
-  const panelOffset=new T.Quaternion().setFromAxisAngle(rightAxis,panelPitch)
   const panelPose={orientation:new T.Quaternion()}
+  const pitchAxis=vector(),sightLine=vector(),restingPoint=vector()
+  // Measure elevation in tracking space. Keep yaw and the physical view
+  // unchanged, even when the pilot rolls their head or the suit pitches.
+  function assistedAim(out,pose,gain=1){
+    out.copy(pose.orientation)
+    if(!aimLimit||!gain)return
+    sightLine.set(0,0,-1).applyQuaternion(out)
+    const flat=Math.hypot(sightLine.x,sightLine.z)
+    if(flat<1e-6)return
+    const pitch=Math.atan2(sightLine.y,flat)
+    // Proportional from the horizon to subtitle height, then capped.
+    // Near the poles taper the offset so the ray never flips behind us.
+    const offset=Math.min(Math.abs(pitch),aimLimit,(Math.PI/2-Math.abs(pitch))*.5)
+    pitchAxis.crossVectors(sightLine,up).multiplyScalar(1/flat)
+    out.premultiply(pitchRot.setFromAxisAngle(pitchAxis,Math.sign(pitch)*offset*gain))
+  }
   let flyingUntil=-Infinity,sealLatched=false,awaitingAim=false
   const palm = createPalmMenu(), focus = timer(), away = timer()
   const keys = new Map(), controllers=controllerMode()
@@ -293,7 +303,7 @@ export function installXR(T, renderer, scene, base, opts) {
     if(page?.choice){
       text(page.title,pw/2,102,62,light,1310)
       const control=state.source==='controller'
-      text(control?'指向选项，按扳机确认':'用视野下方的圆点对准选项，停留一秒或捏合确认',pw/2,171,34,ink,1320)
+      text(control?'指向选项，按扳机确认':'用圆点对准选项，停留一秒或捏合确认',pw/2,171,34,ink,1320)
       for(const [i,b] of choices.entries()){
         const x=b.x+b.w/2,on=hit===b.id
         box(b.x,b.y,b.w,b.h,38,on?'#123f50':'#0b2438',on?light:'#2e7885')
@@ -406,7 +416,7 @@ export function installXR(T, renderer, scene, base, opts) {
     // A newly opened panel can sit under the reticle. Let the user
     // move off the landing spot before any automatic dwell can begin.
     if(awaitingAim){
-      if(Math.hypot(point.x,point.y-restingY)<.052)return -1
+      if(point.distanceToSquared(restingPoint)<.052**2)return -1
       awaitingAim=false
     }
     if(opts.choosing?.())return choices.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)?.id??-1
@@ -436,9 +446,15 @@ export function installXR(T, renderer, scene, base, opts) {
   }
   function placePanel(pose,controller){
     awaitingAim=!controller
-    panelPose.orientation.copy(pose.orientation)
-    if(!controller)panelPose.orientation.multiply(panelOffset)
+    assistedAim(panelPose.orientation,pose,controller?0:.5)
     place(panel,panelPose,0,0,-1.25)
+    if(awaitingAim){
+      // Capture at open, before the user can move to their first button.
+      assistedAim(panelPose.orientation,pose)
+      inverse.copy(panel.quaternion).invert()
+      restingPoint.set(0,0,-1).applyQuaternion(panelPose.orientation).applyQuaternion(inverse)
+      restingPoint.multiplyScalar(-1.25/restingPoint.z)
+    }
   }
   function open(pose,controller=state.source==='controller') {
     close()
@@ -527,12 +543,14 @@ export function installXR(T, renderer, scene, base, opts) {
     const menuPress=menu&&!menuKey
     menuKey=menu
     // Keep the rendered reticle, seal, labels and buttons on one ray.
-    // Controller and explicit selection rays already carry a physical aim.
+    // A pinch may emit a transient ray too. With continuous gaze, confirm
+    // the highlighted target instead of switching rays for a single frame.
     const sight=gaze||view
     aimPose.position=sight.position
-    aimPose.orientation.copy(sight.orientation).multiply(aimOffset)
-    const pose=pointer?.ray||transient||aimPose
-    state.source=pointer?'controller':transient?'select':gaze?'gaze':'head'
+    assistedAim(aimPose.orientation,sight)
+    const direct=!!transient
+    const pose=pointer?.ray||(gaze?aimPose:transient||aimPose)
+    state.source=pointer?'controller':gaze?'gaze':direct?'select':'head'
     if(!down)dragging=false
     const onSeal=!state.menu&&!pointer&&hit(seal,pose)>=0
     if(!state.menu&&!onSeal&&!transient&&!pointer)sealLatched=false
@@ -617,8 +635,8 @@ export function installXR(T, renderer, scene, base, opts) {
     state.aim=Math.atan2(forward.x,-forward.z)-state.turn
     state.aim=Math.atan2(Math.sin(state.aim),Math.cos(state.aim))
     state.elevation=forward.y
-    state.action=free&&!flyingHands&&(left||inspect||state.source==='select')
-    state.pressed=!trigger&&free&&!onSeal&&!flyingHands&&(primaryEdge||state.source==='select')
+    state.action=free&&!flyingHands&&(left||inspect||direct)
+    state.pressed=!trigger&&free&&!onSeal&&!flyingHands&&(primaryEdge||direct)
     if(hands.held)handDrive.reset()
     if(free&&hand){
       flyingUntil=now+320

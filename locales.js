@@ -118,7 +118,7 @@ table(`
 悬停|Hover|En reposo|En attente|Schweben|静止|정지
 选择飞行模式|Choose a flight mode|Elige un modo de vuelo|Choisissez un mode de vol|Flugmodus wählen|飛行モードを選択|비행 모드 선택
 指向选项，按扳机确认|Point and press the trigger|Apunta y pulsa el gatillo|Visez et appuyez sur la gâchette|Zielen und Abzug drücken|指してトリガーで決定|가리키고 트리거로 선택
-用视野下方的圆点对准选项，停留一秒或捏合确认|Aim the lower dot at a choice. Hold 1 s or pinch.|Apunta con el punto inferior. Espera 1 s o pellizca.|Visez avec le point du bas. Attendez 1 s ou pincez.|Mit dem unteren Punkt zielen. 1 s halten oder Finger zusammenführen.|視野下の点を合わせ、1秒待つかピンチで決定|시야 아래쪽 점을 맞추고 1초간 유지하거나 손가락을 맞대세요
+用圆点对准选项，停留一秒或捏合确认|Aim the dot at a choice. Hold 1 s or pinch.|Apunta con el punto. Espera 1 s o pellizca.|Visez avec le point. Attendez 1 s ou pincez.|Mit dem Punkt zielen. 1 s halten oder Finger zusammenführen.|点を合わせ、1秒待つかピンチで決定|점을 맞추고 1초간 유지하거나 손가락을 맞대세요
 自由活动|Free flight|Vuelo libre|Vol libre|Freier Flug|自由飛行|자유 비행
 跟随讲解游览 32 站|32 stops with a guide|32 paradas con guía|32 étapes commentées|32 geführte Stationen|解説付きで32か所を巡る|해설과 함께 32곳 둘러보기
 先练习飞行，再自由探索|Learn to fly, then explore|Aprende a volar y explora|Apprenez à voler, puis explorez|Fliegen üben und erkunden|操作を練習してから探索|비행 연습 후 자유 탐험
@@ -148,7 +148,6 @@ table(`
 到站观景|At destination|En destino|À destination|Am Ziel|到着|도착
 已暂停|Paused|En pausa|En pause|Angehalten|停止中|일시 정지
 按下摇杆继续|Click stick to resume|Pulsa el stick|Appuyer sur le stick|Stick drücken|スティック押込で再開|스틱을 눌러 재개
-左手捏合继续|Pinch left to resume|Pellizco izquierdo|Pincer à gauche|Links kneifen|左手でつまんで再開|왼손을 오므려 재개
 旅程已中断|Tour interrupted|Viaje interrumpido|Visite interrompue|Reise unterbrochen|ツアー中断|여행 중단
 `)
 table(`

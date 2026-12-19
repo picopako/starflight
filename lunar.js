@@ -506,7 +506,7 @@ export function lunarSurface(scene,renderer,site,mobile){
   }
   function reset(){
     if(earth){earth.scale.setScalar(1);earth.position.set(.35*Math.cos(elevation),Math.sin(elevation),-.94*Math.cos(elevation)).setLength(1580)}
-    state.descent=4
+    state.rise=null;state.descent=4
     eye.set(site.custom?0:site.china?1.8:site.rover?2.93:1.74,8,start+14)
     update(0,V(),1)
   }
