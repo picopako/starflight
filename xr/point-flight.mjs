@@ -1,6 +1,6 @@
 // WebXR joint positions are relative to the tracking origin, in metres.
 export function pointFlight(T){
-  const axis=new T.Vector3(),direction=new T.Vector3(),palm=new T.Vector3(),segment=new T.Vector3()
+  const axis=new T.Vector3(),direction=new T.Vector3(),steering=new T.Vector3(),palm=new T.Vector3(),segment=new T.Vector3()
   let since=null,boostSince=null,lastRight=-Infinity,lastLeft=-Infinity
   function reset(){since=boostSince=null;lastRight=lastLeft=-Infinity}
   function sample(now,frame,ref,sources,eye){
@@ -31,20 +31,21 @@ export function pointFlight(T){
       if(!(length>(base?.034:.017)&&length<.15))continue
       axis.normalize()
       // A bent wrist is not a curled finger. Test the two finger segments
-      // independently of the wrist, including when pointing straight down.
+      // independently of the wrist, including when pointing straight up or down.
       if(base&&middle){
         if(segment.subVectors(middle,base).normalize().dot(axis)<.79||
            segment.subVectors(tip,middle).normalize().dot(axis)<.79)continue
-      }else if(w&&palm.subVectors(knuckle,w).normalize().dot(axis)<-.12&&axis.y>-.55)continue
+      }else if(w&&palm.subVectors(knuckle,w).normalize().dot(axis)<-.12&&Math.abs(axis.y)<.55)continue
       if(!raised){
-        // Descent reduces horizontal reach. Below chest height require a
-        // deliberate downward point, not a relaxed hand close to the body.
+        // Lifting the arm overhead or dropping it for a dive reduces
+        // horizontal reach. A low, relaxed hand must not engage thrust.
         const forwardReach=Math.max(reach,w?Math.hypot(w.x-eye.x,w.z-eye.z):0)
-        if(drop>.91||forwardReach<(held?.095:.13)||axis.y>(held?-.39:-.53))continue
+        const overhead=drop<(held?-.07:-.12)&&axis.y>.8
+        if(!overhead&&(drop>.91||forwardReach<(held?.095:.13)||axis.y>(held?-.39:-.53)))continue
         if(length<(base?.048:.025))continue
       }
-      if(since==null||now-lastRight>110)direction.copy(axis)
-      else direction.lerp(axis,.48).normalize()
+      if(since==null||now-lastRight>110||direction.dot(axis)<-.95)direction.copy(axis)
+      else direction.lerp(axis,1-Math.exp((lastRight-now)/18)).normalize()
       right=true
     }
     // Do not thrust on a missing sample. Keep the dwell clock briefly so a
@@ -58,7 +59,11 @@ export function pointFlight(T){
     if(left){boostSince??=now;lastLeft=now}
     else if(!missingLeft||now-lastLeft>110)boostSince=null
     if(now-since<180)return null
-    return {direction,boost:left&&boostSince!=null&&now-boostSince>=180}
+    // A small cone of fingertip noise should still produce a straight
+    // climb or dive. Keep the filter history independent of this correction.
+    const lateral=T.MathUtils.smoothstep(Math.hypot(direction.x,direction.z),.18,.42)
+    steering.set(direction.x*lateral,direction.y,direction.z*lateral).normalize()
+    return {direction:steering,boost:left&&boostSince!=null&&now-boostSince>=180}
   }
   return {sample,reset,get pointing(){return since!=null}}
 }

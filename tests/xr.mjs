@@ -1,6 +1,7 @@
 // Run from a project where three is installed. The simulated poses use metres.
 // This covers state and timing. See references/xr-controls.md for physical-device checks.
 import * as T from 'three'
+import {pointFlight} from '../xr/point-flight.mjs'
 import {labelDistance} from '../xr/target.mjs'
 import {cabinSuit} from '../models.js'
 import {createGloves} from '../xr/gloves.mjs'
@@ -269,6 +270,51 @@ for(let i=0;i<130;i++)stepBody(front,front)
 assert(torsoLook().y<-.43&&torsoLook().z<-.8,'forward thrust leans the suit into flight')
 for(let i=0;i<100;i++)stepBody(front,down)
 assert(torsoLook().y<-.8,'downward thrust pitches the torso farther')
+// Sweep a small cone around each pole. The finger wobbles in a circle,
+// but there is no intentional change in the pilot's horizontal bearing.
+for(const hz of [72,90])for(const sign of [-1,1]){
+  const suit=cabinSuit(),input=pointFlight(T),source=hand('right')
+  const base=source.hand.get('index-finger-phalanx-proximal')
+  const tip=source.hand.get('index-finger-tip')
+  if(sign>0)for(const p of source.hand.values()){p.y=.19;p.z+=.22}
+  const rig=new T.Quaternion().setFromEuler(new T.Euler(.53,-.81,0,'YXZ'))
+  const local=new T.Vector3(),previous=new T.Quaternion(),raw=new T.Vector3()
+  let spin=0,drift=0,peak=0
+  for(let i=0;i<3*hz;i++){
+    const t=i/hz,a=2*Math.PI*t
+    raw.set(.16*Math.sin(a),sign*Math.sqrt(1-.16**2),-.16*Math.cos(a))
+    tip.x=base.x+raw.x*.08;tip.y=base.y+raw.y*.08;tip.z=base.z+raw.z*.08
+    const sample=input.sample(t*1000,frame,ref,[source],origin)
+    if(t<.18)continue
+    if(!sample)throw Error('lost vertical thrust')
+    const dir=sample.direction
+    if(sign*dir.y<.999)throw Error("vertical thrust changed direction")
+    drift=Math.max(drift,Math.hypot(dir.x,dir.z))
+    const heading=dir.clone().applyQuaternion(rig)
+    suit.userData.pose(origin,heading,null,1,rig,1/hz,heading)
+    local.copy(front).applyQuaternion(suit.quaternion).applyQuaternion(rig.clone().invert())
+    const yaw=Math.atan2(-local.x,-local.z)
+    spin=Math.max(spin,Math.abs(yaw))
+    if(t>.22)peak=Math.max(peak,previous.angleTo(suit.quaternion))
+    previous.copy(suit.quaternion)
+  }
+  assert(spin<.001&&drift<.001&&peak<.085,'stable vertical thrust '+hz+' Hz sign '+sign)
+}
+// A controller can point almost vertically without any fingertip filter.
+// Keep the established yaw, then resume turning when the user flies sideways.
+for(const sign of [-1,1]){
+  const sideways=new T.Vector3(1,0,0)
+  for(let i=0;i<150;i++)stepBody(front,sideways)
+  for(let i=0;i<180;i++){
+    const jitter=new T.Vector3(.26*Math.sin(i*.04),sign,.26*Math.cos(i*.04)).normalize()
+    stepBody(front,jitter)
+  }
+  assert(Math.abs(torsoLook().z)<.005&&torsoLook().x>.5,'vertical pitch preserves sideways bearing '+sign)
+  stepBody(front,front)
+  assert(Math.abs(torsoLook().z)<.035,'no snap when returning to level flight')
+  for(let i=0;i<150;i++)stepBody(front,front)
+  assert(torsoLook().z<-.86,'level steering recovers')
+}
 const pivots=avatar.children.find(o=>o.isInstancedMesh&&o.count===4)
 const pivotAt=index=>{
   const matrix=new T.Matrix4()
@@ -350,6 +396,17 @@ assert(v.thrust&&v.rayDirection.y<-.999&&!v.menu,'a low hand can start a vertica
 session.inputSources.push(left)
 hold(1400)
 assert(v.thrust&&v.grip&&!v.menu,'an upturned boost palm does not open navigation')
+// Reverse the pointing direction with a raised hand and no middle joint.
+const overheadHand=hand('right')
+for(const p of overheadHand.hand.values()){p.y=.20;p.z+=.22}
+const highTip=overheadHand.hand.get('index-finger-tip')
+highTip.y=.28;highTip.z=-.09
+session.inputSources=[overheadHand,left]
+hold(400)
+assert(v.thrust&&v.grip&&v.rayDirection.y>.999&&!v.menu,'overhead pointing with boost climbs vertically')
+session.inputSources=[dive]
+hold(300)
+assert(v.thrust&&!v.grip&&v.rayDirection.y<-.999,'reversing straight down keeps steering stable')
 const tipDown=dive.hand.get('index-finger-tip')
 tipDown.y=-.744;tipDown.z=-.156
 hold(300)

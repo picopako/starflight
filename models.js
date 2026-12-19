@@ -334,15 +334,19 @@ export function cabinSuit(){
     const flying=thrust&&heading
     if(flying)drive.copy(heading).applyQuaternion(inverse)
     const aim=flying?drive:localLook
-    const angle=Math.hypot(aim.x,aim.z)>.12?Math.atan2(-aim.x,-aim.z):yaw
+    // Azimuth is undefined at the poles. Hold the last torso bearing there
+    // and blend turning back in only as the horizontal intent becomes clear.
+    const steering=T.MathUtils.smoothstep(Math.hypot(aim.x,aim.z),.32,.62)
+    const angle=Math.atan2(-aim.x,-aim.z)
     const target=flying||!rotation?angle:angle*T.MathUtils.smoothstep(Math.abs(angle),.23,1.36)
     const follow=1-Math.exp(-dt*5)
-    yaw+=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))*follow
+    const turn=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))*follow
+    yaw+=(flying?T.MathUtils.clamp(turn,-2.4*dt,2.4*dt):turn)*steering
     pitch+=((flying?-.48+.53*drive.y:-.13*lean)-pitch)*follow
     tuck+=((flying?0:lean)-tuck)*follow
     hips.rotation.x=.51*tuck
     hips.visible=localLook.y<-.18
-    bank+=((flying?-.15*drive.x:0)-bank)*follow
+    bank+=((flying?-.15*drive.x*steering:0)-bank)*follow
     // Pitch about the shoulder girdle so an outstretched hand stays in reach.
     torso.position.set(0,-.27,.062+.234*tuck).applyAxisAngle(up,yaw).applyQuaternion(torso.quaternion).add(head)
     torso.quaternion.multiply(inverse.setFromEuler(attitude.set(pitch,yaw,bank)))
