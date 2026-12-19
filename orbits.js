@@ -1,4 +1,5 @@
 import {Euler,Quaternion} from 'three'
+import {triple} from './three-body.js'
 import {sites} from './lunar.js'
 import {V,byId,orbitScale} from './universe.js'
 export const clock={rate:1,time:0}
@@ -27,35 +28,29 @@ track(['station','moon'],'earth',[Infinity,32])
 track(['io','europa','ganymede','callisto'],'jupiter',[37,48,62,78])
 track(['titan'],'saturn',[65])
 const cluster=['alpha','beta','proxima'].map(id=>byId[id])
-const bary=cluster.reduce((sum,s)=>sum.add(s.p),V()).divideScalar(3)
+const bary=byId.tris.p.clone().add(V(0,3.8e6,-12.5e6))
 const origin=byId.tris.p.clone().sub(bary)
 const lab=byId.tri.p.clone().sub(byId.tris.p)
-// A softened three-body simulation in a bounded viewing volume. Each pair
-// contributes opposite impulses. The weak central force prevents ejection
-// over long sessions at 100x. These are fictional suns, not an ephemeris.
-const stars=[V(-.88,.24,-.15),V(.76,-.35,.29),V(.21,.61,-.06)]
-const velocities=[V(-.12,-.62,.04),V(.43,.43,-.11),V(-.82,.32,.14)]
-const masses=[1,.81,.48],pull=V()
-function threeSuns(dt){
-  const n=Math.ceil(dt*49),h=dt*.83/(n||1)
-  for(let step=0;step<n;step++){
-    for(let i=0;i<3;i++){
-      velocities[i].addScaledVector(stars[i],-.32*h)
-      for(let j=0;j<i;j++){
-        pull.subVectors(stars[j],stars[i])
-        const impulse=h*.61/(.087+pull.lengthSq())**1.5
-        velocities[i].addScaledVector(pull,impulse*masses[j])
-        velocities[j].addScaledVector(pull,-impulse*masses[i])
-      }
-    }
-    for(let i=0;i<3;i++)stars[i].addScaledVector(velocities[i],h)
-  }
+const system=triple(),tilt=new Quaternion().setFromEuler(new Euler(.82,-.22,.13))
+const planetYaw=()=>clock.time*.008
+// Sample once every four integration steps, independent of screen refresh
+// and time multiplier. Even at 100x the trails contain no skipped turns.
+for(const star of cluster)star.trail={points:Array.from({length:72},()=>V()),next:0,count:0}
+function placeStar(out,point){
+  out.copy(point).applyQuaternion(tilt).multiplyScalar(4.45e6).add(bary)
+}
+function record(points){
   for(let i=0;i<3;i++){
-    const v=stars[i],scale=[13.6e6,12.9e6,4.6e6][i]
-    // Compose the moving cluster above the planet for approaches from +Z.
-    cluster[i].p.set(.52*Math.tanh(v.x),.369+.178*Math.tanh(v.y),-1+.13*Math.tanh(v.z))
-      .multiplyScalar(scale).add(byId.tris.p)
+    const trail=cluster[i].trail
+    placeStar(trail.points[trail.next],points[i])
+    trail.next=(trail.next+1)%trail.points.length
+    trail.count=Math.min(trail.count+1,trail.points.length)
   }
+}
+function threeSuns(dt){
+  system.advance(dt*2.6,record)
+  // A single rigid orientation and distance scale for the whole system.
+  for(let i=0;i<3;i++)placeStar(cluster[i].p,system.p[i])
 }
 threeSuns(0)
 
@@ -66,7 +61,7 @@ export function advance(dt){
     a.angle=t*a.omega
     b.p.copy(a.offset).applyAxisAngle(up,a.angle).add(a.center)
   }
-  byId.tris.p.copy(origin).multiplyScalar(.93+.07*Math.cos(t*.05)).applyAxisAngle(up,t*.008).add(bary)
+  byId.tris.p.copy(origin).applyAxisAngle(up,planetYaw()).multiplyScalar(.93+.07*Math.cos(t*.05)).add(bary)
   byId.tri.p.copy(byId.tris.p).add(lab)
   threeSuns(dt*clock.rate)
 }
@@ -95,7 +90,7 @@ export const stops={
  rings:['穿入土星环','saturn',()=>V(0,-Math.sin(.331),Math.cos(.331)).multiplyScalar(1.58*byId.saturn.r).applyAxisAngle(V(0,0,1),.2)],
  arm:['深入涡状星系','heic0506a',()=>V(-.21,.046,.085).multiplyScalar(byId.heic0506a.r)],
  outside:['从轨道看','tris'],
- suns:['三日共舞','tris',()=>V(0,0,byId.tris.r*9.5)],
+ suns:['三日共舞','tris',()=>V(0,0,byId.tris.r*9.5).applyAxisAngle(up,planetYaw())],
  pale:['回望暗淡蓝点','voyager',()=>V(0,0,.008)],
  rise:['月面地出','moon',()=>V(0,0,byId.moon.r*1.008)],
  lab:['进入智子实验场','tri'],

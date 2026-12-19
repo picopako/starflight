@@ -22,6 +22,7 @@ try{
  await page.click('#close')
  for(const id of process.argv.slice(2)){
    await page.click('#atlas')
+   if(id==='suns')await page.click('[data-id="tris"]')
    if(await page.locator('[data-stop="'+id+'"]').count())await page.click('[data-stop="'+id+'"]')
    else{
      await page.click('[data-id="'+id.replace('near-','')+'"]')

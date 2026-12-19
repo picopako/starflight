@@ -74,6 +74,16 @@ for(const n of [0,.01,.378,1,4.68,100,1]){
   }
 }
 assert.ok(initial.distanceTo(byId.earth.p)>1e6)
+for(const star of [byId.alpha,byId.beta,byId.proxima]){
+  const {points,next,count}=star.trail
+  assert.equal(count,points.length)
+  let previous=star.p
+  for(let i=1;i<=count;i++){
+    const sample=points[(next-i+count)%count]
+    assert(previous.distanceTo(sample)<3e5,'discontinuous trail at high speed')
+    previous=sample
+  }
+}
 for(const [key,[,id,view]] of Object.entries(stops)){
   const b=byId[id]
   f.goto(b,view?key:false)
@@ -120,12 +130,13 @@ pilot.goto(byId.station,'cabin');pilot.cruise(20)
 assert(pilot.cabin)
 pilot.goto(byId.tris,'suns');pilot.cruise(20)
 const span=()=>byId.alpha.delta.distanceTo(byId.beta.delta)
-const start=span()
+let minSpan=span(),maxSpan=minSpan
 for(let i=0;i<900;i++){
   pilot.tick(.016)
+  minSpan=Math.min(minSpan,span());maxSpan=Math.max(maxSpan,span())
   for(const id of ['alpha','beta','proxima'])assert(byId[id].delta.z<0,id+' behind pilot')
 }
-assert(Math.abs(start-span())>start*.01)
+assert(maxSpan>2*minSpan)
 console.log('Direct docking and changing triple-star separation passed')
 
 const shuttle=new Flight()
@@ -148,3 +159,22 @@ wall.throttle=1e4;wall.locate()
 wall.move(V(0,0,-1),.1,true)
 assert(!wall.cabin&&wall.offset.z>0,'hull blocks an off-axis approach')
 console.log('Axial hatch transit and high-speed hull collision passed')
+
+const {triple}=await import('../three-body.js')
+const system=triple(),{p,v}=system
+const energy=()=>v.reduce((e,u)=>e+u.lengthSq()/2,0)-p.reduce((e,x,i)=>e+1/x.distanceTo(p[(i+1)%3]),0)
+const momentum=()=>v.reduce((sum,u)=>sum.add(u),V())
+const angular=()=>p.reduce((sum,x,i)=>sum.add(V().crossVectors(x,v[i])),V())
+const e0=energy(),l0=angular()
+for(let i=0;i<1024;i++){
+  system.advance(1)
+  assert(Math.abs(energy()-e0)<1e-7)
+  assert(momentum().length()<1e-10)
+  assert(angular().distanceTo(l0)<1e-10)
+  for(const x of p)assert(x.length()<1.2)
+}
+const coarse=triple(),fine=triple()
+for(let i=0;i<32;i++)coarse.advance(1)
+for(let i=0;i<4096;i++)fine.advance(1/128)
+assert.deepEqual(fine.p,coarse.p)
+console.log('Three-body energy, linear and angular momentum, and frame independence passed')

@@ -8,6 +8,8 @@
 
 ## 运行
 
+在支持 WebXR 的头显浏览器中，点击右上方的[进入全空间](docs/xr-entry.jpg)，再选自动漫游或自由活动。
+
 使用 Node.js 22.12+，在项目目录执行以下命令。
 
 ```sh
@@ -28,7 +30,7 @@ npm start -- --port 5286
 在[模式选择页](docs/xr-welcome.jpg)注视选项一秒或捏合确认。使用手柄时，指向选项并按扳机。
 
 - 「自动漫游」直接从天宫出发。如果进入全空间前已经开始了漫游，会接着当前航程继续。
-- 「自由活动」提供[三步练习](docs/xr-lesson.jpg)。空手时抬右手伸直食指推进，同时抬左手加速，放下右手后翻掌一秒打开控制面。使用手柄时按住扳机推进，同时握住侧键加速，再松开扳机按 A 或 X。打开控制面后可以重新练习或跳过教学。
+- 「自由活动」提供[三步练习](docs/xr-lesson.jpg)。空手时右手掌心朝下向前伸，用食指指向飞行方向，字幕下方的短条显示练习进度，同时抬左手加速，放下右手后翻掌一秒打开控制面。使用手柄时按住扳机推进，同时握住侧键加速，再松开扳机按 A 或 X。打开控制面后可以重新练习或跳过教学。
 
 ## 控制面与星图
 
@@ -48,7 +50,7 @@ npm start -- --port 5286
 
 暂停后继续会从原地接着飞。推动左摇杆、按扳机、按方向键或按住触屏推进可立即接管。空手时，抬手和捏合不会中断漫游。翻掌打开控制面，选择「自由飞行」，再看向左下方的「自由飞行」确认。按下任一摇杆或按 R 可以暂停和继续。中断后松开推进键，按一下摇杆、按 R、空手指向空白处左捏，或点「继续漫游」即可从中断站重新出发。进度只保存在当前浏览器。旧版路线的站序不同，不沿用旧编号。
 
-- 第 6 站从[玉兔号旁回望地球](docs/earthrise-yutu.jpg)。地球从山后升起是艺术演示。第 7 至 19 站游览太阳、八大行星、小行星带、土星环与冥王星。
+- 第 6 站从[玉兔号旁回望地球](docs/earthrise-yutu.jpg)。地球从山后升起是艺术演示。第 7 至 19 站游览[太阳](docs/sun.jpg)、八大行星、小行星带、土星环与冥王星。
 - 第 20 至 22 站跟飞旅行者 1 号，近看[金唱片和同一视距的字幕](docs/record-stereo.jpg)和[《暗淡蓝点》](docs/pale.jpg)。定位环逐渐消失，留下 [NASA/JPL-Caltech 的影像](https://science.nasa.gov/resource/voyager-pale-blue-dot-download/)。
 - 第 23 至 25 站先观察[三颗恒星](docs/three-suns.jpg)相互牵引，再靠近三体星，进入展开实验场。这段为虚构场景。
 - 第 26 至 32 站回望猎户臂，穿过银心与河外星系。终章用星系网、[球面](docs/edge.jpg)和周期重复的星系，想象空间可能的形态。[可观测视界](https://science.nasa.gov/science-research/astrophysics/electromagnetic-spectrum/january-29-2015-astronomers-travel-time-and-space-light/)是我们能看到的范围。航程结束后三种空间会不断循环，任意方向推进都能留在里面。要离开，请打开控制面，进入「星图导航」，选中目的地后按「飞往目标」。三种演示均为假说，可参考 [Planck 对宇宙空间形态的研究](https://arxiv.org/abs/1502.01593)。
@@ -107,14 +109,15 @@ npm start -- --port 5286
 
 [银心黑洞](docs/black-hole.jpg)使用预先计算的弯曲光路。左右眼各自判断光线在何处穿过吸积盘，观察者可以从[光子环附近](docs/photon.jpg)飞到[盘面上方](docs/disk.jpg)。视觉参考 [Pim Schreurs 的 Interstellar](https://github.com/sirxemic/Interstellar)，查表思路参考 [Eric Bruneton 的实时黑洞渲染研究](https://ebruneton.github.io/black_hole_shader/)。这里使用无自旋黑洞模型，吸积盘亮度、颜色、大小和转速是艺术设定。
 
-自动漫游与星图飞行都会边飞边转向，航程过半前对准抵达方向。抵达[火星](docs/mars.jpg)时正对水手峡谷，抵达[木星](docs/jupiter.jpg)时正对大红斑。自由模式到站后行星继续自转。第 19 站[冥王星](docs/pluto.jpg)附近会自动退出轨道俯瞰。三体段采用原创虚构观测者。三颗恒星的细线记录相对三体星的近期位置，尾端随时间淡出。远处的星系分布在不同深度，横向飞行时，越远的星系移动得越慢。太阳活动、吸积盘和光线弯曲使用实时视觉模拟。银河系由程序生成，河外星系结合望远镜照片及按亮度分布的立体星点。远景星云、行星表面与光盘来源见[素材署名](public/credits.txt)。太阳系背景资料见 [NASA Solar System Facts](https://science.nasa.gov/solar-system/solar-system-facts/)。
+自动漫游与星图飞行都会边飞边转向，航程过半前对准抵达方向。抵达[火星](docs/mars.jpg)时正对水手峡谷，抵达[木星](docs/jupiter.jpg)时正对大红斑。自由模式到站后行星继续自转。第 19 站[冥王星](docs/pluto.jpg)附近会自动退出轨道俯瞰。三体段的观测者用[三指和发光感应垫](docs/observer-hands.jpg)操纵悬浮的信号晶体。三颗恒星采用等质量质点和虚构初始条件，只计算两两之间的牛顿引力，按固定时间步长推进位置和速度。轨迹细线每四步记录一次位置，尾端随时间淡出。恒星的视觉半径、时间尺度和三体星的公转轨道为游览设计。远处的星系分布在不同深度，横向飞行时，越远的星系移动得越慢。太阳活动、吸积盘和光线弯曲使用实时视觉模拟。银河系由程序生成，河外星系结合望远镜照片及按亮度分布的立体星点。远景星云、行星表面与光盘来源见[素材署名](public/credits.txt)。太阳系背景资料见 [NASA Solar System Facts](https://science.nasa.gov/solar-system/solar-system-facts/)。
 
 ## 验证
 
-`npm test` 检查所有地点两两之间的自动航程、近距离精度、跟飞、高速制动，以及 WebXR 菜单和输入切换。当前通过 1,369 条航线和 92 项模拟 XR 检查。启动本地服务后，以下测试使用本机 Chrome。
+`npm test` 检查所有地点两两之间的自动航程、近距离精度、跟飞、高速制动，以及 WebXR 菜单和输入切换。当前通过 1,369 条航线和 98 项模拟 XR 检查。启动本地服务后，以下测试使用本机 Chrome。
 
 ```sh
 export URL=http://localhost:5286/
+node tests/entry.mjs
 node tests/alignment.mjs
 node tests/horizon.mjs
 HANDS=1 node tests/stereo.mjs

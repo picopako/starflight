@@ -24,8 +24,24 @@ try{
        w.update(0,{},null,.01,1,0,f.heading,f.speed,f.route)
        w.draw(b,0)
        sizes.push(b.obj.scale.x/b.obj.position.length())
+       if(id==='sun'){
+         const halo=b.obj.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry')
+         const limb=1/Math.sqrt(1-sizes.at(-1)**2)
+         if(Math.abs(halo.scale.x/1.9-limb)>1e-6)throw Error('Detached solar corona')
+       }
      }
      results.push({id,reverse:sizes.some((x,i)=>i>0&&x<sizes[i-1]-.000001),end:sizes.at(-1)})
+   }
+   f.goto(byId.sun,'system');f.cruise(20)
+   for(let i=0;i<320;i++){
+     f.tick(.25)
+     w.update(0,{},null,.01,0,0,f.heading,0,null)
+     const {sun,venus,earth,moon,mars}=byId
+     for(const b of [sun,venus,earth,moon,mars])w.draw(b,0)
+     const radius=b=>b.obj.position.distanceTo(sun.obj.position)
+     const orbit=moon.obj.position.distanceTo(earth.obj.position)+moon.obj.scale.x
+     if(radius(earth)-orbit<=radius(venus)+venus.obj.scale.x||
+        radius(earth)+orbit>=radius(mars)-mars.obj.scale.x)throw Error('Lunar orbit crosses a neighbour')
    }
    return results
  })

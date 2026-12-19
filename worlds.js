@@ -174,6 +174,7 @@ const terrain=`
     return step(.32,hash3(vec3(cell,1)))*(rim*(.31-s.x*1.6)+(1.-smoothstep(.50,.96,d))*(-.29+2.8*s.x));
   }
 `
+const lunarRadius=.132
 function orbitLines(parent){
   const vertices=[]
   for(const id of planets){
@@ -488,14 +489,14 @@ function star(g,b){
     void paintSurface(){
       vec2 p=(vUv-.5)*3.8;
       float r=length(p);
-      if(r<.99||r>1.88)discard;
+      if(r<.94||r>1.88)discard;
       float a=atan(p.y,p.x)/6.2831853+.5;
       float h=max(0.,r-1.);
       float f=texture2D(pic,vec2(3.*a+.004*time,.41+.22*h)).g;
       float n=texture2D(pic,vec2(a+.004*f,.54-h*.07+sin(time*.3)*.02)).g;
       float rays=.31+.95*n+1.4*f;
       float energy=exp(-h*12.)*rays*.62+exp(-h*4.5)*rays*rays*.067+exp(-h*58.)*1.07;
-      gl_FragColor=vec4(1.,.36+.17*exp(-h*20.),.092,min(1.,energy)*smoothstep(.99,1.,r)*(1.-smoothstep(1.58,1.88,r)));
+      gl_FragColor=vec4(1.,.36+.17*exp(-h*20.),.092,min(1.,energy)*smoothstep(.94,1.,r)*(1.-smoothstep(1.58,1.88,r)));
     }`,add))
   const loops=prominences(g,time)
   g.userData.tick=t=>{
@@ -504,13 +505,16 @@ function star(g,b){
       spots[i].set(i?(.15+i*.141+k*.381)%1:.25+.003*Math.sin(seed),
         i?.49+.131*Math.sin(seed):.503+.001*Math.cos(seed),seed,phase-k)
     }
-    const near=g.position.length()<g.scale.x*19
+    // Match the tangent cone of the sphere as drawn, including during
+    // cinematic changes of scale and the transition to the orbit diagram.
+    const range=g.position.length()/g.scale.x
+    const near=range<19
     glare.visible=!near
-    face.material.uniforms.closeUp.value=1-T.MathUtils.smoothstep(b.d/b.r,1.05,1.7)
+    face.material.uniforms.closeUp.value=1-T.MathUtils.smoothstep(range,1.05,1.7)
     face.rotation.y=.14*Math.sin(clock.time*.026)+clock.time*.004
     halo.lookAt(0,0,0)
-    halo.scale.setScalar(1.9/Math.sqrt(Math.max(.04,1-(b.r*apparentScale(b)/b.d)**2)))
-    loops.material.uniforms.samples.value=b.d/b.r<1.65?5:9
+    halo.scale.setScalar(1.9/Math.sqrt(Math.max(.04,1-1/(range*range))))
+    loops.material.uniforms.samples.value=range<1.65?5:9
     loops.visible=near
     loops.rotation.y=face.rotation.y
   }
@@ -972,11 +976,10 @@ function laboratory(g){
   }
 }
 
-// Store the actual past positions in the moving planet's frame. Reproject
-// each sample with the same radial compression used for the live stars.
+// Reproject stored positions with the same radial compression as the live stars.
 function solarTrails(scene){
   const tracks=['alpha','beta','proxima'].map((id,i)=>{
-    const n=92,geo=new T.BufferGeometry(),tint=new T.Color([0xffdc8d,0xff9853,0xff4d37][i])
+    const n=byId[id].trail.points.length+1,geo=new T.BufferGeometry(),tint=new T.Color([0xffdc8d,0xff9853,0xff4d37][i])
     const vertices=new T.BufferAttribute(new Float32Array(3*n),3).setUsage(T.DynamicDrawUsage)
     const colors=[]
     for(let j=0;j<n;j++)colors.push(...tint.clone().multiplyScalar((1-j/n)**1.5))
@@ -984,31 +987,24 @@ function solarTrails(scene){
     geo.setAttribute('position',vertices)
     const line=new T.Line(geo,new T.LineBasicMaterial({...add,vertexColors:true,opacity:.87}))
     line.frustumCulled=false;scene.add(line)
-    return {star:byId[id],line,vertices,past:Array.from({length:n},()=>V()),count:0}
+    return {star:byId[id],line,vertices}
   })
-  let last=-Infinity
   const point=V()
   return ()=>{
-    const planet=byId.tris,near=planet.d<2e6
-    const record=near&&clock.time-last>=.035
-    for(const track of tracks){
-      const {star,line,past,vertices}=track
+    const near=byId.tris.d<2e6
+    for(const {star,line,vertices} of tracks){
       line.visible=near
-      if(!near){track.count=0;continue}
-      if(record){
-        past.unshift(past.pop().subVectors(star.p,planet.p))
-        track.count=Math.min(track.count+1,past.length-1)
-      }
-      for(let i=0;i<=track.count;i++){
-        point.copy(i?past[i-1]:star.delta)
-        if(i)point.add(planet.delta)
+      if(!near)continue
+      const {points,next,count}=star.trail
+      for(let i=0;i<=count;i++){
+        point.copy(star.delta)
+        if(i)point.sub(star.p).add(points[(next-i+points.length)%points.length])
         point.setLength(1250+14*Math.log1p(point.length()))
         vertices.setXYZ(i,point.x,point.y,point.z)
       }
       vertices.needsUpdate=true
-      line.geometry.setDrawRange(0,track.count+1)
+      line.geometry.setDrawRange(0,count+1)
     }
-    if(record)last=clock.time
   }
 }
 
@@ -1040,6 +1036,8 @@ export function createWorld(scene,camera,mobile,root=scene){
   scene.add(macro)
   const lunar=orbitLines(macro)
   const moonPath=lunar.clone()
+  // The overview is only a few pixels across on a headset.
+  lunar.geometry=new T.RingGeometry(.954,1.046,128)
   scene.add(moonPath)
   let diagram=0,moonBoost=0,route=null
   const vSize=V(),vPos=V()
@@ -1089,18 +1087,18 @@ export function createWorld(scene,camera,mobile,root=scene){
     g.scale.setScalar(scale*(id==='station'||id==='voyager'?.001:r*actual))
     if(id==='moon')g.scale.multiplyScalar(1+.7*moonBoost)
     if(illustrated){
-      const enlarged=({sun:.21,jupiter:.16,saturn:.105,earth:.076,moon:.03,venus:.074,mercury:.047,mars:.059,neptune:.109,uranus:.111})[id]
+      const enlarged=({sun:.21,jupiter:.16,saturn:.105,earth:.067,moon:.023,venus:.061,mercury:.047,mars:.059,neptune:.109,uranus:.111})[id]
       g.scale.lerp(vSize.setScalar(enlarged*macro.scale.x),diagram)
-      g.position.lerp(vPos.copy(b.delta).multiplyScalar(macro.scale.x/orbitScale),diagram)
       if(id==='moon'){
         vPos.subVectors(b.p,byId.earth.p);vPos.y=0
-        g.position.addScaledVector(vPos.normalize(),.177*macro.scale.x*diagram)
-      }
+        vPos.setLength(lunarRadius*macro.scale.x).addScaledVector(lunar.position,macro.scale.x).add(macro.position)
+      }else vPos.copy(b.delta).multiplyScalar(macro.scale.x/orbitScale)
+      g.position.lerp(vPos,diagram)
     }
     if(companion){
       const reveal=T.MathUtils.smoothstep(route.p,.14,1)
       const separation=vPos.subVectors(b.p,byId.tris.p)
-      separation.z-=route.end.length()
+      separation.sub(route.end)
       const projected=1250+14*Math.log1p(separation.length())
       g.position.copy(separation).setLength(projected)
       g.scale.setScalar(projected*r*reveal/separation.length())
@@ -1236,7 +1234,7 @@ export function createWorld(scene,camera,mobile,root=scene){
       macro.scale.setScalar(1260/Math.max(d,3))
       lunar.position.subVectors(byId.earth.p,byId.sun.p).divideScalar(orbitScale)
       lunar.position.y+=byId.moon.orbit.offset.y/orbitScale
-      lunar.scale.setScalar(.186)
+      lunar.scale.setScalar(lunarRadius)
       macro.position.copy(byId.sun.delta).multiplyScalar(macro.scale.x/orbitScale)
     }
     const ratio=Math.min(1,camera.aspect/1.26)

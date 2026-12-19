@@ -77,10 +77,12 @@ async function checkStereo(){
   if(process.env.HANDS){
     await choose(false,true)
     await page.evaluate(()=>{
-      const joint=(x,z)=>({x,y:-.22,z})
+      const joint=(x,z)=>({x,y:-.46,z:z-.17})
       const hand=new Map(Object.entries({
         wrist:joint(.16,-.23),'middle-finger-phalanx-proximal':joint(.16,-.31),
-        'index-finger-phalanx-proximal':joint(.13,-.31),'index-finger-tip':joint(.13,-.39)
+        'index-finger-phalanx-proximal':joint(.19,-.31),'index-finger-tip':joint(.19,-.39),
+        'pinky-finger-phalanx-proximal':joint(.13,-.31),'middle-finger-tip':joint(.16,-.39),
+        'thumb-tip':joint(.24,-.31)
       }))
       window.session.inputSources=[{handedness:'right',hand}]
     })
@@ -90,8 +92,7 @@ async function checkStereo(){
     await page.evaluate(()=>{
       const hand=window.session.inputSources[0].hand
       window.session.inputSources.splice(1)
-      hand.set('pinky-finger-phalanx-proximal',{x:.07,y:-.22,z:-.31})
-      hand.set('middle-finger-tip',{x:.16,y:-.22,z:-.39})
+      for(const p of hand.values())p.y=-.29
     })
     await page.waitForFunction(()=>window.titles.includes('教学完成'))
     await page.evaluate(()=>window.session.end())

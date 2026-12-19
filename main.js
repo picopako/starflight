@@ -619,11 +619,12 @@ function chooseMode(guided){
     lesson=0;heldFor=0
   }
 }
+const lessonHold=.24
 function practice(dt){
   if(lesson<0||lesson>=2||xr.menu)return
   const moving=xr.thrust>0&&(xr.source!=='controller'||!xr.stickFlight)
-  heldFor=moving&&(!lesson||xr.grip)?heldFor+dt:0
-  if(heldFor>=.45){
+  heldFor=moving&&(!lesson||xr.grip)?heldFor+dt:Math.max(0,heldFor-dt)
+  if(heldFor>=lessonHold){
     lesson++
     heldFor=0
     music?.cue('arrive')
@@ -637,8 +638,8 @@ function promptForLesson(){
   }
   const control=xr.source==='controller'
   const hint=control?['指向前方，按住扳机飞行。松开悬停。','按住扳机飞行，同时握住侧键加速。','松开扳机，按 A 或 X 打开控制面板。']:
-    ['抬起右手，伸直食指指向前方。放下手悬停。','右手继续指向前方，同时抬起左手加速。','放下右手，摊开手掌朝上保持一秒，打开控制面板。']
-  return {title:'飞行教学  '+(lesson+1)+' / 3',hint:hint[lesson]}
+    ['右手向前伸，掌心朝下，食指指向前方。放下手悬停。','右手继续指向前方，同时抬起左手加速。','放下右手，摊开手掌朝上保持一秒，打开控制面板。']
+  return {title:'飞行教学  '+(lesson+1)+' / 3',hint:hint[lesson],progress:lesson<2?heldFor/lessonHold:null}
 }
 function menu(){
   const b=catalog[index],pad=x=>Array.from({length:9},(_,i)=>x[i]||['',()=>{}])
@@ -714,6 +715,7 @@ function menu(){
 }
 const gloves=createGloves()
 const xr=installXR(T,renderer,scene,camera,{
+  entryParent:document.querySelector('header'),practising:()=>lesson===0||lesson===1,
   title:'星海漫游',atlas:true,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'抬右手指向飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],

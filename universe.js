@@ -2,7 +2,9 @@ import {Vector3} from 'three'
 export const V=(...a)=>new Vector3(...a), AU=149597870.7, LY=9.46073e12, C=299792.458
 // Distances for the tour, in km. Keep physical radii and the deep-space scale.
 export const orbitScale=4.4e6
-export const orbitRadius=au=>orbitScale*au**.43
+// Leave clearance for the enlarged lunar orbit and adjacent planet discs.
+const innerRadii=new Map([[.387,.51],[.723,.75],[1.52,1.25]])
+export const orbitRadius=au=>orbitScale*(innerRadii.get(au)??au**.43)
 export const catalog=[], byId={}
 export const categories=['近地轨道','太阳系','卫星与矮行星','星际航程','银河与河外']
 let section=0
@@ -42,8 +44,8 @@ section++
 add('voyager','旅行者 1 号','探测器',.003,V(.31,.52,-1).setLength(C*86400).add(sun),'1977 年发射，2012 年进入星际空间。以约 17 km/s 飞离太阳，抵达后自动跟飞。天线下方的金唱片收录了地球的声音、图像和问候。',2.45)
 const tri=add('tris','三体星','行星',8440,V(-.53,.13,-1).setLength(4.37*LY),'虚构的三日世界。明亮的经纬线是跨越大陆的信息网络，极地的晶塔把光脉冲传向轨道上的实验场。行星沿起伏的轨道绕三颗恒星的共同中心公转。')
 add('tri','智子实验场','科幻场景',.012,tri.clone().add(V(0,8480,0)),'在三体星极地上空，观测者通过面部光纹传递信号。启动实验，抬头看质子铺满天空，或从轨道观察包裹整颗行星的电路。',2.35)
-for(const [id,name,r,x,y,z] of [['alpha','南门二 A',850000,-.55,.29,-1],['beta','南门二 B',600000,.47,.3,-1],['proxima','比邻星',107000,.17,.42,-1]]){
- add(id,name,'恒星',r,V(x,y,z).multiplyScalar(r*17).add(tri),'半人马座 α 是离太阳最近的恒星系统。A 和 B 组成双星，比邻星是一颗红矮星。这里为三日同天的虚构布局。')
+for(const [id,name,r] of [['alpha','南门二 A',850000],['beta','南门二 B',600000],['proxima','比邻星',107000]]){
+ add(id,name,'恒星',r,tri.clone(),'半人马座 α 是离太阳最近的恒星系统。A 和 B 组成双星，比邻星是一颗红矮星。这里为三日同天的虚构布局。')
 }
 add('sirius','天狼星','恒星',1190000,V(.82,.47,-1).setLength(8.6*LY),'大犬座的双星系统。主星是地球夜空中最亮的恒星，伴星是一颗白矮星。')
 add('vega','织女星','恒星',1640000,V(-.19,.38,1).setLength(25*LY),'天琴座的蓝白色亮星，与牛郎星、天津四一起组成夏季大三角。')

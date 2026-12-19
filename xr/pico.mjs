@@ -67,7 +67,7 @@ export function installXR(T, renderer, scene, base, opts) {
   entry.className = 'pico-enter'
   const title = tr('进入全空间|Enter VR')
   entry.textContent = title
-  entry.style.cssText = `position:fixed;right:16px;bottom:max(18px,env(safe-area-inset-bottom));z-index:2147483646;display:block;pointer-events:auto;border:1px solid ${ink};border-radius:30px;padding:14px 22px;font:600 17px system-ui;color:${light};background:${dark};box-shadow:0 3px 22px #0006;cursor:pointer;letter-spacing:.02em`
+  if(!opts.entryParent)entry.style.cssText = `position:fixed;right:16px;bottom:max(18px,env(safe-area-inset-bottom));z-index:2147483646;display:block;pointer-events:auto;border:1px solid ${ink};border-radius:30px;padding:14px 22px;font:600 17px system-ui;color:${light};background:${dark};box-shadow:0 3px 22px #0006;cursor:pointer;letter-spacing:.02em`
   entry.title = tr('掌心向上或看向右下角徽记一秒打开控制面|Palm up or look at the lower-right emblem for 1 s')
   entry.setAttribute('aria-label',title+' · '+entry.title)
   entry.onpointerdown = e => e.stopPropagation()
@@ -110,7 +110,7 @@ export function installXR(T, renderer, scene, base, opts) {
   }
   if (window.isSecureContext && navigator.xr) {
     navigator.xr.isSessionSupported('immersive-vr').then(ok => {
-      if (ok) document.body.append(entry)
+      if (ok) (opts.entryParent||document.body).append(entry)
     }).catch(()=>{})
   }
   const handDrive=pointFlight(T)
@@ -484,8 +484,14 @@ export function installXR(T, renderer, scene, base, opts) {
         }
       }
     }
+    const canFly=!pointer&&!state.menu&&!right&&!left&&!transient&&!opts.guided?.()
+    if(!canFly)handDrive.reset()
+    const hand=canFly&&handDrive.sample(now,frame,reference,sources,viewer)
+    // An outstretched open hand can face up too. Let the pilot complete
+    // the pointing exercise before starting a palm-menu countdown.
+    const practising=hand&&opts.practising?.()
     // A pinching hand can still have an upward-facing wrist and extended index.
-    if(left||right)palm.reset()
+    if(left||right||practising)palm.reset()
     else if(!pointer)hands=palm.sample(now,frame,reference,sources,view)
     const down=left||right||inspect||trigger||click, edge=down&&!previous
     const primaryEdge=(left||inspect)&&!state.primaryHeld
@@ -497,7 +503,7 @@ export function installXR(T, renderer, scene, base, opts) {
     const pose=pointer?.ray||transient||gaze||view
     state.source=pointer?'controller':transient?'select':gaze?'gaze':'head'
     if(!down)dragging=false
-    const h=pointer&&!state.menu?-2:hit(target,pose)
+    const h=(pointer||practising)&&!state.menu?-2:hit(target,pose)
     const inside=h!==-2
     const confirm=(edge||click)&&(!blocked||changed&&!!pointer)
     transient=null;click=false
@@ -576,10 +582,7 @@ export function installXR(T, renderer, scene, base, opts) {
     state.elevation=forward.y
     state.action=free&&(left||inspect||state.source==='select')
     state.pressed=!trigger&&free&&(primaryEdge||state.source==='select')
-    const canFly=free&&!pointer&&!right&&!left&&!opts.guided?.()&&state.source!=='select'
-    if(!canFly)handDrive.reset()
-    const hand=canFly&&handDrive.sample(now,frame,reference,sources,viewer)
-    if(hand)state.rayDirection.copy(hand.direction).applyQuaternion(rot)
+    if(free&&hand)state.rayDirection.copy(hand.direction).applyQuaternion(rot)
     state.grip=free&&(grip||!!hand?.boost)
     state.stickFlight=free&&!!pointer&&!trigger
     state.steer=free&&!trigger?sx:0

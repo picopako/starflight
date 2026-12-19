@@ -24,8 +24,8 @@ Object.defineProperty(navigator,'xr',{value:{isSessionSupported:async()=>true,re
 }}})
 const r={xr:{setReferenceSpaceType(){},setFramebufferScaleFactor(){},async setSession(){},getReferenceSpace:()=>ref},getRenderTarget(){return null},render(){renders++}}
 const scene=new T.Scene(),base=new T.PerspectiveCamera()
-let guided=false
-const v=installXR(T,r,scene,base,{guided:()=>guided,title:'戏台',hint:'手势',icon:'M-30 30 L0 -20 L30 30 Z',colors:['#221607','#f9dd98','#fff8e8'],actions:[['第一景',()=>hits++],['第二景',()=>{}],['第三景',()=>{}]]})
+let guided=false,practising=false
+const v=installXR(T,r,scene,base,{guided:()=>guided,practising:()=>practising,title:'戏台',hint:'手势',icon:'M-30 30 L0 -20 L30 30 Z',colors:['#221607','#f9dd98','#fff8e8'],actions:[['第一景',()=>hits++],['第二景',()=>{}],['第三景',()=>{}]]})
 const start=async()=>{await new Promise(resolve=>setTimeout(resolve,0));await document.querySelector('.pico-enter').onclick({stopPropagation(){}})}
 await start()
 const origin=new T.Vector3(),front=new T.Vector3(0,0,-1)
@@ -165,6 +165,29 @@ guided=false;session.inputSources=[lifted];hold(150);assert(!v.thrust,'transient
 hold(100);assert(v.thrust&&!v.grip&&v.rayDirection.x>.4,'raised index steers independently of gaze')
 session.inputSources.push(boost);hold(230);assert(v.grip&&v.thrust,'raised hands boost')
 session.inputSources=[boost];tick(12);assert(!v.thrust&&!v.grip,'lowering right stops immediately')
+const openHand=hand('right')
+for(const p of openHand.hand.values()){p.y=-.48;p.z-=.22}
+session.inputSources=[openHand]
+practising=true
+hold(1100)
+assert(v.thrust&&!v.menu,'open palm at seated chest height advances pointing lesson')
+const tip=openHand.hand.get('index-finger-tip')
+openHand.hand.delete('index-finger-tip');tick(16)
+assert(!v.thrust,'lost tip does not drive')
+openHand.hand.set('index-finger-tip',tip);tick(16)
+assert(v.thrust,'one missing sample retains dwell')
+openHand.hand.delete('index-finger-phalanx-proximal')
+openHand.hand.set('index-finger-phalanx-intermediate',joint(.035,-.57))
+openHand.hand.get('index-finger-phalanx-intermediate').y=-.48
+tick(16)
+assert(v.thrust&&v.rayDirection.z<-.95,'middle joint substitutes for obscured knuckle')
+for(const p of openHand.hand.values())p.y=-.72
+tick(16)
+assert(!v.thrust,'lowering hand cuts thrust immediately')
+for(const p of openHand.hand.values())p.y=-.4
+tip.z=-.49;hold(350)
+assert(!v.thrust,'curled index does not engage')
+practising=false
 const leftInput=hand('left')
 session.inputSources=[leftInput]
 tick(16)

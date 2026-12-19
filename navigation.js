@@ -88,13 +88,14 @@ export function visor(scene){
     arrow.rotation.z=-angle
     arrow.position.set(.53*Math.sin(angle),.37*Math.cos(angle),-1.35)
     if(time<due)return
-    due=time+.16
+    due=time+(lesson?.progress!=null?.05:.16)
     const yaw=(Math.round(Math.atan2(xr.look.x,-xr.look.z)*180/Math.PI)+360)%360
     const line=lesson?lesson.title:shortcut?'星际漫游  ·  旅程已中断':tour>=0?'星际漫游   '+String(tour+1).padStart(2,'0')+' / '+itinerary.length+'     '+guidebook[tour][0]+'   ·   '+(paused?'已暂停':flight.route?'前往途中':'到站观景'):target.name+(behind?' · 身后':'')+'    '+yaw+'°   '+(paused?'暂停':phase(flight))+'  '+speedText(paused?0:flight.speed)
     const hint=lesson?.hint||shortcut||(tour>=0?(paused?(xr.source==='controller'?'在控制面选择继续或换站，推进即可自由飞行':'翻掌打开控制面，选择继续或自由飞行'):caption):flight.route?'距目标 '+distance(target.d):
       xr.source==='controller'?'扳机前进  ·  B / Y 查看  ·  A / X 导航':'抬右手指向飞行  ·  左捏选取  ·  翻掌导航')
     const title=translate(line),subtitle=caption===hint?hint:translate(hint)
-    const key=title+subtitle
+    const width=Math.round(448*(lesson?.progress||0))
+    const key=title+subtitle+width
     if(key===last)return
     last=key
     ctx.clearRect(0,0,1024,232)
@@ -115,6 +116,10 @@ export function visor(scene){
       ctx.fillText(subtitle.slice(cut),512,188,952)
     }else ctx.fillText(subtitle,512,155,952)
     ctx.shadowBlur=0;ctx.shadowOffsetY=0
+    if(lesson?.progress!=null){
+      ctx.fillStyle='#ffffff38';ctx.fillRect(288,218-top,448,5)
+      ctx.fillStyle='#9fffe7';ctx.fillRect(288,218-top,width,5)
+    }
     paint.needsUpdate=true
   }
 }

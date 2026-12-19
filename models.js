@@ -705,11 +705,30 @@ export function cabin(){
 // Quiet, upright figures. A rigid ceramic mantle surrounds a softly lit
 // sensory face. Only the inner light, head and hands respond to the experiment.
 export function observer(tint,variant){
-  const root=new T.Group(),{put,ball,rod,end}=parts()
+  const root=new T.Group(),{put,ball,end}=parts()
   const pearl=new T.MeshStandardMaterial({color:0xe1e8e9,roughness:.32,metalness:.28,side:T.DoubleSide})
   const fabric=new T.MeshStandardMaterial({color:[0x1b4554,0x3e3c52,0x333558][variant],metalness:.27,roughness:.65,side:T.DoubleSide})
   const seam=new T.MeshStandardMaterial({color:0xb6a178,metalness:.48,roughness:.4})
   const glow=new T.MeshBasicMaterial({color:tint})
+  // Sweep a variable-radius section along the digit or shell ridge.
+  function sweep(batch,material,points,radii){
+    const curve=new T.CatmullRomCurve3(points.map(p=>V(...p)))
+    const n=4*(radii.length-1),geo=new T.TubeGeometry(curve,n,1,10,false)
+    const pos=geo.attributes.position,normal=geo.attributes.normal
+    const centre=V(),v=V()
+    for(let i=0;i<=n;i++){
+      curve.getPointAt(i/n,centre)
+      const k=Math.min(radii.length-2,Math.floor(i/4))
+      const r=T.MathUtils.lerp(radii[k],radii[k+1],i/4-k)
+      for(let j=i*11;j<i*11+11;j++){
+        v.fromBufferAttribute(normal,j).multiplyScalar(r).add(centre)
+        pos.setXYZ(j,v.x,v.y,v.z)
+      }
+    }
+    geo.computeVertexNormals()
+    batch.put(geo,material,0,0,0)
+  }
+  const body={put},arms=parts()
   function mantle(profile,m){
     put(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),48).scale(1,.96,.81),m,0,0,0)
   }
@@ -720,21 +739,48 @@ export function observer(tint,variant){
   }
   for(const side of [-1,1]){
     const panel=new T.PlaneGeometry(1,1,8,22),p=panel.attributes.position
-    for(let i=0;i<p.count;i++){
-      const t=p.getY(i)+.5,k=p.getX(i)+.5
-      const r=.079+.046*(1-t)**2+.012*t**4
+    function pleat(t,k,offset=0){
+      const r=.079+.046*(1-t)**2+.012*t**4+offset
       const a=.13+k*1.29+.18*(1-t)
-      p.setXYZ(i,side*r*Math.sin(a),.018+.299*t+.036*k*(1-t),r*.82*Math.cos(a))
+      return [side*r*Math.sin(a),.018+.299*t+.036*k*(1-t),r*.82*Math.cos(a)]
+    }
+    for(let i=0;i<p.count;i++)p.setXYZ(i,...pleat(p.getY(i)+.5,p.getX(i)+.5))
+    for(const k of [0,.22,.42,.62]){
+      const ridge=[.0,.12,.34,.59,.84,1].map(t=>pleat(t,k*(1-t*.8),.001))
+      sweep(body,k===.22?glow:seam,ridge,[.0003,.0016,.0012,.0007])
     }
     panel.computeVertexNormals()
     put(panel,pearl,0,0,0)
-    const elbow=[side*.128,.215,.033],wrist=[side*.065,.236,.145]
-    rod(fabric,.025,[side*.091,.316,0],elbow)
-    rod(pearl,.019,elbow,wrist)
-    ball(pearl,.022,.013,.037,...wrist,0,-side*.54)
-    for(let k=0;k<3;k++)rod(seam,.004,[side*(.048+k*.009),.237,.164],[side*(.03+k*.012),.248,.194])
-    rod(seam,.003,[side*.028,.042,.098],[side*.012,.29,.069])
+    const elbow=[side*.128,.215,.033],wrist=[side*.069,.241,.142]
+    sweep(body,fabric,[[side*.082,.307,0],[side*.117,.278,.012],elbow],[.022,.029,.023,.017])
+    ball(seam,.019,.019,.019,...elbow)
+    sweep(arms,pearl,[elbow,[side*.108,.219,.085],wrist],[.016,.023,.021,.014,.012])
+    sweep(arms,glow,[[side*.139,.227,.048],[side*.119,.237,.09],[side*.082,.25,.138]],[.0004,.002,.0005])
+    arms.ball(seam,.016,.014,.009,...wrist,0,-side*.55)
+    arms.ball(pearl,.026,.012,.033,side*.057,.244,.16,0,-side*.49)
+    // Two long, cupped digits and an opposing shorter one. The dark
+    // flexor shows between the knuckle plates and the luminous pads.
+    for(const k of [-1,0,1]){
+      const thumb=k===-1,x=.05+.015*k,z=.177+.005*k
+      const joints=[
+        [side*x,.244,z-.01],[side*(x-.004),.249,z+.004],
+        [side*(x-.008+.005*k),thumb?.261:.252,z+.016],
+        [side*(x-.015+.006*k),thumb?.267:.262-.004*k,z+(thumb?.02:.032-.005*k*k)],
+        [side*(x-.022+.007*k),thumb?.266:.273-.006*k,z+(thumb?.021:.036-.005*k*k)]
+      ]
+      sweep(arms,fabric,joints,[.006,.007,.0047,.005,.0037,.004,.002])
+      sweep(arms,pearl,joints.slice(0,3),[.006,.0078,.0051])
+      sweep(arms,seam,joints.slice(2),[.004,.0052,.003])
+      arms.ball(glow,.0034,.0043,.0035,...joints[4])
+    }
   }
+  const forearms=arms.end(),gesture=new T.Group()
+  gesture.position.set(0,.215,.033)
+  forearms.position.copy(gesture.position).negate()
+  gesture.add(forearms);root.add(gesture)
+  const signal=new T.Mesh(new T.OctahedronGeometry(.012),glow)
+  signal.position.set(0,.296,.19)
+  gesture.add(signal);signal.position.sub(gesture.position)
   ball(seam,.022,.029,.011,0,.292,.082)
   ball(glow,.013,.021,.007,0,.293,.091)
   root.add(end())
@@ -742,7 +788,17 @@ export function observer(tint,variant){
   head.ball(pearl,.074,.094,.071,0,0,0)
   head.ball(0x0a1526,.061,.064,.042,0,-.003,.044)
   for(const side of [-1,1]){
-    head.ball(glow,.016,.0035,.004,side*.025,.003,.082,0,0,side*.13)
+    for(let j=0;j<3;j++){
+      const points=[.009,.022,.036,.048].map((x,i)=>{
+        const y=.006+.004*i-.009*j
+        return [side*x,y,.044+.042*Math.sqrt(1-(x/.061)**2-((y+.003)/.064)**2)]
+      })
+      sweep(head,glow,points,[.0004,j===0?.003:.0012,.001,.0002])
+    }
+    for(let j=0;j<3;j++){
+      const crest=[[.063,-.019,0],[.084,.016,-.005],[.09+.007*j,.062-.022*j,-.02],[.081+.01*j,.115-.024*j,-.054]]
+      sweep(head,j===1?seam:pearl,crest.map(([x,y,z])=>[side*x,y,z]),[.009,.014,.008,.0004])
+    }
     head.ball(seam,.008,.039,.023,side*.071,-.002,.002)
     head.ball(pearl,.016,.041,.034,side*.063,.006,-.008,0,0,-side*.21)
   }
@@ -755,6 +811,9 @@ export function observer(tint,variant){
   root.userData.animate=(t,progress)=>{
     const phase=t*.73+variant*2.1
     root.position.y=-.47+.003*Math.sin(phase)
+    gesture.rotation.x=-.09*Math.sin(phase)-.37*progress
+    signal.rotation.set(phase,2*phase,0)
+    signal.position.y=.081+.006*Math.sin(phase*2)
     face.rotation.set(.21-.41*progress+.019*Math.sin(phase),.08*Math.sin(phase*.42),0)
     glow.color.copy(glowColor).multiplyScalar(.8+.12*Math.sin(phase)+progress*.65)
   }
