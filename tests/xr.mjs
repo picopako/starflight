@@ -5,7 +5,7 @@ import {labelDistance} from '../xr/target.mjs'
 import {cabinSuit} from '../models.js'
 import {createGloves} from '../xr/gloves.mjs'
 let buttonElement
-const ctx=new Proxy({}, {get:()=>()=>{}})
+const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}}),measureText:()=>({width:0})},{get:(o,k)=>o[k]??(()=>{})})
 globalThis.window={isSecureContext:true}
 Object.defineProperty(globalThis,'navigator',{value:{language:'zh-CN'}})
 globalThis.Path2D=class {}
@@ -25,7 +25,8 @@ Object.defineProperty(navigator,'xr',{value:{isSessionSupported:async()=>true,re
 const r={xr:{setReferenceSpaceType(){},setFramebufferScaleFactor(){},async setSession(){},getReferenceSpace:()=>ref},getRenderTarget(){return null},render(){renders++}}
 const scene=new T.Scene(),base=new T.PerspectiveCamera()
 let guided=false,practising=false
-const v=installXR(T,r,scene,base,{guided:()=>guided,practising:()=>practising,title:'戏台',hint:'手势',icon:'M-30 30 L0 -20 L30 30 Z',colors:['#221607','#f9dd98','#fff8e8'],actions:[['第一景',()=>hits++],['第二景',()=>{}],['第三景',()=>{}]]})
+const config={guided:()=>guided,practising:()=>practising,title:'戏台',hint:'手势',icon:'M-30 30 L0 -20 L30 30 Z',colors:['#221607','#f9dd98','#fff8e8'],actions:[['第一景',()=>hits++],['第二景',()=>{}],['第三景',()=>{}]]}
+let v=installXR(T,r,scene,base,config)
 const start=async()=>{await new Promise(resolve=>setTimeout(resolve,0));await document.querySelector('.pico-enter').onclick({stopPropagation(){}})}
 await start()
 const origin=new T.Vector3(),front=new T.Vector3(0,0,-1)
@@ -56,7 +57,7 @@ let left=hand('left'),right=hand('right')
 session.inputSources=[left];hold(850);assert(!v.menu&&scene.children[0].children.some(o=>o.visible&&o.renderOrder===10010),'palm countdown visible')
 session.inputSources=[right];hold(990);assert(!v.menu,'switch hands resets timer')
 tick(10);assert(v.menu,'right palm opens')
-head=away;hold(1000);head=center;hold(1300);assert(!v.menu,'palm latched')
+head=away;hold(1000);head=center;hold(1300);assert(!v.menu&&!v.thrust,'held palm neither reopens nor flies after closing')
 session.inputSources=[];tick(10);head=seal;hold(1000);assert(v.menu&&v.source==='head','head dwell')
 head=center;session.inputSources=[gaze];target=away;hold(1000)
 session.inputSources=[left];hold(1000);assert(v.menu,'left palm opens')
@@ -289,4 +290,70 @@ for(const v of [[.23,-.12,.02],[.24,-.62,-.18],[.23,-.23,-.74]]){
   stepBody(front)
   assert(avatar.localToWorld(pivotAt(3)).distanceTo(rHand.userData.wrist)<1e-6,'sleeve stays attached to wrist '+v)
 }
+// Use the app's actual subtitle angle and full-size navigation panel.
+const {subtitlePitch}=await import('../navigation.js')
+v=installXR(T,r,scene,base,{...config,atlas:true,aimPitch:subtitlePitch,page:()=>({actions:config.actions,object:{name:'天宫',kind:'空间站',info:'天宫空间站'}})})
+await start()
+head=target=center
+session.inputSources=[]
+tick(16)
+const subtitle=new T.Vector3(0,-.62,-1.62).normalize()
+assert(v.look.angleTo(front)<1e-6&&v.rayDirection.angleTo(subtitle)<1e-6,'head aim follows subtitles without pitching the camera')
+session.inputSources=[gaze]
+tick(16)
+assert(v.rayDirection.angleTo(subtitle)<1e-6,'continuous gaze and head aim use the same reticle')
+const horizontal=ray(.87,0,-1.26)
+target=horizontal
+hold(850)
+session.dispatchEvent(Object.assign(new Event('selectstart'),{inputSource:{targetRayMode:'transient-pointer'},frame}))
+tick(12)
+assert(!v.menu,'a transient selection cannot bypass seal dwell')
+target=center;tick(12)
+const dive=hand('right')
+for(const q of dive.hand.values()){q.y=-.71;q.z+=.11}
+const knuckle=dive.hand.get('index-finger-phalanx-proximal')
+const jointAt=(y,z)=>({x:knuckle.x,y,z})
+dive.hand.set('index-finger-phalanx-intermediate',jointAt(-.744,-.20))
+dive.hand.set('index-finger-tip',jointAt(-.79,-.20))
+session.inputSources=[dive,gaze];target=horizontal
+hold(1200)
+assert(v.thrust&&v.rayDirection.y<-.999&&!v.menu,'a low hand can start a vertical dive across the seal')
+session.inputSources.push(left)
+hold(1400)
+assert(v.thrust&&v.grip&&!v.menu,'an upturned boost palm does not open navigation')
+const tipDown=dive.hand.get('index-finger-tip')
+tipDown.y=-.744;tipDown.z=-.156
+hold(300)
+assert(!v.thrust,'curling the finger brakes a dive')
+session.inputSources=[]
+target=center
+hold(400)
+session.inputSources=[lifted,left]
+hold(1150)
+assert(v.thrust&&v.grip&&!v.menu,'starting both hands together boosts without opening the panel')
+session.inputSources=[lifted]
+hold(240)
+assert(v.thrust,'normal flight starts')
+lifted.hand.set('index-finger-tip',jointAt(-.36,-.31))
+hold(320)
+assert(v.thrust&&v.rayDirection.y<-.99,'bend the wrist downward without losing thrust')
+session.inputSources=[]
+hold(400)
+session.inputSources=[left]
+for(const q of left.hand.values())q.y=-.62
+hold(1150)
+assert(!v.menu,'a relaxed palm in the lap cannot open navigation')
+session.inputSources=[]
+head=horizontal
+hold(980)
+assert(!v.menu,'level head aim requires the entire dwell')
+tick(20)
+assert(v.menu,'turning right without looking down hits the seal')
+const initialHits=hits
+hold(1400)
+assert(v.menu&&hits===initialHits,'resting reticle does not act on a new panel')
+head=ray(-1);hold(1000);assert(!v.menu,'looking away dismisses full panel')
+head=horizontal;hold(1200)
+assert(!v.menu,'the seal must be left before a second activation')
+await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')

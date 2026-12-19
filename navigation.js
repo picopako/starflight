@@ -56,6 +56,7 @@ export function phase(flight){
 }
 
 // Keep the direction cue within the central binocular field, even for a target behind the viewer.
+export const subtitlePitch=-Math.atan2(.62,1.62)
 export function visor(scene){
   const paint=canvasMap(1024,232,()=>{})
   paint.generateMipmaps=false
@@ -66,7 +67,7 @@ export function visor(scene){
   const material={transparent:true,depthTest:false,depthWrite:false}
   const strip=new T.Mesh(new T.PlaneGeometry(1.12,.254),new T.MeshBasicMaterial({...material,map:paint}))
   strip.position.set(0,-.62,-1.62)
-  strip.rotation.x=-.365
+  strip.rotation.x=subtitlePitch
   strip.renderOrder=8090
   const arrow=new T.Mesh(new T.ConeGeometry(.023,.07,4),new T.MeshBasicMaterial({...material,color:0xffc26b}))
   arrow.renderOrder=8091

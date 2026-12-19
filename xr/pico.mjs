@@ -50,6 +50,16 @@ export function installXR(T, renderer, scene, base, opts) {
   let lastView
   const rot = new T.Quaternion(), up = new T.Vector3(0,1,0)
   const pitchRot=new T.Quaternion(),rightAxis=vector().set(1,0,0)
+  const aimPitch=opts.aimPitch??0
+  const aimOffset=new T.Quaternion().setFromAxisAngle(rightAxis,aimPitch)
+  const aimPose={position:viewer,orientation:new T.Quaternion()}
+  // Keep the bottom row close to a level head pose, with the resting
+  // cursor in the gap just above it.
+  const panelPitch=aimPitch*.6
+  const restingY=1.25*Math.tan(aimPitch-panelPitch)
+  const panelOffset=new T.Quaternion().setFromAxisAngle(rightAxis,panelPitch)
+  const panelPose={orientation:new T.Quaternion()}
+  let flyingUntil=-Infinity,sealLatched=false,awaitingAim=false
   const palm = createPalmMenu(), focus = timer(), away = timer()
   const keys = new Map(), controllers=controllerMode()
   let controllerSelect=null
@@ -116,6 +126,7 @@ export function installXR(T, renderer, scene, base, opts) {
   const handDrive=pointFlight(T)
   function clearInput() {
     handDrive.reset()
+    flyingUntil=-Infinity;sealLatched=false
     keys.clear()
     state.x = state.y = state.drive = state.steer = state.thrust = 0
     state.action = state.pressed = state.grip = false
@@ -238,10 +249,10 @@ export function installXR(T, renderer, scene, base, opts) {
     const c=target.c
     c.clearRect(0,0,192,192)
     c.beginPath();c.arc(96,96,76,0,tau);c.strokeStyle=dark;c.lineWidth=18;c.stroke()
-    c.strokeStyle=light;c.lineWidth=5;c.stroke()
+    c.strokeStyle=light;c.lineWidth=target===cursor?11:5;c.stroke()
     c.beginPath();c.arc(96,96,76,-Math.PI/2,tau*k-Math.PI/2);c.strokeStyle=ink;c.lineWidth=14;c.stroke()
     if(target===cursor) {
-      c.beginPath();c.arc(96,96,14,0,tau);c.fillStyle=light;c.fill()
+      c.beginPath();c.arc(96,96,22,0,tau);c.fillStyle=light;c.fill()
       c.strokeStyle=dark;c.lineWidth=5;c.stroke()
     }
     target.map.needsUpdate=true
@@ -265,7 +276,6 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     chartMode=!!page?.chart
     sliderMode=page?.slider!=null
-    center.m.visible=!chartMode
     const key=String(page?.chart?.image.naturalWidth)+hit+state.source+(page?.object?.id??'')+(page?.range??'')+(page?.title??'')+(page?.hint??'')+buttons.map(b=>b.text).join()
     if(paintKey===key)return
     paintKey=key
@@ -283,7 +293,7 @@ export function installXR(T, renderer, scene, base, opts) {
     if(page?.choice){
       text(page.title,pw/2,102,62,light,1310)
       const control=state.source==='controller'
-      text(control?'指向选项，按扳机确认':'注视选项一秒，或捏合确认',pw/2,171,34,ink,1320)
+      text(control?'指向选项，按扳机确认':'用视野下方的圆点对准选项，停留一秒或捏合确认',pw/2,171,34,ink,1320)
       for(const [i,b] of choices.entries()){
         const x=b.x+b.w/2,on=hit===b.id
         box(b.x,b.y,b.w,b.h,38,on?'#123f50':'#0b2438',on?light:'#2e7885')
@@ -390,9 +400,15 @@ export function installXR(T, renderer, scene, base, opts) {
     ray.set(0,0,-1).applyQuaternion(pose.orientation).applyQuaternion(inverse)
     if(ray.z>=-.001 || local.z<=0) return -2
     point.copy(local).addScaledVector(ray,-local.z/ray.z)
-    if(target===seal) return point.lengthSq()<.0225 ? 6 : -2
+    if(target===seal) return point.lengthSq()<.098**2 ? 6 : -2
     const x=(point.x/width+.5)*pw, y=(.5-point.y/height)*ph
     if(x<0 || y<0 || x>pw || y>ph)return -2
+    // A newly opened panel can sit under the reticle. Let the user
+    // move off the landing spot before any automatic dwell can begin.
+    if(awaitingAim){
+      if(Math.hypot(point.x,point.y-restingY)<.052)return -1
+      awaitingAim=false
+    }
     if(opts.choosing?.())return choices.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)?.id??-1
     if(sliderMode&&(dragging||y>=106&&y<=228)){
       state.fraction=Math.max(0,Math.min(1,(x-trackX)/trackWidth))
@@ -418,11 +434,17 @@ export function installXR(T, renderer, scene, base, opts) {
     focus(null,0);away(null,0)
     current=-1
   }
-  function open(pose) {
+  function placePanel(pose,controller){
+    awaitingAim=!controller
+    panelPose.orientation.copy(pose.orientation)
+    if(!controller)panelPose.orientation.multiply(panelOffset)
+    place(panel,panelPose,0,0,-1.25)
+  }
+  function open(pose,controller=state.source==='controller') {
     close()
     state.menu=true
     opts.menuOpen?.()
-    place(panel,pose,0,0,-1.25)
+    placePanel(pose,controller)
     opts.release?.()
   }
   function begin(now,frame=renderer.xr.getFrame()) {
@@ -457,7 +479,8 @@ export function installXR(T, renderer, scene, base, opts) {
     let hands={},gaze,right=false,left=false,menu=false,trigger=false,inspect=false,grip=false
     let quick=false,sx=0,sy=0,spin=0,lift=0
     const choosing=opts.choosing?.()
-    if(choosing&&!state.menu){open(view);paint(-1)}
+    if(choosing&&!state.menu){open(view,!!pointer);paint(-1)}
+    else if(changed&&state.menu)placePanel(view,!!pointer)
     const target=state.menu?panel:seal
     if(pointer){
       trigger=!!pointer.buttons[0]?.pressed||selected
@@ -489,9 +512,12 @@ export function installXR(T, renderer, scene, base, opts) {
     const hand=canFly&&handDrive.sample(now,frame,reference,sources,viewer)
     // An outstretched open hand can face up too. Let the pilot complete
     // the pointing exercise before starting a palm-menu countdown.
-    const practising=hand&&opts.practising?.()
+    const practising=handDrive.pointing&&opts.practising?.()
+    // Once thrust is engaged neither the steering hand nor a raised boost
+    // hand can start menu dwell. Allow brief tracking gaps and release.
+    const flyingHands=!pointer&&now<flyingUntil
     // A pinching hand can still have an upward-facing wrist and extended index.
-    if(left||right||practising)palm.reset()
+    if(left||right||practising||flyingHands||hand?.boost)palm.reset()
     else if(!pointer)hands=palm.sample(now,frame,reference,sources,view)
     const down=left||right||inspect||trigger||click, edge=down&&!previous
     const primaryEdge=(left||inspect)&&!state.primaryHeld
@@ -500,19 +526,30 @@ export function installXR(T, renderer, scene, base, opts) {
     if(!down&&!grip&&!sx&&!sy)blocked=false
     const menuPress=menu&&!menuKey
     menuKey=menu
-    const pose=pointer?.ray||transient||gaze||view
+    // Keep the rendered reticle, seal, labels and buttons on one ray.
+    // Controller and explicit selection rays already carry a physical aim.
+    const sight=gaze||view
+    aimPose.position=sight.position
+    aimPose.orientation.copy(sight.orientation).multiply(aimOffset)
+    const pose=pointer?.ray||transient||aimPose
     state.source=pointer?'controller':transient?'select':gaze?'gaze':'head'
     if(!down)dragging=false
-    const h=(pointer||practising)&&!state.menu?-2:hit(target,pose)
+    const onSeal=!state.menu&&!pointer&&hit(seal,pose)>=0
+    if(!state.menu&&!onSeal&&!transient&&!pointer)sealLatched=false
+    const allowSeal=onSeal&&!sealLatched&&!flyingHands&&!handDrive.pointing&&!hands.anchor&&!down
+    const h=state.menu?hit(panel,pose):allowSeal?6:-2
     const inside=h!==-2
     const confirm=(edge||click)&&(!blocked||changed&&!!pointer)
     transient=null;click=false
     const tick=focus(!pointer&&h>=0?state.source+h:null,now,confirm)
-    if(choosing&&(menuPress||hands.open))open(view)
+    if(choosing&&(menuPress||hands.open))open(view,!!pointer)
     else if(menuPress&&!choosing){if(state.menu)close();else open(view)}
     else if(!state.menu){
       if(hands.open)open(view)
-      else if(tick.fire)open(pose)
+      else if(tick.fire){
+        sealLatched=true
+        open(gaze||view)
+      }
     }else if(!choosing&&away(inside?null:'away',now).fire)close()
     else if(dragging&&h===1)buttons[1].run()
     else if(h>=0&&(pointer?confirm:tick.fire)){
@@ -529,14 +566,14 @@ export function installXR(T, renderer, scene, base, opts) {
     panel.visible=state.menu
     rim.scale.setScalar(1+.05*Math.sin(now*.003))
     badge.m.position.z=.031+.006*Math.sin(now*.003)
-    center.m.visible=state.menu
     if(state.menu) {
       paint(current)
       place(center.m,view,0,0,-1.16)
       center.m.rotateZ(.14*Math.sin(now*.004))
       center.m.scale.setScalar(1+.10*Math.sin(now*.005)+(now-activatedAt<230?.20:0))
     }
-    state.trackingLabel=!state.menu&&!inside&&!hands.anchor&&!menuPress
+    center.m.visible=state.menu&&!!pointer&&!chartMode
+    state.trackingLabel=!state.menu&&!onSeal&&!hands.anchor&&!menuPress
     laser.visible=!!pointer
     pointerOrigin.copy(pose.position)
     pointerDir.set(0,0,-1).applyQuaternion(pose.orientation)
@@ -552,7 +589,7 @@ export function installXR(T, renderer, scene, base, opts) {
       ring.m.position.copy(hands.anchor);ring.m.position.y+=.055
       ring.m.quaternion.copy(view.orientation);progress(ring,hands.progress)
     }
-    const free=!state.menu&&!blocked&&!inside&&!hands.anchor&&!menuPress
+    const free=!state.menu&&!blocked&&!inside&&!hands.anchor&&!hands.held&&!menuPress
     state.quick=free&&quick&&!quickHeld
     quickHeld=quick
     const response=x=>Math.sign(x)*Math.pow(Math.max(0,(Math.abs(x)-.18)/.82),1.45)
@@ -580,9 +617,13 @@ export function installXR(T, renderer, scene, base, opts) {
     state.aim=Math.atan2(forward.x,-forward.z)-state.turn
     state.aim=Math.atan2(Math.sin(state.aim),Math.cos(state.aim))
     state.elevation=forward.y
-    state.action=free&&(left||inspect||state.source==='select')
-    state.pressed=!trigger&&free&&(primaryEdge||state.source==='select')
-    if(free&&hand)state.rayDirection.copy(hand.direction).applyQuaternion(rot)
+    state.action=free&&!flyingHands&&(left||inspect||state.source==='select')
+    state.pressed=!trigger&&free&&!onSeal&&!flyingHands&&(primaryEdge||state.source==='select')
+    if(hands.held)handDrive.reset()
+    if(free&&hand){
+      flyingUntil=now+320
+      state.rayDirection.copy(hand.direction).applyQuaternion(rot)
+    }
     state.grip=free&&(grip||!!hand?.boost)
     state.stickFlight=free&&!!pointer&&!trigger
     state.steer=free&&!trigger?sx:0

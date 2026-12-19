@@ -76,6 +76,7 @@ async function checkStereo(){
   }
   if(process.env.HANDS){
     await choose(false,true)
+    await page.screenshot({path:'/tmp/xr-pointing.jpg'})
     await page.evaluate(()=>{
       const joint=(x,z)=>({x,y:-.46,z:z-.17})
       const hand=new Map(Object.entries({
@@ -87,17 +88,30 @@ async function checkStereo(){
       window.session.inputSources=[{handedness:'right',hand}]
     })
     await page.waitForFunction(()=>window.captions.some(s=>s.includes('抬起左手')))
-    await page.evaluate(()=>window.session.inputSources.push({handedness:'left',hand:window.session.inputSources[0].hand}))
+    // Keep flying as the arm drops and the index points vertically down.
+    await page.evaluate(()=>{
+      const hand=window.session.inputSources[0].hand
+      for(const p of hand.values())p.y=-.69
+      hand.set('index-finger-phalanx-intermediate',{x:.19,y:-.726,z:-.48})
+      hand.set('index-finger-tip',{x:.19,y:-.77,z:-.48})
+    })
+    await page.waitForTimeout(1250)
+    assert(!await page.evaluate(()=>window.titles.includes('飞行教学')))
+    await page.evaluate(()=>window.session.inputSources.push({handedness:'left',hand:new Map([['wrist',{x:-.17,y:-.28,z:-.34}]])}))
     await page.waitForFunction(()=>window.captions.some(s=>s.includes('摊开手掌')))
     await page.evaluate(()=>{
       const hand=window.session.inputSources[0].hand
       window.session.inputSources.splice(1)
       for(const p of hand.values())p.y=-.29
+      hand.delete('index-finger-phalanx-intermediate')
+      hand.get('index-finger-tip').z=-.56
     })
     await page.waitForFunction(()=>window.titles.includes('教学完成'))
+    await page.waitForTimeout(1250)
+    await page.screenshot({path:'/tmp/xr-palm.jpg'})
     await page.evaluate(()=>window.session.end())
     assert.deepEqual(errors,[])
-    console.log('Gaze choice, pointing, two hands and palm menu passed')
+    console.log('Gaze choice, pointing, vertical descent, two hands and palm menu passed')
     return
   }
   if(process.env.AUTO){

@@ -5,7 +5,7 @@ import {sites,lunarSurface,lunarPoint,signpost} from './lunar.js'
 import {clock,multiplier,stops} from './orbits.js'
 import * as T from 'three'
 import {catalog,byId,V,AU,LY,C,categories,distance} from './universe.js'
-import {itinerary,guidebook,speedText,bearing,visor,phase} from './navigation.js'
+import {itinerary,guidebook,speedText,bearing,visor,subtitlePitch,phase} from './navigation.js'
 import {Flight,solid} from './flight.js'
 import {createWorld} from './worlds.js'
 import {canvasMap} from './models.js'
@@ -363,7 +363,7 @@ function info(b){
 }
 function guide(){
   if(!language.startsWith('zh')){
-    open('<small>STARFLIGHT</small><h2>操作指南</h2><h3>自动漫游</h3><p>R · 继续漫游　 M · 星图导航　 V · 切换视角　 F · FPS</p><h3>自由飞行</h3><p>W A S D · 飞行　 Q E · 升降　 Shift · 加速　 Space · 中止航行</p><h3>手柄</h3><p>按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看</p><h3>手势</h3><p>翻掌一秒开星图 · 抬右手指向飞行 · 双手抬起加速 · 左捏选取</p><button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank">查看影像与软件来源</a></p>')
+    open('<small>STARFLIGHT</small><h2>操作指南</h2><h3>自动漫游</h3><p>R · 继续漫游　 M · 星图导航　 V · 切换视角　 F · FPS</p><h3>自由飞行</h3><p>W A S D · 飞行　 Q E · 升降　 Shift · 加速　 Space · 中止航行</p><h3>手柄</h3><p>按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看</p><h3>手势</h3><p>悬停后翻掌一秒开星图 · 食指向下可下降 · 双手抬起加速 · 左捏选取</p><button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank">查看影像与软件来源</a></p>')
     $('home').onclick=()=>goto(byId.station)
     return
   }
@@ -638,7 +638,7 @@ function promptForLesson(){
   }
   const control=xr.source==='controller'
   const hint=control?['指向前方，按住扳机飞行。松开悬停。','按住扳机飞行，同时握住侧键加速。','松开扳机，按 A 或 X 打开控制面板。']:
-    ['右手向前伸，掌心朝下，食指指向前方。放下手悬停。','右手继续指向前方，同时抬起左手加速。','放下右手，摊开手掌朝上保持一秒，打开控制面板。']
+    ['伸直右手食指，指哪飞哪。向下指可下降，收起食指悬停。','右手保持指向，同时抬起左手加速。','先悬停，再在胸前摊开手掌，掌心向上保持一秒打开面板。']
   return {title:'飞行教学  '+(lesson+1)+' / 3',hint:hint[lesson],progress:lesson<2?heldFor/lessonHold:null}
 }
 function menu(){
@@ -649,7 +649,7 @@ function menu(){
   const here=at.id==='tri'?[['展开 / 收回',leave(()=>feature(at))],jump('outside')]:at.id==='voyager'?
     [['近看唱片',leave(()=>feature(at))],['模拟通信',()=>ping()],jump('pale')]:detailKeys(at).map(jump)
   const control=xr.source==='controller'
-  const help=control?'按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看':'翻掌一秒开星图 · 抬右手指向飞行 · 双手抬起加速 · 左捏选取'
+  const help=control?'按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看':'悬停后翻掌一秒开星图 · 食指向下可下降 · 双手抬起加速 · 左捏选取'
   const view=(title,hint,actions,article=false)=>{
     const object=article?b:surface?.site||at
     return {title,hint,actions:pad(actions),article,object,color:color(object.coords?byId.moon:object),range:object.coords||distance(object.d)}
@@ -715,11 +715,11 @@ function menu(){
 }
 const gloves=createGloves()
 const xr=installXR(T,renderer,scene,camera,{
-  entryParent:document.querySelector('header'),practising:()=>lesson===0||lesson===1,
+  aimPitch:subtitlePitch,entryParent:document.querySelector('header'),practising:()=>lesson===0||lesson===1,
   title:'星海漫游',atlas:true,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'抬右手指向飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
-  choosing:()=>choosing,guided:()=>tour>=0&&exhibit?.mode!=='horizon',page:menu,feedback:()=>music?.cue('click'),
+  choosing:()=>choosing,guided:()=>lesson===2||tour>=0&&exhibit?.mode!=='horizon',page:menu,feedback:()=>music?.cue('click'),
   menuOpen:()=>{
     page=lesson===2?'graduated':lesson>=0?'practice':'main'
     if(lesson===2)lesson=-1
@@ -799,7 +799,7 @@ function markers(){
       if(catalog.some(o=>o!==b&&solid(o)&&o.obj?.visible&&o.d<b.d&&
           o.delta.dot(dir)>o.d*Math.sqrt(Math.max(0,1-(o.angularRadius??o.r/o.d)**2))))continue
       if(xr.active){
-        if(b!==selected&&b!==at&&dir.dot(xr.look)<.98)continue
+        if(b!==selected&&b!==at&&dir.dot(xr.rayDirection)<.98)continue
         if(b===at)dir.y+=.37
         dir.normalize()
         if(xr.menu||dir.dot(xr.look)<(b.wasShown?.28:.37))continue
@@ -883,7 +883,7 @@ function frame(ms,frame){
     if(tour>=0&&exhibit?.mode!=='horizon'&&xr.source!=='controller')motion.setScalar(0)
     practice(dt)
     if(lesson>=0){
-      if(xr.pressed)xr.openMenu()
+      if(xr.pressed&&xr.source==='controller')xr.openMenu()
       if(lesson===2||xr.menu)motion.setScalar(0)
       else motion.multiplyScalar(.16)
     }else if(xr.quick||xr.pressed&&xr.source!=='controller'&&interrupted&&!aimed){
