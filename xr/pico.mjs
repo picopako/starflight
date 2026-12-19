@@ -1,3 +1,4 @@
+import {pointFlight} from './point-flight.mjs'
 import {t as translate} from '../locales.js'
 // All poses and interaction targets below use metres in XR's local reference space.
 import { controllerMode, isController } from './controller.mjs'
@@ -112,7 +113,9 @@ export function installXR(T, renderer, scene, base, opts) {
       if (ok) document.body.append(entry)
     }).catch(()=>{})
   }
+  const handDrive=pointFlight(T)
   function clearInput() {
+    handDrive.reset()
     keys.clear()
     state.x = state.y = state.drive = state.steer = state.thrust = 0
     state.action = state.pressed = state.grip = false
@@ -298,7 +301,7 @@ export function installXR(T, renderer, scene, base, opts) {
         line+=ch
       }
       c.fillText(line,70,y)
-      text(state.source==='controller'?'扳机确认   ·   A / X 导航':'翻掌导航   ·   右捏推进',290,828,30,ink,452)
+      text(state.source==='controller'?'扳机确认   ·   A / X 导航':'翻掌导航   ·   抬右手推进',290,828,30,ink,452)
     }
     if(page?.chart){
       const {image,sites,point}=page.chart
@@ -531,10 +534,14 @@ export function installXR(T, renderer, scene, base, opts) {
     state.elevation=forward.y
     state.action=free&&(left||inspect||state.source==='select')
     state.pressed=!trigger&&free&&(primaryEdge||state.source==='select')
-    state.grip=free&&grip
+    const canFly=free&&!pointer&&!right&&!left&&!opts.guided?.()&&state.source!=='select'
+    if(!canFly)handDrive.reset()
+    const hand=canFly&&handDrive.sample(now,frame,reference,sources,viewer)
+    if(hand)state.rayDirection.copy(hand.direction).applyQuaternion(rot)
+    state.grip=free&&(grip||!!hand?.boost)
     state.stickFlight=free&&!!pointer&&!trigger
     state.steer=free&&!trigger?sx:0
-    state.thrust=free?(trigger?1:right?.65:sy):0
+    state.thrust=free?(trigger||hand?1:sy):0
     const c=Math.cos(state.aim),s=Math.sin(state.aim)
     state.x=state.steer*c+state.thrust*s
     state.y=state.thrust*c-state.steer*s

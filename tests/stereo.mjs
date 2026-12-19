@@ -2,7 +2,8 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome',headless:true})
-try{
+try{await checkStereo()}finally{await browser.close()}
+async function checkStereo(){
   const page=await browser.newPage({viewport:{width:1440,height:720},locale:'zh-CN'})
   const errors=[]
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
@@ -29,7 +30,7 @@ try{
       if(this.canvas.width===1712&&args[1]===61)window.titles.push(text)
       return fill.call(this,text,...args)
     }
-    const frame={getViewerPose:()=>({views,transform:pose(0)}),getPose:()=>({transform:window.handRay||pose(0)})}
+    const frame={getJointPose:position=>({transform:{position}}),getViewerPose:()=>({views,transform:pose(0)}),getPose:()=>({transform:window.handRay||pose(0)})}
     Object.defineProperty(navigator,'xr',{value:{isSessionSupported:async()=>true,requestSession:async()=>{
       const session=Object.assign(new EventTarget(),{
         visibilityState:'visible',renderState:{},inputSources:[pad],supportedFrameRates:[72,90],
@@ -52,6 +53,31 @@ try{
     }}})
   },!!process.env.BENCH)
   await page.goto(process.env.URL||'http://localhost:5286/')
+  if(process.env.RECORD){
+    await page.click('#tour');await page.click('#legs');await page.click('[data-leg="20"]')
+    await page.waitForSelector('#caption:text("唱片封套")',{timeout:60000})
+    await page.click('.pico-enter')
+    await page.evaluate(()=>{
+      const joint=(x,z)=>({x,y:-.28,z})
+      const hand=new Map(Object.entries({
+        wrist:joint(.16,-.23),'middle-finger-phalanx-proximal':joint(.16,-.31),
+        'index-finger-phalanx-proximal':joint(.13,-.31),'index-finger-tip':joint(.13,-.39),
+        'thumb-tip':joint(.13,-.39)
+      }))
+      window.session.inputSources=[{handedness:'right',hand}]
+    })
+    await page.waitForTimeout(600)
+    await page.evaluate(()=>window.session.inputSources[0].hand.get('thumb-tip').x=.05)
+    await page.waitForTimeout(600)
+    await page.evaluate(()=>window.session.inputSources=[])
+    await page.waitForTimeout(150)
+    assert(await page.evaluate(()=>!document.querySelector('#journey').hidden&&window.captions.some(t=>t.includes('金唱片'))))
+    await page.screenshot({path:'/tmp/stereo-record.jpg'})
+    await page.evaluate(()=>window.session.end())
+    assert.deepEqual(errors,[])
+    console.log('Stereo record close-up passed')
+    return
+  }
   await page.click('.pico-enter')
   await page.waitForTimeout(1300)
   assert.equal(await page.evaluate(()=>window.rate),90)
@@ -179,4 +205,4 @@ try{
   await page.waitForSelector('#hud:not([hidden])',{timeout:2000})
   assert.deepEqual(errors,[])
   console.log('Stereo render, 90 Hz request, controller menu and desktop return passed')
-}finally{await browser.close()}
+}

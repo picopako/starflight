@@ -1,3 +1,4 @@
+import {Euler,Quaternion} from 'three'
 import {sites} from './lunar.js'
 import {V,byId,orbitScale} from './universe.js'
 export const clock={rate:1,time:0}
@@ -36,7 +37,7 @@ const stars=[V(-.88,.24,-.15),V(.76,-.35,.29),V(.21,.61,-.06)]
 const velocities=[V(-.12,-.62,.04),V(.43,.43,-.11),V(-.82,.32,.14)]
 const masses=[1,.81,.48],pull=V()
 function threeSuns(dt){
-  const n=Math.ceil(dt*30),h=dt*.46/(n||1)
+  const n=Math.ceil(dt*49),h=dt*.83/(n||1)
   for(let step=0;step<n;step++){
     for(let i=0;i<3;i++){
       velocities[i].addScaledVector(stars[i],-.32*h)
@@ -69,6 +70,9 @@ export function advance(dt){
   byId.tri.p.copy(byId.tris.p).add(lab)
   threeSuns(dt*clock.rate)
 }
+// The collar, tunnel, cabin, pilot bounds and flight path share one rigid frame.
+export const stationFrame=new Quaternion().setFromEuler(new Euler(.40,-.51,.3,'ZYX'))
+export const stationAxis=V(0,0,1).applyQuaternion(stationFrame)
 export const stops={
  landing:['月面着陆','moon'],
  orbit:['返回月轨','moon'],
@@ -77,7 +81,7 @@ export const stops={
  storm:['大红斑风暴','jupiter',()=>V(0,0,byId.jupiter.r*1.32)],
  typhoon:['台风与雷暴','earth',()=>V(0,0,byId.earth.r*1.36)],
  aurora:['极地极光','earth',()=>V(0,0,byId.earth.r*1.44)],
- cabin:['进入天和核心舱','station',()=>V(0,0,.003)],
+ cabin:['进入天和核心舱','station',()=>stationAxis.clone().multiplyScalar(.003)],
  system:['俯瞰太阳系','sun',()=>V(0,7.5,3.6).multiplyScalar(orbitScale)],
  earthMoon:['地月公转','earth',()=>V(0,89500,24000)],
  rings:['穿入土星环','saturn',()=>V(0,-Math.sin(.331),Math.cos(.331)).multiplyScalar(1.58*byId.saturn.r).applyAxisAngle(V(0,0,1),.2)],

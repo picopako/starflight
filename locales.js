@@ -89,6 +89,8 @@ table(`
 继续|Resume|Continuar|Reprendre|Weiter|再開|계속
 完成|Finish|Finalizar|Terminer|Beenden|完了|완료
 下一站|Next|Siguiente|Étape suivante|Weiter|次の地点|다음 지점
+翻掌打开控制面，选择继续或自由飞行|Palm up for the menu. Choose Resume or Free flight.|Palma arriba. Elige Continuar o Vuelo libre.|Levez la paume. Choisissez Continuer ou Vol libre.|Handfläche hoch. Weiter oder Freiflug wählen.|手のひらを上にして再開か自由飛行を選択。|손바닥을 위로 올려 계속 또는 자유 비행을 선택하세요.
+确认退出漫游？|Leave the tour?|¿Salir del recorrido?|Quitter la visite ?|Tour verlassen?|ツアーを終了しますか？|여행을 종료할까요?
 自由飞行|Free flight|Vuelo libre|Vol libre|Freiflug|自由飛行|자유 비행
 重游本站|Replay stop|Repetir|Revoir|Erneut besuchen|再訪|다시 보기
 上一页|Previous|Anterior|Précédent|Zurück|前へ|이전
@@ -158,7 +160,7 @@ table(`
 静海 · 阿波罗 11 号|Apollo 11|Apolo 11|Apollo 11|Apollo 11|アポロ11号|아폴로 11호
 雨海 · 玉兔号|Yutu rover|Róver Yutu|Rover Yutu|Yutu-Rover|月面車「玉兎」|위투 탐사차
 按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看|Left stick moves, right turns. Click to pause or resume. Trigger flies or selects. A/X menu, B/Y info.|Izquierdo mueve, derecho gira. Pulsa para pausar o seguir. Gatillo para volar o elegir. A/X menú, B/Y info.|Gauche pour avancer, droite pour tourner. Appui pour pause ou reprise. Gâchette pour voler ou choisir.|Links bewegen, rechts drehen. Stick drücken für Pause oder Fortsetzung. Abzug zum Fliegen oder Wählen.|左で移動、右で旋回。押し込みで一時停止・再開。トリガーで飛行・決定。A/X メニュー、B/Y 詳細。|왼쪽 이동, 오른쪽 회전. 스틱 클릭으로 일시 정지 및 재개. 트리거로 비행 및 선택. A/X 메뉴, B/Y 정보.
-翻掌一秒开星图 · 右捏飞行 · 左捏选取 · 注视按钮一秒确认|Palm up 1 s for menu. Pinch right to fly, left to select. Gaze 1 s to confirm.|Palma arriba 1 s. Pellizca con la derecha para volar, izquierda para elegir.|Paume vers le haut 1 s. Pincez à droite pour voler, à gauche pour choisir.|Handfläche 1 s nach oben. Rechts kneifen zum Fliegen, links zum Wählen.|手のひらを上に1秒。右手でつまんで飛行、左手で選択。1秒注視で決定。|손바닥을 1초간 위로. 오른손을 오므려 비행, 왼손으로 선택. 1초 응시로 확인.
+翻掌一秒开星图 · 抬右手指向飞行 · 双手抬起加速 · 左捏选取|Palm up 1 s for map. Point right index to fly. Raise both to boost. Left pinch selects.|Palma arriba 1 s. Apunta con el índice derecho. Ambas manos aceleran. Pinza izquierda elige.|Paume levée 1 s. Visez de l’index droit. Levez les deux mains pour accélérer. Pince gauche pour choisir.|Handfläche hoch 1 s. Rechts zeigen zum Fliegen. Beide Hände hoch zum Beschleunigen. Links kneifen zur Auswahl.|手のひらを上に1秒で地図。右の人差し指で飛行、両手を上げて加速。左ピンチで選択。|손바닥을 위로 1초. 오른손 검지로 비행, 두 손을 들면 가속, 왼손 집기로 선택.
 任选一站出发。途中按 A / X 或翻掌可暂停、换站。直接推进可中断，进度保存在本机。|Start anywhere. Use A/X or turn your palm up for tour controls. Thrust to interrupt, click a stick to resume.|Elige una parada. A/X o palma arriba abre el menú. Pulsa el stick para continuar.|Choisissez une étape. A/X ou paume en haut pour le menu. Appui sur le stick pour reprendre.|Station wählen. A/X oder Handfläche nach oben für das Menü. Stick drücken zum Fortsetzen.|好きな地点を選択。A/Xか手のひらを上にしてメニュー。移動で中断、スティック押込で再開。|원하는 지점에서 시작하세요. A/X 또는 손바닥으로 메뉴를 열고 스틱을 눌러 재개합니다.
 按住扳机或捏合拖动滑杆，减号和加号微调。自动航行时锁定轨道，抵达后恢复。|Drag with trigger or pinch. Use −/+ to fine-tune. Orbits pause in transit.|Arrastra con el gatillo o los dedos. Ajusta con −/+.|Glissez avec la gâchette ou pincez. Affinez avec −/+.|Abzug halten oder kneifen und ziehen. Mit −/+ fein einstellen.|トリガーかピンチでドラッグ。−/+ で微調整。移動中は公転停止。|트리거나 손가락으로 끌고 −/+로 조정하세요. 이동 중에는 공전이 멈춥니다.
 扳机确认|Trigger to select|Gatillo para elegir|Gâchette pour choisir|Abzug zur Auswahl|トリガーで決定|트리거로 선택
@@ -283,7 +285,7 @@ table(`
 连接中…|Connecting…|Conectando…|Connexion…|Verbinde…|接続中…|연결 중…
 重试全空间|Retry VR|Reintentar RV|Relancer la RV|VR erneut starten|VRを再試行|VR 재시도
 左捏选取|Pinch left to select|Pellizco izq. para elegir|Pince gauche pour choisir|Links zum Auswählen kneifen|左ピンチで選択|왼손 집기로 선택
-右捏飞行|Pinch right to fly|Pellizco der. para volar|Pince droite pour voler|Rechts zum Fliegen kneifen|右ピンチで飛行|오른손 집기로 비행
+抬右手指向飞行|Point right to fly|Apunta con la derecha|Pointez à droite|Rechts zeigen|右手で指して飛行|오른손으로 가리켜 비행
 翻掌导航|Palm up for map|Palma arriba|Paume levée|Handfläche hoch|手のひらで地図|손바닥으로 지도
 扳机前进|Trigger flies|Gatillo para volar|Gâchette pour voler|Abzug zum Fliegen|トリガーで前進|트리거로 전진
 查看|Info|Información|Infos|Info|詳細|정보
@@ -303,7 +305,7 @@ table(`
 选择任务自动飞往着陆点，或用「自由选址」在月面任意位置着陆。|Pick a mission or choose your own landing site.|Elige una misión o tu propio lugar de alunizaje.|Choisissez une mission ou votre propre site.|Wähle eine Mission oder einen eigenen Landeplatz.|ミッションか着陸地点を選択。|임무 또는 착륙 지점을 고르세요.
 先在月图上选点，再按「在此着陆」。发光圆点标出历史任务位置。|Pick a point, then confirm. Dots mark past missions.|Elige un punto y confirma. Los puntos indican misiones anteriores.|Choisissez un point et confirmez. Les points indiquent les missions passées.|Punkt wählen und bestätigen. Leuchtpunkte zeigen Missionen.|地点を選んで着陸。光点は過去の着陸地点です。|지점을 고르고 확인하세요. 빛나는 점은 과거 착륙지입니다.
 扳机确认   ·   A / X 导航|Trigger selects · A/X map|Gatillo · A/X mapa|Gâchette · A/X carte|Abzug · A/X Karte|トリガー決定 · A/X 地図|트리거 확인 · A/X 지도
-翻掌导航   ·   右捏推进|Palm up · Pinch right to fly|Palma arriba · Pinza derecha|Paume levée · Pince droite|Handfläche hoch · Rechts kneifen|手のひらで地図 · 右ピンチで前進|손바닥 지도 · 오른손 전진
+翻掌导航   ·   抬右手推进|Palm up · Point to fly|Palma arriba · Apunta|Paume levée · Visez|Hand hoch · Zeigen|手のひら · 指差し飛行|손바닥 지도 · 검지 비행
 选择「飞往目标」启航   ·   从星图选择其他目的地|Select a flight or return to the map|Elige un vuelo o vuelve al mapa|Choisissez un vol ou revenez à la carte|Flug wählen oder zur Karte zurückkehren|出発するか地図に戻る|출발하거나 지도로 돌아가기
 高度|Altitude|Altitud|Altitude|Höhe|高度|고도
 跟飞|Escort|Escolta|Suivi|Begleitflug|追従|동행

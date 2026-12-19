@@ -24,7 +24,8 @@ Object.defineProperty(navigator,'xr',{value:{isSessionSupported:async()=>true,re
 }}})
 const r={xr:{setReferenceSpaceType(){},setFramebufferScaleFactor(){},async setSession(){},getReferenceSpace:()=>ref},getRenderTarget(){return null},render(){renders++}}
 const scene=new T.Scene(),base=new T.PerspectiveCamera()
-const v=installXR(T,r,scene,base,{title:'戏台',hint:'手势',icon:'M-30 30 L0 -20 L30 30 Z',colors:['#221607','#f9dd98','#fff8e8'],actions:[['第一景',()=>hits++],['第二景',()=>{}],['第三景',()=>{}]]})
+let guided=false
+const v=installXR(T,r,scene,base,{guided:()=>guided,title:'戏台',hint:'手势',icon:'M-30 30 L0 -20 L30 30 Z',colors:['#221607','#f9dd98','#fff8e8'],actions:[['第一景',()=>hits++],['第二景',()=>{}],['第三景',()=>{}]]})
 const start=async()=>{await new Promise(resolve=>setTimeout(resolve,0));await document.querySelector('.pico-enter').onclick({stopPropagation(){}})}
 await start()
 const origin=new T.Vector3(),front=new T.Vector3(0,0,-1)
@@ -150,10 +151,20 @@ head=center;target=center
 hold(100)
 thumb.x=.04
 tick(16)
-assert(v.thrust>0&&!v.pressed,'right pinch flies without confirming')
+assert(!v.thrust&&!v.pressed,'right pinch never flies')
 thumb.x=.09
 tick(16)
 assert(v.thrust===0,'release stops flying')
+const lifted=hand('right'),boost=hand('left')
+lifted.hand.get('pinky-finger-phalanx-proximal').x=.105
+lifted.hand.get('index-finger-tip').x=.075
+boost.hand.get('pinky-finger-phalanx-proximal').x=-.105
+session.inputSources=[lifted,boost]
+guided=true;hold(500);assert(!v.thrust,'hands cannot interrupt guided tour')
+guided=false;session.inputSources=[lifted];hold(150);assert(!v.thrust,'transient gesture ignored')
+hold(100);assert(v.thrust&&!v.grip&&v.rayDirection.x>.4,'raised index steers independently of gaze')
+session.inputSources.push(boost);hold(230);assert(v.grip&&v.thrust,'raised hands boost')
+session.inputSources=[boost];tick(12);assert(!v.thrust&&!v.grip,'lowering right stops immediately')
 const leftInput=hand('left')
 session.inputSources=[leftInput]
 tick(16)

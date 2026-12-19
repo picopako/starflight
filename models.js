@@ -81,7 +81,10 @@ export function station(){
       box(silver,l,.035,.045,x,r*Math.cos(a),r*Math.sin(a),a)
     }
   }
-  barrel(0,1.74,4)
+  // Open-ended pressure shell. Solid cylinder end caps would close the aisle.
+  const shell=(m,r,l,z)=>put(new T.CylinderGeometry(r,r,l,56,1,true),m,0,0,z,half)
+  shell(white,2.12,17.5,-3.06)
+  for(const d of [-1,1])barrel(d*2.01,1.56,.44)
   for(const sign of [-1,1]){
     barrel(sign*6.25,1.63,8)
     barrel(sign*11.12,1.36,1.8,gold)
@@ -111,29 +114,38 @@ export function station(){
     ball(white,.84,.22,.84,sign*9,3.24,0,.61)
   }
   for(const [z,r,l,m] of [[-5.6,1.6,8,white],[-11,2.07,5.4,white],[-14.2,1.55,1.3,gold],[-17,1.1,4,silver],[2.5,1,2,gold],[4.4,1.26,2.3,white],[6.7,1.05,2.5,dark],[8.4,.98,1,white]]){
-    cyl(m,r,l,0,0,z,half)
-    for(let d of [-.47,-.39,.4,.47])cyl(silver,r+.07,.105,0,0,z+l*d,half)
+    if(z<-12)cyl(m,r,l,0,0,z,half)
+    else if(z>5.6)shell(m,r,l,z)
+    for(let d of [-.47,-.39,.4,.47])shell(silver,z<5.6&&z>-12?2.16:r+.07,.105,z+l*d)
   }
   for(const sign of [-1,1]){
     for(const z of [-17,4.5]){
-      box(silver,7,.09,.12,sign*3.8,0,z)
+      box(silver,5.4,.09,.12,sign*4.6,0,z)
       box(cells,4.6,1.77,.05,sign*4.2,0,z,.5)
     }
     for(let k=0;k<2;k++)box(cells,4.3,.08,3.56,sign*(4.6+k*4.46),0,-11)
-    cyl(silver,.22,12,sign*6,0,-11,0,0,half)
-    rod(white,.15,[0,1,-4],[sign*3,3,-6])
+    cyl(silver,.22,8,sign*8,0,-11,0,0,half)
+    rod(white,.15,[sign*1.58,1.48,-4],[sign*3,3,-6])
     rod(white,.15,[sign*3,3,-6],[sign*7,2,-7])
   }
   // Front docking collar and illuminated approach marks.
   for(let i=0;i<3;i++)put(new T.TorusGeometry(.91+i*.133,.058,8,48),i===1?lamps:silver,0,0,9.02)
-  cyl(dark,.91,.09,0,0,8.96,half)
+  put(new T.RingGeometry(.855,1.18,64),silver,0,0,9.01)
+  put(new T.RingGeometry(.87,2.12,64),white,0,0,5.697)
+  const lining=new T.MeshStandardMaterial({color:0x72829c,side:T.BackSide})
+  shell(lining,.875,3.38,7.335)
+  for(let j=0;j<7;j++){
+    put(new T.TorusGeometry(.852,.024,8,64),j%3?dark:lamps,0,0,8.89-j*.49)
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    box(i%2?basic(0xd3f6ff):silver,.033,.048,3.22,.836*Math.cos(a),.836*Math.sin(a),7.33,0,0,a)
+  }
   for(let i=0;i<4;i++){
     const a=i*half
     box(lamps,.44,.09,.06,1.48*Math.cos(a),1.48*Math.sin(a),9.06,0,0,a)
   }
-  const group=end()
-  group.rotation.set(.40,-.51,.3,'ZYX')
-  return group
+  return end()
 }
 
 export function suit(){

@@ -78,7 +78,12 @@ export function visor(scene){
     group.position.copy(xr.head)
     group.quaternion.copy(xr.orientation)
     const {angle,behind,aligned}=bearing(target.delta,xr.orientation)
-    strip.scale.setScalar(tour>=0?1.22:1)
+    // The record cover is 1.119 m forward of Voyager's centre. Move
+    // the subtitle plane with it, preserving the same retinal size.
+    const record=target.id==='voyager'&&tour>=0&&itinerary[tour][2]===true
+    const depth=record?T.MathUtils.clamp(-target.delta.z*1000-1.119+xr.head.z,.48,1.62):1.62
+    strip.position.set(0,-.62,-1.62).multiplyScalar(depth/1.62)
+    strip.scale.setScalar((tour>=0?1.22:1)*depth/1.62)
     arrow.visible=!aligned&&tour<0&&!shortcut
     arrow.rotation.z=-angle
     arrow.position.set(.53*Math.sin(angle),.37*Math.cos(angle),-1.35)
@@ -86,8 +91,8 @@ export function visor(scene){
     due=time+.16
     const yaw=(Math.round(Math.atan2(xr.look.x,-xr.look.z)*180/Math.PI)+360)%360
     const line=shortcut?'星际漫游  ·  旅程已中断':tour>=0?'星际漫游   '+String(tour+1).padStart(2,'0')+' / '+itinerary.length+'     '+guidebook[tour][0]+'   ·   '+(paused?'已暂停':flight.route?'前往途中':'到站观景'):target.name+(behind?' · 身后':'')+'    '+yaw+'°   '+(paused?'暂停':phase(flight))+'  '+speedText(paused?0:flight.speed)
-    const hint=shortcut||(tour>=0?(paused?'在控制面选择继续或换站，推进即可自由飞行':caption):flight.route?'距目标 '+distance(target.d):
-      xr.source==='controller'?'扳机前进  ·  B / Y 查看  ·  A / X 导航':'右捏飞行  ·  左捏选取  ·  翻掌导航')
+    const hint=shortcut||(tour>=0?(paused?(xr.source==='controller'?'在控制面选择继续或换站，推进即可自由飞行':'翻掌打开控制面，选择继续或自由飞行'):caption):flight.route?'距目标 '+distance(target.d):
+      xr.source==='controller'?'扳机前进  ·  B / Y 查看  ·  A / X 导航':'抬右手指向飞行  ·  左捏选取  ·  翻掌导航')
     const title=translate(line),subtitle=caption===hint?hint:translate(hint)
     const key=title+subtitle
     if(key===last)return

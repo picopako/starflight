@@ -120,7 +120,7 @@ export function prominences(g,time){
   noise.wrapS=noise.wrapT=T.RepeatWrapping
   noise.magFilter=noise.minFilter=T.LinearFilter
   noise.needsUpdate=true
-  const m=new T.ShaderMaterial({...add,uniforms:{time,noise:{value:noise}},vertexShader:`
+  const m=new T.ShaderMaterial({...add,uniforms:{time,noise:{value:noise},samples:{value:9}},vertexShader:`
     #include <common>
     #include <logdepthbuf_pars_vertex>
     uniform float time;
@@ -147,6 +147,7 @@ export function prominences(g,time){
       #include <logdepthbuf_vertex>
     }`,fragmentShader:`
     #include <logdepthbuf_pars_fragment>
+    uniform int samples;
     uniform sampler2D noise;
     varying vec3 entry,localEye;
     varying float age,seed;
@@ -161,7 +162,7 @@ export function prominences(g,time){
     void main(){
       vec3 ray=normalize(entry-localEye);
       vec3 leave=(sign(ray)-entry)/(ray+vec3(.000001));
-      float stepSize=min(leave.x,min(leave.y,leave.z))/9.;
+      float stepSize=min(leave.x,min(leave.y,leave.z))/float(samples);
       float build=smoothstep(.0,.24,age);
       float blast=smoothstep(.195,.46,age);
       float fall=smoothstep(.48,1.,age);
@@ -170,7 +171,7 @@ export function prominences(g,time){
       float kick=.39*sin(seed+.7);
       float life=build*(1.-smoothstep(.62,1.,age));
       vec3 color=vec3(0.);
-      for(int k=0;k<9;k++){
+      for(int k=0;k<samples;k++){
         vec3 p=entry+ray*stepSize*(float(k)+.5);
         p.y=p.y*.5+.5;
         vec3 n=smoke(vec3(p.x*8.+seed,p.y*11.-age*8.,p.z*3.)+age*vec3(1.,0.,-2.));

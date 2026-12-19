@@ -66,7 +66,7 @@ export function encounter(scene,mode){
       return cloud
     }
     const p=[],c=[],dust=[],light=[]
-    const nodes=Array.from({length:205},()=>V(rand()-.5,rand()-.5,rand()-.5).multiplyScalar(110))
+    const nodes=Array.from({length:382},()=>V(rand()-.5,rand()-.5,rand()-.5).multiplyScalar(110)).filter(p=>p.length()<55)
     nodes.push(V(0,1,-31),V(-9,5,-38),V(7,-5,-40),V(12,9,-45),V(-6,-8,-25))
     for(const a of nodes){
       const near=nodes.slice().sort((b,d)=>b.distanceToSquared(a)-d.distanceToSquared(a))

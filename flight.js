@@ -1,5 +1,5 @@
 import {catalog,byId,V,LY} from './universe.js'
-import {advance,stops} from './orbits.js'
+import {advance,stops,stationFrame,stationAxis} from './orbits.js'
 import {MathUtils} from 'three'
 
 // From rest to peak velocity at the midpoint. The mirrored second half brakes to rest.
@@ -10,9 +10,28 @@ export function travelled(phase){
 }
 export const solid=b=>['行星','卫星','矮行星','恒星','超大质量黑洞'].includes(b.kind)
 // Centre of the external port, in the same frame as the tilted station.
-export const port=V(0,0,.00902).applyAxisAngle(V(1,0,0),.40).applyAxisAngle(V(0,1,0),-.51).applyAxisAngle(V(0,0,1),.3)
+export const port=stationAxis.clone().multiplyScalar(.00902)
+const inverseStation=stationFrame.clone().invert()
+// Intersect a swept move with a finite cylinder in the station frame.
+// The open collar is handled first so a pilot can still enter through it.
+function hullDistance(p,v,r,lo,hi){
+  const a=v.x*v.x+v.y*v.y,b=p.x*v.x+p.y*v.y,c=p.x*p.x+p.y*p.y-r*r
+  const disc=b*b-a*c
+  if(disc<0||a<1e-12&&c>0)return Infinity
+  let entry=a<1e-12?-Infinity:(-b-Math.sqrt(disc))/a
+  let exit=a<1e-12?Infinity:(-b+Math.sqrt(disc))/a
+  if(Math.abs(v.z)<1e-9){
+    if(p.z<lo||p.z>hi)return Infinity
+  }else{
+    const x=(lo-p.z)/v.z,y=(hi-p.z)/v.z
+    entry=Math.max(entry,Math.min(x,y))
+    exit=Math.min(exit,Math.max(x,y))
+  }
+  return entry>=0&&entry<=exit?Math.max(0,entry-.00005):Infinity
+}
 const outbound=byId.voyager.p.clone().sub(byId.sun.p).setLength(17)
 export class Flight {
+  stationLocal=V()
   anchor=byId.station
   offset=V(0,0,this.anchor.r*this.anchor.view)
   heading=V(0,0,-1)
@@ -36,7 +55,8 @@ export class Flight {
       if(b.id==='milky'&&b.d<b.r*.75)continue
       if(gap<best){best=gap;this.nearest=b}
     }
-    this.cabin=byId.station.d<.014&&Math.abs(byId.station.delta.x)<.0017&&Math.abs(byId.station.delta.y)<.0017&&byId.station.delta.z>-.006
+    const local=this.stationLocal.copy(byId.station.delta).negate().applyQuaternion(inverseStation)
+    this.cabin=local.z<.00902&&local.z>-.0118&&Math.hypot(local.x,local.y)<(local.z>.00568?.00086:.0015)
     if(this.nearest.section===4&&this.nearest!==byId.hole)best=Math.max(best,this.nearest.r*.058)
     this.stepSpeed=Math.max(.00018,best*.26)*this.throttle
     if(this.nearest===byId.saturn){
@@ -55,8 +75,18 @@ export class Flight {
     // Approach the Moon from the Earth-facing composition even after its orbit advances.
     const yaw=target.id==='moon'&&!detail?target.orbit.angle:0
     if(yaw)end.applyAxisAngle(V(0,1,0),yaw)
+    if(detail==='undock'||detail==='cabin'&&target.d<.15){
+      const exit=detail==='undock'
+      if(exit)end.copy(stationAxis).multiplyScalar(.022)
+      const from=this.stationLocal.clone()
+      const distance=from.distanceTo(V(0,0,exit?.022:.003))
+      this.route={target,detail,end,from,dock:true,yaw:Math.atan2(end.x,end.z),p:0,
+        duration:MathUtils.clamp(distance*92+2.5,3,7),length:distance}
+      return
+    }
     const D=target.d
 
+    const avoid=body=>solid(body)||body===byId.station&&target===body&&D>.026&&detail!=='cabin'
     const span=Math.max(D,end.length())
     const start=Math.min(span,Math.max(.0005,this.nearest.d*.19))
     const chord=target.delta.clone().add(end)
@@ -67,7 +97,7 @@ export class Flight {
     const safe=(leg,relative)=>{
       const unit=leg.clone().normalize(),len=leg.length()
       for(const body of catalog){
-        if(!solid(body))continue
+        if(!avoid(body))continue
         const to=relative?V().subVectors(body.p,target.p).sub(end):body.delta.clone()
         const edge=body.r*(body.id==='haumea'?1.4:1.002)
         if(to.addScaledVector(unit,-MathUtils.clamp(to.dot(unit),0,len)).length()<edge*.999999)return false
@@ -88,7 +118,7 @@ export class Flight {
     // The whole rounded corner lies inside this obstacle-free ball (convex
     // hull of its three Bezier controls). Both straight joins are tangent.
     let cut=Math.min(a,b)*.91
-    for(const body of catalog)if(solid(body)){
+    for(const body of catalog)if(avoid(body)){
       const gap=body.delta.clone().addScaledVector(u,-a).length()-body.r*(body.id==='haumea'?1.4:1.002)
       cut=Math.min(cut,Math.max(0,gap*.97))
     }
@@ -108,7 +138,19 @@ export class Flight {
     const part=travelled(f.p)
     const dist=(f.p<.5?part:1-part)*f.length
     const remaining=(f.p>=.5?part:1-part)*f.length
-    if(remaining<=f.last||f.p===1){
+    if(f.dock){
+      this.anchor=f.target
+      const u=MathUtils.smoothstep(f.p,0,1)
+      const exit=f.detail==='undock'
+      const align=MathUtils.smoothstep(f.p,0,exit?.32:.52)
+      // Finish lateral alignment outside the hatch. Only axial motion
+      // remains as the eye passes the illuminated collar and inner ring.
+      const alignOutside=Math.hypot(f.from.x,f.from.y)>.00065&&!exit
+      const z=MathUtils.lerp(f.from.z,exit?.022:.003,u)
+      const axial=alignOutside?MathUtils.lerp(MathUtils.lerp(f.from.z,Math.min(.013,f.from.z),align),.003,MathUtils.smoothstep(f.p,.52,1)):z
+      this.offset.set(f.from.x*(1-align),f.from.y*(1-align),axial).applyQuaternion(stationFrame)
+      this.heading.copy(stationAxis).multiplyScalar(exit?1:-1)
+    }else if(remaining<=f.last||f.p===1){
       this.anchor=f.target
       this.offset.copy(f.end).addScaledVector(f.v,-remaining)
       this.heading.copy(f.v)
@@ -155,20 +197,25 @@ export class Flight {
     if(!this.cabin&&this.anchor===byId.station){
       const toPort=port.clone().sub(this.offset)
       const along=toPort.dot(dir)
-      if(along>0&&toPort.addScaledVector(dir,-Math.min(length,along)).length()<.00185){
-        this.offset.copy(port);this.speed=0;this.locate()
+      if(along>0&&this.stationLocal.z>.00902&&toPort.addScaledVector(dir,-Math.min(length,along)).length()<.00075){
+        this.offset.addScaledVector(dir,Math.min(length,Math.max(0,along-.00075)));this.speed=0;this.locate()
         return 'board'
       }
+      const localDir=dir.clone().applyQuaternion(inverseStation)
+      length=Math.min(length,hullDistance(this.stationLocal,localDir,.0022,-.0137,.0058),
+        hullDistance(this.stationLocal,localDir,.00118,.0057,.00902))
     }
     this.offset.addScaledVector(dir,length)
     if(this.cabin&&this.anchor===byId.station){
+      this.offset.applyQuaternion(inverseStation)
       this.offset.x=MathUtils.clamp(this.offset.x,-.000735,.000735)
       this.offset.y=MathUtils.clamp(this.offset.y,-.00108,.00108)
       this.offset.z=Math.max(-.0105,this.offset.z)
       const clearance=Math.min(Math.abs(this.offset.z+.0032),Math.abs(this.offset.z-.00568))
-      const limit=.00075+.0006*MathUtils.smoothstep(clearance,.00024,.00095)
+      const limit=this.offset.z>.0054?.00062:.00075+.0006*MathUtils.smoothstep(clearance,.00024,.00095)
       const scale=limit/Math.hypot(this.offset.x,this.offset.y)
       if(scale<1){this.offset.x*=scale;this.offset.y*=scale}
+      this.offset.applyQuaternion(stationFrame)
     }
     this.speed=length/(dt||1)
     this.locate()

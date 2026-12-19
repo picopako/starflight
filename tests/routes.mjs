@@ -127,3 +127,24 @@ for(let i=0;i<900;i++){
 }
 assert(Math.abs(start-span())>start*.01)
 console.log('Direct docking and changing triple-star separation passed')
+
+const shuttle=new Flight()
+shuttle.goto(byId.station,'cabin')
+let inTunnel=0
+while(shuttle.route){
+  shuttle.cruise(1/90)
+  const {x,y,z}=shuttle.stationLocal
+  if(z<.00902&&z>.00568){
+    inTunnel++
+    assert(Math.hypot(x,y)<.0001,'camera must pass through the open bore')
+  }
+}
+assert(inTunnel>40&&shuttle.cabin)
+shuttle.goto(byId.station,'undock')
+shuttle.cruise(20)
+assert(!shuttle.cabin&&shuttle.stationLocal.z>.00902)
+const wall=new Flight()
+wall.throttle=1e4;wall.locate()
+wall.move(V(0,0,-1),.1,true)
+assert(!wall.cabin&&wall.offset.z>0,'hull blocks an off-axis approach')
+console.log('Axial hatch transit and high-speed hull collision passed')
