@@ -73,7 +73,15 @@ export function advance(dt){
 // The collar, tunnel, cabin, pilot bounds and flight path share one rigid frame.
 export const stationFrame=new Quaternion().setFromEuler(new Euler(.40,-.51,.3,'ZYX'))
 export const stationAxis=V(0,0,1).applyQuaternion(stationFrame)
+export const galaxyFrames={
+  m31:new Euler(-Math.acos(.34),0,-.976,'ZYX'),
+  opo0328a:new Euler(-Math.acos(.127),0,-.10,'ZYX')
+}
 export const stops={
+ blueRing:['进入蓝色星环','m31',()=>V(.19,-.57,.114).applyEuler(galaxyFrames.m31).multiplyScalar(byId.m31.r)],
+ dustLane:['穿越尘埃带','opo0328a',()=>V(-.25,-.71,.066).applyEuler(galaxyFrames.opo0328a).multiplyScalar(byId.opo0328a.r)],
+ m31View:['星系全景','m31'],
+ hatView:['星系全景','opo0328a'],
  landing:['月面着陆','moon'],
  orbit:['返回月轨','moon'],
  reset:['回到着陆点','moon'],

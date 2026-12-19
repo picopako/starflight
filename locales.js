@@ -116,6 +116,10 @@ table(`
 开启声音|Sound on|Activar audio|Activer le son|Ton an|音声オン|소리 켜기
 关闭声音|Mute|Silenciar|Couper le son|Ton aus|消音|음소거
 悬停|Hover|En reposo|En attente|Schweben|静止|정지
+转向|Turning|Girando|Virage|Ausrichten|旋回中|회전 중
+进入蓝色星环|Enter the blue ring|Entrar en el anillo azul|Entrer dans l’anneau bleu|In den blauen Ring|青い星環に入る|푸른 고리 진입
+穿越尘埃带|Cross the dust lane|Cruzar la franja de polvo|Traverser la bande de poussière|Staubband durchqueren|ダストレーンを横断|먼지 띠 통과
+星系全景|Galaxy overview|Vista de la galaxia|Vue de la galaxie|Galaxie im Überblick|銀河の全景|은하 전경
 加速|Accelerating|Acelerando|Accélération|Beschleunigung|加速|가속
 减速|Braking|Frenando|Freinage|Bremsen|減速|감속
 推进|Thrust|Impulso|Poussée|Schub|推進|추진

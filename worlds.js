@@ -3,7 +3,7 @@ import {lightPaths,lensShader} from './blackhole.js'
 import {weather,auroras,prominences} from './activity.js'
 import {asteroidBelt,ringField} from './rocks.js'
 import {solarDepth} from './depth.js'
-import {clock,planets,apparentScale,stationFrame} from './orbits.js'
+import {clock,planets,apparentScale,stationFrame,galaxyFrames} from './orbits.js'
 import * as T from 'three'
 import {V,LY,orbitScale,byId,catalog} from './universe.js'
 import {canvasMap,station,suit,voyager,cabinSuit,cabin,observer} from './models.js'
@@ -339,10 +339,11 @@ function planet(g,b,mobile){
   }
   const unfold=id==='tris'?protonShell(g):null
   const curtains=earth?auroras(body,time):null
-  const pitch=body.rotation.x,start=body.rotation.y
+  const spin=id==='jupiter'?.022:earth?.014:id==='moon'?.003:.011
+  let pitch=body.rotation.x,start=body.rotation.y
   g.userData.tick=()=>{
     m.uniforms.nearby.value=1-T.MathUtils.smoothstep(b.d/b.r,1.035,1.68)
-    body.rotation.y=start+clock.time*(id==='jupiter'?.022:earth?.014:id==='moon'?.003:.011)
+    body.rotation.y=start+clock.time*spin
     body.rotation.x=pitch
     if(curtains){
       curtains.visible=b.d/b.r<7
@@ -350,7 +351,12 @@ function planet(g,b,mobile){
     }
     if(g.userData.focus){
       const [u,v]=g.userData.focus
-      body.rotation.set((v-.5)*Math.PI,(.25-u)*Math.PI*2,0)
+      body.rotation.set(Math.atan(Math.tan((v-.5)*Math.PI)*body.scale.y),(.25-u)*Math.PI*2,0)
+      if(id==='mars'||id==='jupiter'){
+        pitch=body.rotation.x
+        start=body.rotation.y-clock.time*spin
+        if(!g.userData.holdFocus)g.userData.focus=null
+      }
     }
     stones?.()
     unfold?.(time.value)
@@ -597,6 +603,151 @@ function deepField(scene){
   }
 }
 
+function stellarDiscs(g,pos,cols,rand){
+  // Camera-facing, antialiased stellar discs retain depth and parallax
+  // without exposing triangular silhouettes when flying through an arm.
+  const n=Math.min(1350,pos.length/3)
+  const geo=new T.InstancedBufferGeometry().copy(plane)
+  geo.instanceCount=n
+  const attr=(key,data,k)=>geo.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(data),k))
+  attr('center',pos.slice(0,n*3),3);attr('tint',cols.slice(0,n*3),3)
+  attr('radius',Array.from({length:n},()=>.00024+.001*rand()**6),1)
+  const suns=mesh(g,geo,new T.ShaderMaterial({...add,uniforms:{gain:{value:0}},vertexShader:`
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    attribute vec3 center,tint;
+    attribute float radius;
+    varying vec2 point;
+    varying vec3 hue;
+    void main(){
+      point=position.xy;hue=tint;
+      vec4 view=modelViewMatrix*vec4(center,1.);
+      view.xy+=point*radius*length(modelMatrix[0].xyz)*3.;
+      gl_Position=projectionMatrix*view;
+      #include <logdepthbuf_vertex>
+    }`,fragmentShader:`
+    #include <logdepthbuf_pars_fragment>
+    varying vec2 point;
+    varying vec3 hue;
+    uniform float gain;
+    void main(){
+      float r=length(point);
+      float edge=clamp(fwidth(r),.008,.34);
+      float intensity=1.-smoothstep(.29-edge,.33+edge,r)+.49*exp(-r*r*6.);
+      gl_FragColor=vec4(hue*1.8,gain*intensity);
+      #include <logdepthbuf_fragment>
+    }`}))
+  suns.frustumCulled=false
+  return suns
+}
+
+// Integrate a luminous spheroid and a thin, dusty stellar disc in galaxy space.
+// Each eye sees a different chord, including when the observer is inside.
+function inclinedGalaxy(g,b,pic,rand){
+  const blue=b.id==='m31'
+  const field=new T.Group()
+  field.rotation.copy(galaxyFrames[b.id])
+  g.add(field)
+  const volume=mesh(field,new T.SphereGeometry(1.38,36,22),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.BackSide,
+    uniforms:{survey:{value:pic},blue:{value:blue}},
+    vertexShader:`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec3 eye,ray;
+      void main(){
+        eye=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz;
+        ray=position-eye;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader:`
+      #include <logdepthbuf_pars_fragment>
+      varying vec3 eye,ray;
+      uniform sampler2D survey;
+      uniform bool blue;
+      float bell(float x){return exp(-x*x);}
+      void main(){
+        vec3 d=normalize(ray);
+        float center=-dot(eye,d);
+        float r=length(eye+d*max(0.,center));
+        float core=blue?.114:.32;
+        float inside=1.-smoothstep(.72,1.8,length(eye));
+        float halo=(bell(r/core)+.32*bell(r/(core*1.88)))*(1.-smoothstep(.85,1.29,r));
+        halo*=smoothstep(-.89,.29,center);
+        vec3 light=(blue?vec3(.73,.48,.23):vec3(.74,.68,.71))*halo*.58;
+        light+=vec3(1.,.89,.65)*(.67*bell(r/.054)+1.48*bell(r/.015));
+        float opacity=min(.98,halo*1.35);
+        float slope=abs(d.z);
+        float mid=-eye.z/(abs(d.z)<.00001?.00001:d.z);
+        float span=blue?.076:.039;
+        float a=max(0.,max(center-1.27,mid-span/max(slope,.00001)));
+        float z=min(center+1.27,mid+span/max(slope,.00001));
+        float stepLen=max(0.,z-a)/8.;
+        if(stepLen>0.){
+          for(int i=0;i<8;i++){
+            float t=z-(float(i)+.5)*stepLen;
+            vec3 p=eye+d*t;
+            float radius=length(p.xy);
+            float height=bell(p.z/(blue?.033:.014));
+            float edge=1.-smoothstep(.84,1.13,radius);
+            float phase=atan(p.y,p.x)*2.+radius*13.;
+            float ripple=sin(phase)+.4*sin(3.*phase+radius*14.);
+            float ring=radius+.033*ripple;
+            // Read survey colours in the original projection at each depth.
+            vec2 plane=vec2(p.x,blue?.34*p.y+.94*p.z:.127*p.y+.992*p.z);
+            vec2 uv=blue?vec2(.456,.51)+mat2(.56,-.83,.83,.56)*plane/2.64:
+                         vec2(.50,.5)+mat2(.995,-.1,.1,.995)*plane/vec2(2.64,1.478);
+            vec3 obs=texture2D(survey,uv).rgb;
+            float scatter=height*edge*stepLen;
+            float grain=sin(243.*ring+8.*ripple+3.*sin(30.*p.x+17.*p.y));
+            float density=blue?.14+bell((ring-.59)/.074)+.36*bell((ring-.85)/.068):
+                            .29+.6*bell((radius-.76)/.21);
+            float lane=blue?bell((ring-.47)/.049):bell((radius-.77)/.127);
+            float dust=lane*(1.+.42*grain)*scatter*(blue?6.:34.)*smoothstep(-.04,.12,center-t);
+            vec3 trans=exp(-vec3(.76,1.,1.33)*dust);
+            light*=trans;
+            opacity=1.-(1.-opacity)*trans.g;
+            vec3 stars=blue?vec3(.06,.13,.29)*density*(1.+.27*grain)+min(obs,vec3(.32))*2.1:
+                            (vec3(.76,.64,.53)+obs)*density*(1.+.24*grain)*.23;
+            light+=scatter*stars*(blue?3.3:4.2)*mix(1.,.35,inside);
+          }
+        }
+        light*=mix(1.,.56,inside);
+        gl_FragColor=vec4(1.-exp(-light),opacity);
+        #include <colorspace_fragment>
+        #include <logdepthbuf_fragment>
+      }`,
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor
+  }))
+  volume.renderOrder=-2
+  const pos=[],cols=[],c=new T.Color()
+  for(let i=0;i<56000;i++){
+    const bulge=rand()<(blue?.13:.39)
+    const a=rand()*Math.PI*2
+    const width=rand()+rand()+rand()-1.5
+    const radius=bulge?rand()**1.6*(blue?.29:.54):blue?
+      (rand()<.63?.59:.85)+width*.118-.035*Math.sin(2*a+width+7.7):.24+rand()*.73
+    const h=(rand()+rand()+rand()-1.5)*(bulge?.045+.69*radius:blue?.048:.027)
+    pos.push(Math.cos(a)*radius,Math.sin(a)*radius,h)
+    c.setHex(bulge||!blue?(rand()<.35?0xffcc92:0xfff3ea):rand()<.13?0xf6bbff:rand()<.46?0xb5deff:0x487dfe)
+    cols.push(...c.multiplyScalar(.14+.85*rand()**4))
+  }
+  const stars=points(field,pos,cols,3.1)
+  const clouds=points(field,pos.slice(0,11250),cols.slice(0,11250),16)
+  const suns=stellarDiscs(field,pos,cols,rand)
+  g.userData.tick=()=>{
+    const distance=g.position.length()/g.scale.x
+    const close=1-T.MathUtils.smoothstep(distance,.56,2.9)
+    const fade=T.MathUtils.smoothstep(1/distance,.035,.36)
+    stars.material.opacity=(blue?.43:.17)*fade+.98*close
+    clouds.material.opacity=(blue?.11:.028)*fade+.125*close
+    clouds.material.size=15+36*close
+    suns.visible=close>.01
+    suns.material.uniforms.gain.value=close
+  }
+}
+
 function galaxy(g,b){
   const rand=random(369),pos=[],cols=[]
   if(b.id==='milky'){
@@ -633,14 +784,13 @@ function galaxy(g,b){
     return
   }
   const pic=texture(b.id+'.jpg')
-  const photo=mesh(g,plane,shader({mixPhoto:{value:1},pic:{value:pic},andromeda:{value:b.id==='m31'}},`
+  if(galaxyFrames[b.id])return inclinedGalaxy(g,b,pic,rand)
+  const photo=mesh(g,plane,shader({mixPhoto:{value:1},pic:{value:pic}},`
     uniform sampler2D pic;
-    uniform float mixPhoto; uniform bool andromeda;
+    uniform float mixPhoto;
     void paintSurface(){
       vec2 p=abs(vUv*2.-1.);
       float alpha=(1.-smoothstep(.44,1.,length(p*.89)))*(1.-smoothstep(.65,1.,max(p.x,p.y)));
-      vec2 q=2.*vUv-1.;
-      if(andromeda)alpha*=1.-smoothstep(.2,.49,abs(q.x*.83+q.y*.56));
       vec3 rgb=texture2D(pic,vUv).rgb;
       float lum=dot(rgb,vec3(.23,.68,.09));
       float reveal=smoothstep(.002,.043,lum);
@@ -648,7 +798,7 @@ function galaxy(g,b){
       gl_FragColor=vec4(rgb*2.1,alpha*mixPhoto*mix(.12,1.,reveal));
       #include <colorspace_fragment>
     }`,{...add,side:T.DoubleSide}))
-  const ratio=({m31:1,heic0506a:.694,heic0602a:.782,opo0328a:.56})[b.id]
+  const ratio=({heic0506a:.694,heic0602a:.782})[b.id]
   photo.scale.set(1.32,1.32*ratio,1)
   // Place a second, volumetric layer of stars sampled from the actual observation.
   const build=()=>{
@@ -660,47 +810,14 @@ function galaxy(g,b){
       const u=rand(),v=rand(),k=4*((u*256|0)+(v*256|0)*256)
       const edge=Math.hypot(u-.5,v-.5)
       if(edge>.47||rand()<Math.max(0,(edge-.30)*5.9))continue
-      if((b.id==='m31'&&Math.abs((u-.5)*.83-(v-.5)*.56)>.19)||pixels[k+1]<rand()*265+15) continue
+      if(pixels[k+1]<rand()*265+15) continue
       pos.push((u-.5)*2.64,(.5-v)*2.64*ratio,(rand()+rand()-1)*.14)
       cols.push(pixels[k]/255,pixels[k+1]/255,pixels[k+2]/220)
     }
     const stars=points(g,pos,cols,3.2)
     const clouds=points(g,pos.slice(0,18000),cols.slice(0,18000),20)
     const nodes=points(g,pos.slice(0,4200),cols.slice(0,4200),7)
-    // Camera-facing, antialiased stellar discs retain depth and parallax
-    // without exposing triangular silhouettes when flying through an arm.
-    const n=Math.min(1350,pos.length/3)
-    const geo=new T.InstancedBufferGeometry().copy(plane)
-    geo.instanceCount=n
-    const attr=(key,data,k)=>geo.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(data),k))
-    attr('center',pos.slice(0,n*3),3);attr('tint',cols.slice(0,n*3),3)
-    attr('radius',Array.from({length:n},()=>.00024+.001*rand()**6),1)
-    const suns=mesh(g,geo,new T.ShaderMaterial({...add,uniforms:{gain:{value:0}},vertexShader:`
-      #include <common>
-      #include <logdepthbuf_pars_vertex>
-      attribute vec3 center,tint;
-      attribute float radius;
-      varying vec2 point;
-      varying vec3 hue;
-      void main(){
-        point=position.xy;hue=tint;
-        vec4 view=modelViewMatrix*vec4(center,1.);
-        view.xy+=point*radius*length(modelMatrix[0].xyz)*3.;
-        gl_Position=projectionMatrix*view;
-        #include <logdepthbuf_vertex>
-      }`,fragmentShader:`
-      #include <logdepthbuf_pars_fragment>
-      varying vec2 point;
-      varying vec3 hue;
-      uniform float gain;
-      void main(){
-        float r=length(point);
-        float edge=clamp(fwidth(r),.008,.34);
-        float intensity=1.-smoothstep(.29-edge,.33+edge,r)+.49*exp(-r*r*6.);
-        gl_FragColor=vec4(hue*1.8,gain*intensity);
-        #include <logdepthbuf_fragment>
-      }`}))
-    suns.frustumCulled=false
+    const suns=stellarDiscs(g,pos,cols,rand)
     g.userData.tick=()=>{
       const close=1-T.MathUtils.smoothstep(g.position.length()/g.scale.x,.82,2.21)
       photo.material.uniforms.mixPhoto.value=1-close
@@ -899,7 +1016,8 @@ export function createWorld(scene,camera,mobile,root=scene){
   scene.add(new T.HemisphereLight(0xcddfff,0x5f7bab,1.17),sun,rim,camera)
   const body=cabinSuit(),desktopForward=V()
   root.add(body)
-  const pilot=suit()
+  const pilot=suit(),relative=V(),inverseCamera=new T.Quaternion()
+  let drive=0
   camera.add(pilot)
   pilot.scale.setScalar(.39)
   const jets=[-1,1].map(side=>{
@@ -1015,7 +1133,7 @@ export function createWorld(scene,camera,mobile,root=scene){
     if(path){
       path.diagram=diagram
       path.moonBoost=moonBoost
-      if(path.guided&&!path.dock&&detail!=='system'&&b.id!=='belt'&&b.id!=='horizon'&&b.d>path.end.length()*5){
+      if(!path.dock&&detail!=='system'&&b.id!=='belt'&&b.id!=='horizon'&&b.d>path.end.length()*5){
         const range=o=>V().subVectors(o.p,b.p).sub(path.end).length()
         const end=b.r*apparentScale(b,range)/path.end.length()
         path.presentation={direction:path.end.clone().normalize().negate(),start:Math.min(end,b.r/b.d),end}
@@ -1030,22 +1148,25 @@ export function createWorld(scene,camera,mobile,root=scene){
     if(tracking)tracking.userData.focus=null
     if(!b.obj)load(b)
     tracking=b.obj
-    tracking.userData.focus=({typhoon:[.903,.605],aurora:[.865,.879],storm:[.647,.373]})[detail]
+    tracking.userData.holdFocus=path?.guided||!!detail
+    tracking.userData.focus=({typhoon:[.903,.605],aurora:[.865,.879],storm:[.647,.373]})[detail]??
+      ({jupiter:[.647,.373],mars:[.284,.45]})[b.id]
     sharpen(b.obj.userData.maps)
   }
-  function pose(xr,gloves,thrust){
+  function pose(xr,gloves,thrust,dt,heading){
     body.visible=!camera.userData.hideBody&&!xr.menu&&(xr.active||!camera.userData.suit)
     if(body.visible)body.userData.pose(xr.active?xr.head:camera.position,
-      xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust,xr.active?xr.suitRotation:null)
+      xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust,xr.active?xr.suitRotation:null,dt,heading)
   }
   return {draw,prepare,pose,update(t,xr,gloves,dt,thrust,warp,heading,speed=0,path=null){
     route=path
     quiet=xr.active&&xr.source==='controller'
-    pose(xr,gloves,thrust)
+    const forward=path?relative.set(0,0,-1).applyQuaternion(xr.active?xr.suitRotation:camera.quaternion):heading
+    pose(xr,gloves,thrust,dt,forward)
     trails.visible=warp>.012
     if(trails.visible){
       phase=(phase+dt*(.14+warp*1.46))%1
-      trails.quaternion.setFromUnitVectors(flightAxis,heading)
+      trails.quaternion.setFromUnitVectors(flightAxis,path?.presentation?.direction||heading)
       trails.material.opacity=warp*(xr.active?.37:.68)
       for(let i=0;i<180;i++){
         const a=i*2.4,len=(i*.61803+phase)%1
@@ -1111,8 +1232,15 @@ export function createWorld(scene,camera,mobile,root=scene){
     const ratio=Math.min(1,camera.aspect/1.26)
     pilot.position.set(-1.42*camera.aspect,-.85+.026*Math.sin(t*1.4),-3.6)
     pilot.scale.setScalar(.39*ratio)
-    pilot.rotation.set(-.35-thrust*.44,.6,-.32+.045*Math.sin(t*.97))
-    pilot.visible=!xr.active&&camera.userData.suit&&!camera.userData.cabin&&!thrust
-    jets.forEach(j=>{j.scale.set(.38,.52+thrust*.82,1);j.material.opacity=.72+thrust*.95})
+    pilot.visible=!xr.active&&camera.userData.suit&&!camera.userData.cabin
+    if(pilot.visible){
+      drive=T.MathUtils.damp(drive,thrust,6,dt)
+      relative.copy(forward).applyQuaternion(inverseCamera.copy(camera.quaternion).invert())
+      const turn=thrust*relative.x
+      pilot.rotation.x=T.MathUtils.damp(pilot.rotation.x,-.35-drive*.46+thrust*relative.y*.49,6,dt)
+      pilot.rotation.y=T.MathUtils.damp(pilot.rotation.y,.6-.9*turn,6,dt)
+      pilot.rotation.z=T.MathUtils.damp(pilot.rotation.z,-.32-.38*turn+.045*Math.sin(t*.97),6,dt)
+      jets.forEach(j=>{j.scale.set(.38,.52+drive*.82,1);j.material.opacity=.72+drive*.95})
+    }
   }}
 }

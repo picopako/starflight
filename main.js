@@ -188,7 +188,7 @@ function close(){$('panel').hidden=true}
 function visit(key){
   if(key==='landing')return landings()
   if(key==='rise'&&surface?.site.id==='ce3'){startAt(itinerary.findIndex(a=>a[2]==='rise'));return}
-  if(key==='reset'){close();surface.reset();camera.rotation.set(0,0,0);xr.turn=xr.pitch=0;return}
+  if(key==='reset'){close();surface.reset();camera.rotation.set(0,0,0);xr.roomYaw=xr.turn=xr.pitch=0;return}
   const [,id,end]=stops[key]
   goto(byId[id],end?key:false)
 }
@@ -278,7 +278,7 @@ function depart(){
   specialId=''
 }
 function atlas(){
-  let html='<small>STAR ATLAS</small><h2>星图导航</h2><button class="secondary" id="guidebook">星际漫游 · 行程目录</button>'+shortcuts(['landing','cabin','system','earthMoon','rings','lab','arm','galaxy','core','storm','aurora','typhoon','activeSun'])
+  let html='<small>STAR ATLAS</small><h2>星图导航</h2><button class="secondary" id="guidebook">星际漫游 · 行程目录</button>'+shortcuts(['landing','cabin','system','earthMoon','rings','lab','arm','blueRing','dustLane','galaxy','core','storm','aurora','typhoon','activeSun'])
   for(const [i,cat] of categories.entries()){
     html+='<h3>'+cat+'</h3>'
     for(const b of catalog.filter(b=>b.section===i)){
@@ -401,6 +401,42 @@ function stop(){
   endTour()
   flight.route=null;flight.speed=0;$('path').hidden=true
 }
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+const azimuth=v=>Math.atan2(-v.x,-v.z)
+const elevation=v=>Math.atan2(v.y,Math.hypot(v.x,v.z))
+function planTurn(route){
+  const end=route.end.clone().normalize().negate()
+  const aim=route.dock||!route.target.d?end:route.target.delta
+  // Capture the room heading just once. Looking around during a leg is free.
+  const room=xr.active?xr.roomYaw:0
+  const recenter=xr.active?wrap(azimuth(xr.roomLook)-room):0
+  const tilt=xr.active?elevation(xr.roomLook):0
+  const yaw=camera.rotation.y+(xr.active?xr.turn:0)
+  const pitch=xr.active?xr.pitch:camera.rotation.x
+  const start=azimuth(aim),lift=elevation(aim)
+  const dy=wrap(start-yaw-recenter),dp=lift-tilt-pitch
+  const angle=Math.hypot(dy,dp)
+  route.turn={yaw,pitch,room,recenter,tilt,dy,dp,start,lift,elapsed:0,
+    duration:angle<.025?0:.14+angle*.64,
+    sweep:wrap(azimuth(end)-start),rise:elevation(end)-lift}
+  if(xr.active){camera.rotation.y=yaw;xr.turn=0}
+}
+function steer(route,dt){
+  const t=route.turn
+  const turning=t.elapsed<t.duration
+  t.elapsed+=dt
+  const k=turning?T.MathUtils.smoothstep(t.elapsed,0,t.duration):1
+  const progress=T.MathUtils.smoothstep(route.p,0,preview||route.target===byId.tris?.46:1)
+  const yaw=t.start+t.sweep*progress,pitch=t.lift+t.rise*progress
+  route.presentation?.direction.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+  const y=turning?t.yaw+(t.dy+t.recenter)*k:yaw
+  const x=turning?t.pitch+t.dp*k:pitch-t.tilt+(route.target===byId.tris?.123*progress:0)
+  camera.rotation.set(xr.active?0:x,y,0)
+  if(xr.active){
+    xr.roomYaw=t.room+t.recenter*k
+    xr.pitch=x
+  }
+}
 function goto(b,detail=false,guided=false){
   if(!guided)endTour()
   if(b===byId.voyager)preloadDot()
@@ -415,15 +451,8 @@ function goto(b,detail=false,guided=false){
   const route=flight.route
   route.next=next
   route.guided=guided
-  route.startView=camera.quaternion.clone()
-  if(xr.active&&(guided||route.dock||detail==='disk'||b.id==='hole'||detail==='cabin'||detail==='pale'||b.id==='horizon'||b.id==='tris')){
-    // Gradually centre the destination, leaving physical head tracking intact.
-    camera.rotation.y+=xr.turn
-    xr.turn=0
-    route.yaw=Math.atan2(route.end.x,route.end.z)
-    route.pitchDelta=-Math.asin(route.end.y/route.end.length())-xr.pitch+(b===byId.tris?.123:0)
-  }
-  route.startYaw=camera.rotation.y
+  flight.speed=0
+  planTurn(route)
   const site=detail?.custom?detail:sites.find(s=>s.id===(detail==='rise'?'ce3':detail))
   if(site||detail==='pale'||b===byId.horizon){
     preview=previewScene(site,detail==='pale'?'pale':'horizon')
@@ -494,7 +523,8 @@ const leave=fn=>()=>{dismiss=true;fn()}
 const jump=k=>k==='landing'?['月面着陆',show('landing')]:[stops[k][0],leave(()=>visit(k))]
 const detailKeys=b=>({
   station:[flight.cabin?'home':'cabin'],voyager:['pale'],sun:['activeSun','sun','system'],earth:['aurora','typhoon','earthMoon','earth'],moon:surface?['landing','reset','orbit',...(surface.site.id==='ce3'?['rise']:[])]:['landing','moon','earthMoon'],
-  hole:['photon','disk','core'],tris:['suns','lab','tris'],saturn:['rings','saturn'],jupiter:['storm','jupiter'],milky:['core'],heic0506a:['arm']
+  hole:['photon','disk','core'],tris:['suns','lab','tris'],saturn:['rings','saturn'],jupiter:['storm','jupiter'],milky:['core'],heic0506a:['arm'],
+  m31:['blueRing','m31View'],opo0328a:['dustLane','hatView']
 })[b.id]||[]
 function menu(){
   const b=catalog[index],pad=x=>Array.from({length:9},(_,i)=>x[i]||['',()=>{}])
@@ -680,7 +710,7 @@ function markers(){
   }
 }
 let lastTime=0,lastLabels=0,lastHud=0,period=0,frames=0,slow=0
-const up=V(0,1,0),motion=V()
+const motion=V()
 function updateHud(){
   const v=flight.speed
   $('speed').textContent=translate(speedText(paused?0:v))
@@ -748,28 +778,14 @@ function frame(ms,frame){
   if(flying&&tour>=0&&!flight.route&&(dwell-=dt)<=0)nextStop()
   if(flight.route&&flying){
     const route=flight.route
-    const {detail:view,yaw,startYaw}=route
-    const before=route.p
-    const arrival=flight.cruise(dt)
+    const view=route.detail
+    const arrival=route.turn.elapsed<route.turn.duration?null:flight.cruise(dt)
+    steer(route,dt)
     preview?.approach(route.p)
     if(arrival&&route.next){
       goto(...route.next)
       if(xr.active)xr.draw()
       return
-    }
-    if(xr.active){
-      const aligned=route.dock?.53:1
-      if(route.pitchDelta)xr.pitch+=route.pitchDelta*(T.MathUtils.smoothstep(route.p,0,aligned)-T.MathUtils.smoothstep(before,0,aligned))
-      const dy=Math.atan2(Math.sin(yaw-startYaw),Math.cos(yaw-startYaw))
-      camera.rotation.set(0,startYaw+dy*T.MathUtils.smoothstep(route.p,0,aligned),0)
-    }
-    if(!xr.active){
-      const target=arrival||flight.route.target
-      const direction=route.presentation?route.presentation.direction:target.delta
-      const facing=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(V(),direction,up))
-      if(target===byId.tris)facing.multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),.123))
-      if(route.presentation)camera.quaternion.slerpQuaternions(route.startView,facing,T.MathUtils.smoothstep(route.p,0,.52))
-      else camera.quaternion.slerp(facing,arrival?1:1-Math.exp(-dt*6))
     }
     if(arrival){
       music?.cue('arrive')
@@ -832,7 +848,7 @@ function frame(ms,frame){
     if(preview&&flight.route?.detail==='pale'){
       byId.voyager.obj.position.y-=10*T.MathUtils.smoothstep(flight.route.p,.12,.74)
     }
-  }else world.pose(xr,gloves.group,thrust)
+  }else world.pose(xr,gloves.group,thrust,dt)
   if(!xr.active&&ms-lastLabels>45){markers();lastLabels=ms}
   if(!xr.active&&ms-lastHud>90){updateHud();lastHud=ms}
   const shortcut=interrupted&&now<shortcutUntil&&!flight.route?

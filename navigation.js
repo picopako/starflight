@@ -52,6 +52,7 @@ export function bearing(vec,rot){
   return {angle,behind:local.z>0,aligned:local.z<-.988}
 }
 export function phase(flight){
+  if(flight.route?.turn?.elapsed<flight.route?.turn?.duration)return '转向'
   return flight.route?(flight.route.p<.5?'加速':'减速'):flight.speed?'推进':'悬停'
 }
 
@@ -77,7 +78,7 @@ export function visor(scene){
     if(!group.visible)return
     group.position.copy(xr.head)
     group.quaternion.copy(xr.orientation)
-    const {angle,behind,aligned}=bearing(target.delta,xr.orientation)
+    const {angle,behind,aligned}=bearing(flight.route?.presentation?.direction||target.delta,xr.orientation)
     // The record cover is 1.119 m forward of Voyager's centre. Move
     // the subtitle plane with it, preserving the same retinal size.
     const record=target.id==='voyager'&&tour>=0&&itinerary[tour][2]===true

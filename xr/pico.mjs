@@ -54,7 +54,7 @@ export function installXR(T, renderer, scene, base, opts) {
   const keys = new Map(), controllers=controllerMode()
   let controllerSelect=null
   const state = {
-    head:vector(),look:vector(),suitRotation:rot,stickFlight:false,orientation:new T.Quaternion(),rayOrigin:vector(),rayDirection:vector(),
+    head:vector(),look:vector(),suitRotation:new T.Quaternion(),roomYaw:0,roomLook:vector(),stickFlight:false,orientation:new T.Quaternion(),rayOrigin:vector(),rayDirection:vector(),
     active:false, menu:false, x:0, y:0, drive:0, steer:0, thrust:0, aim:0, elevation:0,
     action:false, pressed:false, grip:false, dt:0, source:'head', turn:0, pitch:0, begin, draw
   }
@@ -95,7 +95,7 @@ export function installXR(T, renderer, scene, base, opts) {
       reference = renderer.xr.getReferenceSpace()
       reference.addEventListener?.('reset', interrupt)
       initPose = true
-      state.turn = state.pitch = 0
+      state.roomYaw = state.turn = state.pitch = 0
       last = 0
       scene.add(rig)
       state.active = true
@@ -247,7 +247,7 @@ export function installXR(T, renderer, scene, base, opts) {
     target.map.needsUpdate=true
   }
   const count=tall?9:3
-  const actions = [...opts.actions,...Array(count-3).fill(['',()=>{}]), ['回正|Recenter',()=>{state.turn=state.pitch=0;initPose=true;close()}],
+  const actions = [...opts.actions,...Array(count-3).fill(['',()=>{}]), ['回正|Recenter',()=>{state.roomYaw=state.turn=state.pitch=0;initPose=true;close()}],
     ['收起|Close',close],['退出全空间|Exit VR',()=>session?.end()]]
   const buttons = actions.map(([text,run],i)=>({
     text:tr(text),run,x:split+36+(i%3)*364,y:tall?[106,246,520,660][Math.floor(i/3)]:i<3?116:372,w:352,h:tall?122:136
@@ -397,6 +397,7 @@ export function installXR(T, renderer, scene, base, opts) {
       return false
     }
     viewer.copy(view.position)
+    state.roomLook.set(0,0,-1).applyQuaternion(view.orientation)
     lastView=view
     state.dt=last ? Math.min(.05,Math.max(0,(now-last)/1000)):0
     if(now-last>550 || last>now) { clearInput();opts.release?.() }
@@ -521,6 +522,8 @@ export function installXR(T, renderer, scene, base, opts) {
     base.getWorldDirection(facing)
     const yaw=Math.atan2(-facing.x,-facing.z)+state.turn
     rot.setFromAxisAngle(up,yaw).multiply(pitchRot.setFromAxisAngle(rightAxis,state.pitch))
+    state.suitRotation.copy(rot)
+    rot.multiply(pitchRot.setFromAxisAngle(up,-state.roomYaw))
     rig.quaternion.copy(rot)
     rig.position.copy(base.position).sub(point.copy(origin).applyQuaternion(rot))
     state.orientation.copy(view.orientation).premultiply(rot)

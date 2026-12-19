@@ -250,7 +250,7 @@ export function voyager(texture){
 
 // First-person suit uses metres. The head can pitch independently of the torso.
 export function cabinSuit(){
-  const {box,pad,cyl,ball,rod,end}=parts()
+  const {box,pad,cyl,ball,end}=parts()
   const cyan=basic(0x51ecff)
   pad(white,.46,.54,.31,.10,0,-.455,.10)
   pad(silver,.43,.58,.24,.046,0,-.45,.31)
@@ -266,6 +266,11 @@ export function cabinSuit(){
     cyl(dark,.029,.038,s*.154,-.275,-.118)
     cyl(cyan,.025,.012,s*.154,-.252,-.118)
     ball(white,.115,.12,.12,s*.235,-.275,.049)
+  }
+  const torso=end()
+  const legs=parts()
+  for(const s of [-1,1]){
+    const {rod,cyl,ball,pad,box}=legs
     rod(white,.105,[s*.111,-.625,.06],[s*.174,-1.014,-.163])
     for(let i=0;i<6;i++)cyl(i===4?red:silver,.109,.015,s*(.14+i*.005),-.82-i*.03,-.045-i*.016,.52)
     ball(dark,.10,.123,.118,s*.175,-1.022,-.17)
@@ -276,12 +281,18 @@ export function cabinSuit(){
     pad(dark,.227,.057,.354,.018,s*.216,-1.547,-.542,.34)
     for(let i=0;i<4;i++)box(silver,.14,.014,.014,s*.216,-1.324-i*.008,-.54-i*.023)
   }
-  const torso=end()
+  const hips=legs.end()
+  hips.position.set(0,-.625,.06)
+  for(const part of hips.children)part.position.sub(hips.position)
+  torso.add(hips)
   const geo=new T.CylinderGeometry(1,1,1,16)
   const sleeves=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.7}),12)
   sleeves.frustumCulled=false
   sleeves.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  torso.add(sleeves)
+  const joints=new T.InstancedMesh(new T.SphereGeometry(1,16,12),sleeves.material,4)
+  joints.frustumCulled=false
+  joints.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  torso.add(sleeves,joints)
   const hands=[-1,1].map(s=>{
     const {pad,ball,end}=parts()
     pad(white,.104,.083,.12,.037,0,0,0)
@@ -302,22 +313,43 @@ export function cabinSuit(){
     temp.updateMatrix()
     sleeves.setMatrixAt(n,temp.matrix);sleeves.setColorAt(n++,c.setHex(color))
   }
-  const backOffset=V(),inverse=new T.Quaternion()
-  torso.userData.pose=(head,look,gloves,thrust,rotation)=>{
-    // Only physical head motion contributes to looking down inside the suit.
-    // The joystick rotates the entire rig, including its offsets, in space.
+  function swivel(i,at,r,color){
+    temp.position.copy(at)
+    temp.scale.setScalar(r)
+    temp.updateMatrix()
+    joints.setMatrixAt(i,temp.matrix)
+    joints.setColorAt(i,c.setHex(color))
+  }
+  const pivot=V(),inverse=new T.Quaternion(),localLook=V(),drive=V(),reach=V(),pole=V(),direction=V()
+  const bendAxes=[V(-.75,-1,.45).normalize(),V(.75,-1,.45).normalize()]
+  const attitude=new T.Euler(0,0,0,'YXZ')
+  let yaw=0,pitch=0,bank=0,tuck=0
+  torso.userData.pose=(head,look,gloves,thrust,rotation,dt=0,heading)=>{
+    // Dampen only the suit relative to the rig. Never filter the eyes or hands.
     if(rotation)torso.quaternion.copy(rotation)
-    else if(Math.hypot(look.x,look.z)>.15)torso.rotation.set(0,Math.atan2(-look.x,-look.z),0,'YXZ')
-    else torso.rotation.x=0
-    const localLook=axis.copy(look).applyQuaternion(inverse.copy(torso.quaternion).invert())
-    const lean=T.MathUtils.smoothstep(-localLook.y,.32,.99)
-    backOffset.set(0,0,.155+.25*lean).applyQuaternion(torso.quaternion)
-    torso.position.copy(head).add(backOffset)
-    torso.rotateX(.085+thrust*.045)
-    // The shoulder and chest are just below the helmet. Show them when
-    // looking down, keeping tracked hands independent of the torso.
-    for(const child of torso.children)if(child.isMesh&&child!==sleeves)child.visible=localLook.y<-.18
+    else torso.quaternion.identity()
+    inverse.copy(torso.quaternion).invert()
+    localLook.copy(look).applyQuaternion(inverse)
+    const lean=T.MathUtils.smoothstep(-localLook.y,.22,.96)
+    const flying=thrust&&heading
+    if(flying)drive.copy(heading).applyQuaternion(inverse)
+    const aim=flying?drive:localLook
+    const angle=Math.hypot(aim.x,aim.z)>.12?Math.atan2(-aim.x,-aim.z):yaw
+    const target=flying||!rotation?angle:angle*T.MathUtils.smoothstep(Math.abs(angle),.23,1.36)
+    const follow=1-Math.exp(-dt*5)
+    yaw+=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))*follow
+    pitch+=((flying?-.48+.53*drive.y:-.13*lean)-pitch)*follow
+    tuck+=((flying?0:lean)-tuck)*follow
+    hips.rotation.x=.51*tuck
+    hips.visible=localLook.y<-.18
+    bank+=((flying?-.15*drive.x:0)-bank)*follow
+    // Pitch about the shoulder girdle so an outstretched hand stays in reach.
+    torso.position.set(0,-.27,.062+.234*tuck).applyAxisAngle(up,yaw).applyQuaternion(torso.quaternion).add(head)
+    torso.quaternion.multiply(inverse.setFromEuler(attitude.set(pitch,yaw,bank)))
+    torso.position.sub(pivot.set(0,-.27,.048).applyQuaternion(torso.quaternion))
+    for(const child of torso.children)if(child.isMesh&&child!==sleeves&&child!==joints)child.visible=localLook.y<-.18
     torso.updateMatrixWorld(true)
+    inverse.copy(torso.quaternion).invert()
     n=0
     for(let i=0;i<2;i++){
       const s=i===0?-1:1,glove=gloves?.children[i]
@@ -326,25 +358,43 @@ export function cabinSuit(){
       if(glove?.visible){
         wrist.copy(glove.userData.wrist)
         torso.worldToLocal(glove.localToWorld(wrist))
+        direction.copy(glove.userData.toward).transformDirection(glove.matrixWorld).applyQuaternion(inverse)
       }else{
-        wrist.set((.42+.135*lean)*s,-.60+thrust*.028,-.28+.125*lean)
-        hands[i].position.copy(wrist);hands[i].position.z-=.04
+        wrist.set((.42+.09*lean)*s,-.61,-.29+.095*lean)
         hands[i].rotation.set(-.18,s*.32,s*-.46)
+        direction.set(0,0,-1).applyQuaternion(hands[i].quaternion)
+        hands[i].position.copy(wrist).addScaledVector(direction,.045)
       }
-      // Keep IK away from the visor if a controller is lifted to the face.
-      const behind=wrist.z>-.08&&wrist.y>-.19
-      if(behind)wrist.set(.36*s,-.38,-.12)
-      elbow.lerpVectors(shoulder,wrist,.51)
-      const bend=Math.sqrt(Math.max(0,.31**2-.25*shoulder.distanceToSquared(wrist)))
-      elbow.y-=bend*.88;elbow.x+=bend*.46*s
+      // Two-link IK. Intersect the upper-arm and forearm spheres. The palm
+      // steers the elbow around their common axis without moving the wrist.
+      reach.subVectors(wrist,shoulder)
+      const distance=reach.length()
+      if(distance<1e-5)reach.set(0,0,-1)
+      else reach.divideScalar(distance)
+      shoulder.addScaledVector(reach,.065*T.MathUtils.smoothstep(distance,.49,.71))
+      const d=Math.max(.00001,shoulder.distanceTo(wrist))
+      const upper=.33,lower=Math.max(.30,upper-d*.5)
+      const along=d>upper+lower?d*upper/(upper+lower):(upper**2-lower**2+d*d)/(2*d)
+      const bend=Math.sqrt(Math.max(0,upper**2-along**2))
+      const normal=bendAxes[i]
+      pole.set(s*.89,-.97,.59).addScaledVector(direction,-.65)
+      pole.addScaledVector(reach,-pole.dot(reach)).normalize()
+      normal.lerp(pole,1-Math.exp(-dt*18))
+      normal.addScaledVector(reach,-normal.dot(reach)).normalize()
+      if(normal.lengthSq()<.01)normal.crossVectors(reach,Math.abs(reach.y)<.9?up:axis.set(0,0,1)).normalize()
+      elbow.copy(shoulder).addScaledVector(reach,along).addScaledVector(normal,bend)
       segment(shoulder,elbow,.083,white)
       segment(shoulder,joint.lerpVectors(shoulder,elbow,.30),.085,silver)
       segment(joint.lerpVectors(shoulder,elbow,.35),tempEnd.lerpVectors(shoulder,elbow,.43),.086,0x657890)
-      segment(elbow,wrist,.069,white)
-      segment(joint.lerpVectors(elbow,wrist,.79),wrist,.075,dark)
-      segment(joint.lerpVectors(elbow,wrist,.82),tempEnd.lerpVectors(elbow,wrist,.88),.076,red)
+      swivel(i*2,elbow,.085,silver)
+      segment(elbow,wrist,.067,white)
+      segment(joint.lerpVectors(elbow,wrist,.76),tempEnd.lerpVectors(elbow,wrist,.94),.071,dark)
+      segment(joint.lerpVectors(elbow,wrist,.80),tempEnd.lerpVectors(elbow,wrist,.85),.072,silver)
+      swivel(i*2+1,wrist,.068,dark)
     }
-    sleeves.instanceMatrix.needsUpdate=sleeves.instanceColor.needsUpdate=true
+    sleeves.instanceMatrix.needsUpdate=joints.instanceMatrix.needsUpdate=true
+    if(sleeves.instanceColor.version===0)
+      sleeves.instanceColor.needsUpdate=joints.instanceColor.needsUpdate=true
   }
   const tempEnd=V()
   return torso

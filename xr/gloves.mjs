@@ -10,6 +10,8 @@ export function createGloves(){
   const hands=[0,1].map(()=>{
     const hand=new T.InstancedMesh(geometry,material,32)
     hand.frustumCulled=false
+    hand.userData.wrist=new T.Vector3()
+    hand.userData.toward=new T.Vector3()
     hand.instanceMatrix.setUsage(T.DynamicDrawUsage)
     group.add(hand)
     return hand
@@ -56,18 +58,23 @@ export function createGloves(){
         pose.quaternion.copy(grip.orientation)
         put(0xdce5ec,.05,.065,.052)
         toward.set(0,.6,-.8).applyQuaternion(pose.quaternion)
-        wrist.copy(pose.position).addScaledVector(toward,-.053)
+        wrist.copy(pose.position).addScaledVector(toward,-.066)
+        const side=src.handedness==='left'?-1:1
+        for(let i=0;i<4;i++){
+          pose.position.set(.009*side,.045-i*.027,-.039+.004*i).applyQuaternion(pose.quaternion).add(grip.position)
+          put(0xe6eef5,.041,.014,.025)
+        }
+        pose.position.set(-.036*side,.034,-.011).applyQuaternion(pose.quaternion).add(grip.position)
+        put(0xc6d1dd,.023,.032,.044)
       }
       if(viewer&&wrist.distanceToSquared(viewer)<.20**2)continue
       pose.quaternion.setFromUnitVectors(up,toward)
-      pose.position.copy(wrist).addScaledVector(toward,-.065)
-      put(0xe8edf4,.058,.105,.058)
+      pose.position.copy(wrist).addScaledVector(toward,.019)
+      put(0xe8edf4,.047,.048,.047)
       pose.position.copy(wrist)
-      put(0x3a4b5d,.055,.026,.055)
-      pose.position.addScaledVector(toward,-.024)
-      put(0x64768c,.054,.013,.054)
-      if(!hand.userData.wrist)hand.userData.wrist=new T.Vector3()
+      put(0x64768c,.052,.021,.052)
       hand.userData.wrist.copy(wrist)
+      hand.userData.toward.copy(toward)
       hand.count=count;hand.visible=true
       hand.instanceMatrix.needsUpdate=hand.instanceColor.needsUpdate=true
     }
