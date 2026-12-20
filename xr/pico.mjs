@@ -134,7 +134,33 @@ export function installXR(T, renderer, scene, base, opts) {
     }).catch(()=>{})
   }
   const handDrive=pointFlight(T)
+  // Measure hand displacement in the horizontal frame captured at pinch
+  // start. Turning the virtual rig must not feed back into the drag.
+  const grab=vector(),shift=vector(),across=vector()
+  let owner=null,turning=false,sealHover=false
+  function dragView(source,frame){
+    if(!source){owner=null;return}
+    const tip=frame.getJointPose(source.hand.get('index-finger-tip'),reference)?.transform.position
+    if(!tip){owner=null;return}
+    shift.subVectors(tip,viewer)
+    if(source!==owner){
+      owner=source;turning=false
+      grab.copy(shift)
+      across.set(1,0,0).applyQuaternion(lastView.orientation).setY(0).normalize()
+      return
+    }
+    shift.sub(grab)
+    const x=shift.dot(across),y=shift.y
+    const distance=Math.hypot(x,y)
+    if(!turning&&distance<=.012)return
+    const gain=turning?1:1-.012/distance
+    grab.add(shift)
+    turning=true
+    state.turn-=T.MathUtils.clamp(x*3.2*gain,-.085,.085)
+    state.pitch=T.MathUtils.clamp(state.pitch+T.MathUtils.clamp(y*2.6*gain,-.07,.07),-1.48,1.48)
+  }
   function clearInput() {
+    owner=null;sealHover=false
     handDrive.reset()
     flyingUntil=-Infinity;sealLatched=false
     keys.clear()
@@ -226,6 +252,7 @@ export function installXR(T, renderer, scene, base, opts) {
   rig.add(laser)
   const pointerOrigin=vector(),pointerDir=vector()
   state.placeCursor=dist=>{
+    cursor.m.visible=true
     cursor.m.position.copy(pointerOrigin).addScaledVector(pointerDir,dist)
     cursor.m.scale.setScalar(Math.max(.55,dist*.53))
     if(laser.visible){
@@ -410,7 +437,7 @@ export function installXR(T, renderer, scene, base, opts) {
     ray.set(0,0,-1).applyQuaternion(pose.orientation).applyQuaternion(inverse)
     if(ray.z>=-.001 || local.z<=0) return -2
     point.copy(local).addScaledVector(ray,-local.z/ray.z)
-    if(target===seal) return point.lengthSq()<.098**2 ? 6 : -2
+    if(target===seal) return point.lengthSq()<(sealHover?.136:.108)**2 ? 6 : -2
     const x=(point.x/width+.5)*pw, y=(.5-point.y/height)*ph
     if(x<0 || y<0 || x>pw || y>ph)return -2
     // A newly opened panel can sit under the reticle. Let the user
@@ -492,7 +519,7 @@ export function installXR(T, renderer, scene, base, opts) {
       blocked=!pointer
       opts.release?.()
     }
-    let hands={},gaze,right=false,left=false,menu=false,trigger=false,inspect=false,grip=false
+    let hands={},gaze,rightHand,right=false,left=false,menu=false,trigger=false,inspect=false,grip=false
     let quick=false,sx=0,sy=0,spin=0,lift=0
     const choosing=opts.choosing?.()
     if(choosing&&!state.menu){open(view,!!pointer);paint(-1)}
@@ -517,7 +544,7 @@ export function installXR(T, renderer, scene, base, opts) {
           const down=pinch(frame,s,reference,keys.get(s))
           keys.set(s,down)
           if(s.handedness==='left')left ||= down
-          else right ||= down
+          else if(down){right=true;rightHand=s}
         }else if(s.targetRayMode==='gaze'){
           gaze=frame.getPose(s.targetRaySpace,reference)?.transform
         }
@@ -549,10 +576,15 @@ export function installXR(T, renderer, scene, base, opts) {
     aimPose.position=sight.position
     assistedAim(aimPose.orientation,sight)
     const direct=!!transient
-    const pose=pointer?.ray||(gaze?aimPose:transient||aimPose)
+    let pose=pointer?.ray||(gaze?aimPose:transient||aimPose)
     state.source=pointer?'controller':gaze?'gaze':direct?'select':'head'
     if(!down)dragging=false
-    const onSeal=!state.menu&&!pointer&&hit(seal,pose)>=0
+    // The physical emblem is also a direct gaze target. Pitch assistance
+    // alone would send an eye ray aimed at its centre below the emblem.
+    const rawSeal=!state.menu&&!pointer&&!direct&&hit(seal,sight)>=0
+    if(rawSeal)pose=sight
+    const onSeal=rawSeal||!state.menu&&!pointer&&hit(seal,pose)>=0
+    sealHover=onSeal
     if(!state.menu&&!onSeal&&!transient&&!pointer)sealLatched=false
     const allowSeal=onSeal&&!sealLatched&&!flyingHands&&!handDrive.pointing&&!hands.anchor&&!down
     const h=state.menu?hit(panel,pose):allowSeal?6:-2
@@ -591,23 +623,24 @@ export function installXR(T, renderer, scene, base, opts) {
       center.m.scale.setScalar(1+.10*Math.sin(now*.005)+(now-activatedAt<230?.20:0))
     }
     center.m.visible=state.menu&&!!pointer&&!chartMode
-    state.trackingLabel=!state.menu&&!onSeal&&!hands.anchor&&!menuPress
+    state.trackingLabel=!state.menu&&!onSeal&&!hands.anchor&&!menuPress&&!right
     laser.visible=!!pointer
     pointerOrigin.copy(pose.position)
     pointerDir.set(0,0,-1).applyQuaternion(pose.orientation)
     cursor.m.visible=hovering||state.menu||!!pointer
+    cursor.m.quaternion.copy(view.orientation)
     if(cursor.m.visible) {
       const dist=hovering ? point.applyQuaternion(target.quaternion).add(target.position).distanceTo(pose.position) : state.menu?1.24:3
       state.placeCursor(dist)
-      cursor.m.quaternion.copy(view.orientation)
-      progress(cursor,hovering?tick.progress:0)
     }
+    progress(cursor,hovering?tick.progress:0)
     ring.m.visible=!state.menu&&!!hands.anchor
     if(ring.m.visible) {
       ring.m.position.copy(hands.anchor);ring.m.position.y+=.055
       ring.m.quaternion.copy(view.orientation);progress(ring,hands.progress)
     }
     const free=!state.menu&&!blocked&&!inside&&!hands.anchor&&!hands.held&&!menuPress
+    dragView(free&&!left?rightHand:null,frame)
     state.quick=free&&quick&&!quickHeld
     quickHeld=quick
     const response=x=>Math.sign(x)*Math.pow(Math.max(0,(Math.abs(x)-.18)/.82),1.45)
@@ -636,7 +669,7 @@ export function installXR(T, renderer, scene, base, opts) {
     state.aim=Math.atan2(Math.sin(state.aim),Math.cos(state.aim))
     state.elevation=forward.y
     state.action=free&&!flyingHands&&(left||inspect||direct)
-    state.pressed=!trigger&&free&&!onSeal&&!flyingHands&&(primaryEdge||direct)
+    state.pressed=!right&&!trigger&&free&&!onSeal&&!flyingHands&&(primaryEdge||direct)
     if(hands.held)handDrive.reset()
     if(free&&hand){
       flyingUntil=now+320

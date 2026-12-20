@@ -3,7 +3,7 @@ import {lightPaths,lensShader} from './blackhole.js'
 import {weather,auroras,prominences} from './activity.js'
 import {asteroidBelt,ringField} from './rocks.js'
 import {solarDepth} from './depth.js'
-import {clock,planets,apparentScale,stationFrame,galaxyFrames} from './orbits.js'
+import {clock,landmarks,planets,apparentScale,stationFrame,galaxyFrames} from './orbits.js'
 import * as T from 'three'
 import {V,LY,orbitScale,byId,catalog} from './universe.js'
 import {canvasMap,station,suit,voyager,cabinSuit,cabin,observer} from './models.js'
@@ -358,7 +358,7 @@ function planet(g,b,mobile){
         if(path.p>=.43)g.userData.approachFrom=null
         else body.quaternion.slerp(rotation,1-T.MathUtils.smootherstep(path.p,0,.43))
       }
-      if(id==='mars'||id==='jupiter'){
+      if(!g.userData.approachFrom&&(id==='mars'||id==='jupiter'||!g.userData.holdFocus)){
         pitch=body.rotation.x
         start=body.rotation.y-clock.time*spin
         if(!g.userData.holdFocus)g.userData.focus=null
@@ -1155,10 +1155,13 @@ export function createWorld(scene,camera,mobile,root=scene){
     if(tracking)tracking.userData.focus=null
     if(!b.obj)load(b)
     tracking=b.obj
-    if(b.id==='moon')tracking.userData.approachFrom=path?.landing?{rotation:b.obj.children[0].quaternion.clone(),path}:null
+    if(b.id==='moon'||b.id==='earth'){
+      const blend=path&&(path.landing||!detail&&!path.guided)
+      tracking.userData.approachFrom=blend?{rotation:b.obj.children[0].quaternion.clone(),path}:null
+    }
     tracking.userData.holdFocus=path?.guided||!!detail
-    tracking.userData.focus=({typhoon:[.903,.605],aurora:[.865,.879],storm:[.647,.373]})[detail]??
-      ({jupiter:[.647,.373],mars:[.284,.45]})[b.id]
+    tracking.userData.focus=landmarks[detail]??({jupiter:landmarks.storm,mars:[.284,.45]})[b.id]??
+      (!detail&&!path?.guided?({moon:[.5,.54],earth:[.89,.73]})[b.id]:null)
     sharpen(b.obj.userData.maps)
   }
   function pose(xr,gloves,thrust,dt,heading){

@@ -442,4 +442,44 @@ head=ray(-1);hold(1000);assert(!v.menu,'looking away dismisses full panel')
 head=sealAim;hold(1200)
 assert(!v.menu,'the seal must be left before a second activation')
 await session.end()
+for(const useGaze of [true,false]){
+  await start()
+  head=target=center
+  session.inputSources=useGaze?[gaze]:[]
+  tick(16)
+  if(useGaze)target=seal
+  else head=seal
+  hold(990)
+  assert(!v.menu,'direct emblem gaze requires one second')
+  tick(10)
+  assert(v.menu,'direct emblem gaze opens menu with assisted pitch enabled')
+  await session.end()
+}
+await start()
+head=target=center;session.inputSources=[];tick(16)
+const grabHand=hand('right'),grabTip=grabHand.hand.get('index-finger-tip')
+const grabThumb=grabHand.hand.get('thumb-tip')
+const dragTo=(x,y)=>{
+  grabTip.x=x;grabTip.y=y;Object.assign(grabThumb,grabTip)
+  tick(12)
+}
+session.inputSources=[grabHand,gaze]
+dragTo(.1,-.2);dragTo(.105,-.205)
+assert(!v.turn&&!v.pitch&&!v.thrust,'stationary pinch ignores jitter')
+session.dispatchEvent(Object.assign(new Event('selectstart'),{inputSource:{targetRayMode:'transient-pointer'},frame}))
+dragTo(.13,-.17)
+assert(v.turn<0&&v.pitch>0&&!v.pressed&&!v.thrust,'drag changes both axes without a system click')
+const grabYaw=v.turn,grabPitch=v.pitch
+hold(300)
+assert(v.turn===grabYaw&&v.pitch===grabPitch,'holding still produces no spin')
+session.inputSources=[];tick(12)
+session.inputSources=[grabHand];dragTo(.29,-.37)
+assert(v.turn===grabYaw&&v.pitch===grabPitch,'reappearing hand starts with a fresh anchor')
+dragTo(.26,-.4)
+assert(v.turn>grabYaw&&v.pitch<grabPitch,'drag down and left')
+grabThumb.x=.5;tick(12)
+const releasedYaw=v.turn
+grabTip.x=.38;tick(12)
+assert(v.turn===releasedYaw,'release stops rotation')
+await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')

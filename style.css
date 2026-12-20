@@ -130,3 +130,9 @@ p{line-height:1.9;color:#d4e2f2;user-select:text}
   #journey{bottom:60px;gap:0 8px;font-size:13px;padding:5px 10px}
   #journey button{padding:6px 4px}
 }
+#markers [data-landmark]{left:0;top:0;padding:0;background:none;border:0;backdrop-filter:none;color:#fff1d8;--pin:#ffda98}
+#markers [data-landmark] span{position:relative;padding:7px 12px;border-radius:16px;border:1px solid var(--pin);background:#071625ed}
+#markers [data-landmark]:hover span{background:#183642;color:var(--mint);border-color:currentColor}
+#markers [data-landmark]:before,#markers [data-landmark]:after{pointer-events:none;left:50%;top:50%;transform:rotate(var(--angle));transform-origin:0 50%}
+#markers [data-landmark]:before{width:var(--length);background:var(--pin)}
+#markers [data-landmark]:after{transform:rotate(var(--angle)) translateX(var(--length)) translate(-50%,-50%);transform-origin:0 0;border:2px solid var(--pin);background:#071625;box-shadow:0 0 6px #000}

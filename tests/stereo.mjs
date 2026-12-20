@@ -52,6 +52,10 @@ async function checkStereo(){
       return session
     }}})
   },!!process.env.BENCH)
+  if(process.env.PINS)await page.route('**/main.js*',async r=>{
+    const source=await (await r.fetch()).text()
+    await r.fulfill({contentType:'text/javascript',body:source+'\nwindow.run={T,xr,scene,flight,get aimed(){return aimedSite},enter(id){lesson=-1;goto(byId[id]);flight.route.duration=.1}}'})
+  })
   await page.goto(process.env.URL||'http://localhost:5286/')
   async function choose(guided,hands=false){
     await page.click('.pico-enter')
@@ -73,6 +77,44 @@ async function checkStereo(){
     await page.waitForFunction(term=>window.captions.some(s=>s.includes(term)),guided?'星际漫游':'飞行教学')
     await page.evaluate(()=>{window.handRay=null;window.titles=[]})
     await page.waitForTimeout(160)
+  }
+  if(process.env.PINS){
+    await choose(false,true)
+    for(const [body,key,pad] of [['earth','typhoon',false],['moon','ce3',true]]){
+      await page.evaluate(([body,pad])=>{
+        if(pad){window.session.inputSources=[window.pad];window.pad.gamepad.buttons[1].touched=true}
+        window.run.enter(body)
+      },[body,pad])
+      await page.waitForFunction(()=>!window.run.flight.route)
+      await page.waitForTimeout(300)
+      await page.evaluate(([key,pad])=>{
+        const {xr,scene,T}=window.run
+        const tag=scene.getObjectByName('site-'+key)
+        if(!tag?.visible)throw Error('No visible label for '+key)
+        const d=tag.position.clone().sub(xr.head).normalize().applyQuaternion(xr.orientation.clone().invert())
+        const yaw=Math.atan2(-d.x,-d.z)
+        const pitch=Math.asin(d.y)/(pad?1:2)
+        const {x,y,z,w}=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
+        window.handRay={position:{x:0,y:0,z:0},orientation:{x,y,z,w}}
+      },[key,pad])
+      await page.waitForFunction(key=>window.run.aimed===key,key,{timeout:3000})
+      await page.screenshot({path:'/tmp/sf16-xr-'+body+'.jpg',quality:94})
+      await page.evaluate(pad=>{
+        if(pad)window.pad.gamepad.buttons[5].pressed=true
+        else{
+          const p={x:-.1,y:-.3,z:-.38}
+          window.session.inputSources.push({handedness:'left',hand:new Map([
+            ['wrist',{...p,z:-.22}],['middle-finger-phalanx-proximal',{...p,z:-.31}],
+            ['thumb-tip',p],['index-finger-tip',p]
+          ])})
+        }
+      },pad)
+      await page.waitForFunction(key=>window.run.flight.route?.detail===key,key,{timeout:4000})
+      console.log('Direct flight',key,pad?'controller':'pinch')
+    }
+    await page.evaluate(()=>window.session.end())
+    assert.deepEqual(errors,[])
+    return
   }
   if(process.env.GAZE){
     await choose(true,true)

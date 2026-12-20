@@ -72,6 +72,9 @@ export const galaxyFrames={
   m31:new Euler(-Math.acos(.34),0,-.976,'ZYX'),
   opo0328a:new Euler(-Math.acos(.127),0,-.10,'ZYX')
 }
+// Shared texture coordinates for arrival framing and surface pins.
+export const landmarks={aurora:[.865,.879],typhoon:[.903,.605],storm:[.647,.373]}
+for(const site of sites)landmarks[site.id]=[.5+site.lon/360,.5+site.lat/180]
 export const stops={
  blueRing:['进入蓝色星环','m31',()=>V(.19,-.57,.114).applyEuler(galaxyFrames.m31).multiplyScalar(byId.m31.r)],
  dustLane:['穿越尘埃带','opo0328a',()=>V(-.25,-.71,.066).applyEuler(galaxyFrames.opo0328a).multiplyScalar(byId.opo0328a.r)],

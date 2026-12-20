@@ -10,6 +10,7 @@ import {Flight,solid} from './flight.js'
 import {createWorld} from './worlds.js'
 import {canvasMap} from './models.js'
 import {createGloves} from './xr/gloves.mjs'
+import {surfaceMarkers} from './landmarks.js'
 import {labelDistance} from './xr/target.mjs'
 import {installXR} from './xr/pico.mjs'
 
@@ -186,6 +187,7 @@ function open(html){
 }
 function close(){$('panel').hidden=true}
 function visit(key){
+  if(key==='record')return goto(byId.voyager,true)
   if(key==='landing')return landings()
   if(key==='rise'&&surface?.site.id==='ce3'){
     close();stop();earthrise()
@@ -366,17 +368,17 @@ function info(b){
 }
 function guide(){
   if(!language.startsWith('zh')){
-    open('<small>STARFLIGHT</small><h2>操作指南</h2><h3>自动漫游</h3><p>R · 继续漫游　 M · 星图导航　 V · 切换视角　 F · FPS</p><h3>自由飞行</h3><p>W A S D · 飞行　 Q E · 升降　 Shift · 加速　 Space · 中止航行</p><h3>手柄</h3><p>按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看</p><h3>手势</h3><p>悬停后翻掌一秒开星图 · 食指向下可下降 · 双手抬起加速 · 左捏选取</p><button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank">查看影像与软件来源</a></p>')
+    open('<small>STARFLIGHT</small><h2>操作指南</h2><h3>自动漫游</h3><p>R · 继续漫游　 M · 星图导航　 V · 切换视角　 F · FPS</p><h3>自由飞行</h3><p>W A S D · 飞行　 Q E · 升降　 Shift · 加速　 Space · 中止航行</p><h3>手柄</h3><p>按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看 · 金色标注直达</p><h3>手势</h3><p>右捏拖动转向 · 左捏金色标注直达 · 翻掌或注视徽记一秒开导航</p><button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank">查看影像与软件来源</a></p>')
     $('home').onclick=()=>goto(byId.station)
     return
   }
   open(`<small>FLIGHT MANUAL</small><h2>操作指南</h2>
-  <h3>自动漫游</h3><p>点击「自动漫游」出发。中断后按 R、点击「继续漫游」、按下摇杆或空手左捏可续游。途中可以暂停、跳站或直接推动摇杆接管飞行。金色箭头指向当前目标。</p>
+  <h3>自动漫游</h3><p>点击「自动漫游」出发。中断后按 R、点击「继续漫游」可续游。途中可以暂停、跳站或直接推动摇杆接管飞行。金色箭头指向当前目标。</p>
   <h3>自由飞行</h3><p>右上角滑杆图标打开飞行设置，调节自转、公转或暂停天体。拖动转向，W / S 前后飞，A / D 横移，Q 降 E 升。按住 Shift 加速，松开方向键悬停。触屏可按住推进，同时拖动画面转向。</p>
   <p>滚轮或滑杆调节速度倍率。远离天体会自动加速，靠近时减速。速度可以超过光速。</p>
   <h3>探索与观察</h3><p>M 打开星图，点击标注查看介绍。空格中止自动航行，Home 返回天宫。V 切换人称，H 隐藏或恢复界面，F 显示帧率。旅途中可以随时接管方向。</p>
   <h3>月面着陆</h3><p>从星图选择着陆点。抵达后可在着陆器周围低空漫游，按 E 抬升，Q 降低，或用手柄指向飞行方向。选择「返回月轨」离开。</p>
-  <h3>全空间</h3><p>抬右手沿食指方向飞行，双手抬起加速，放下右手悬停。空手漫游时通过控制面确认退出。左手捏合选取标注。翻掌或注视右下角徽记一秒打开导航。左摇杆沿身体方向移动，右摇杆带动整套航天服转向与俯仰。可以单独转头观察。A / X 开关面板。面板内用扳机确认，面板外按住扳机前进，侧握加速，B / Y 查看目标。</p>
+  <h3>全空间</h3><p>抬右手沿食指方向飞行，双手抬起加速，放下右手悬停。空手漫游时通过控制面确认退出。右手捏合拖动转向，左手捏合选取标注，金色箭头可直接飞往。翻掌或注视右下角徽记一秒打开导航。左摇杆沿身体方向移动，右摇杆带动整套航天服转向与俯仰。可以单独转头观察。A / X 开关面板。面板内用扳机确认，面板外按住扳机前进，侧握加速，B / Y 查看目标或直达金色标注。</p>
   <p>太阳系内的航程和标注距离经过压缩，方便观察相邻星球。三体实验为虚构，旅行者通信是本地模拟。</p>
   <button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank" rel="noopener">查看影像与软件来源</a></p>`)
   $('home').onclick=()=>goto(byId.station)
@@ -516,7 +518,9 @@ function steer(route){
   camera.rotation.set(xr.active?0:x,y,0)
   if(xr.active){
     xr.roomYaw=t.room+t.recenter*k
-    xr.pitch=x
+    // Apply only the route delta, preserving any pinch drag during transit.
+    xr.pitch+=x-(t.lastPitch??t.pitch)
+    t.lastPitch=x
   }
 }
 function goto(b,detail=false,guided=false){
@@ -658,7 +662,7 @@ function menu(){
   const here=at.id==='tri'?[['展开 / 收回',leave(()=>feature(at))],jump('outside')]:at.id==='voyager'?
     [['近看唱片',leave(()=>feature(at))],['模拟通信',()=>ping()],jump('pale')]:detailKeys(at).map(jump)
   const control=xr.source==='controller'
-  const help=control?'按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看':'悬停后翻掌一秒开星图 · 食指向下可下降 · 双手抬起加速 · 左捏选取'
+  const help=control?'按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看 · 金色标注直达':'右捏拖动转向 · 左捏金色标注直达 · 翻掌或注视徽记一秒开导航'
   const view=(title,hint,actions,article=false)=>{
     const object=article?b:surface?.site||at
     return {title,hint,actions:pad(actions),article,object,color:color(object.coords?byId.moon:object),range:object.coords||distance(object.d)}
@@ -759,6 +763,8 @@ function label(b){
   sprite.scale.set(.68,.14,1)
   sprite.renderOrder=8000;scene.add(sprite);b.sprite=sprite
 }
+const showLandmarks=surfaceMarkers(scene,camera,visit)
+let aimedSite
 const projected=V(),dir=V(),seen=[],inverse=new T.Quaternion()
 function markers(){
   const previous=aimed
@@ -842,6 +848,9 @@ function markers(){
     }
   }
   if(aimed)xr.placeCursor(hit)
+  const stopped=marking&&tour<0&&!exhibit&&!surface&&!flight.cabin&&!flight.speed&&!flight.route&&!xr.menu&&lesson<0
+  aimedSite=showLandmarks(stopped?at:null,xr)
+  if(aimedSite)aimed=null
   for(const b of catalog){
     if(b.sprite){
       b.sprite.visible=xr.active&&b.show
@@ -898,6 +907,9 @@ function frame(ms,frame){
     }else if(xr.quick&&(tour>=0||!hasBookmark||canQuickResume())){
       quickAction()
       motion.setScalar(0)
+    }else if(xr.pressed&&aimedSite){
+      motion.setScalar(0)
+      visit(aimedSite)
     }else if(xr.pressed&&(aimed||xr.source==='controller')){
       index=catalog.indexOf(aimed||at)
       motion.setScalar(0)
