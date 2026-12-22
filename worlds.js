@@ -203,10 +203,14 @@ function planet(g,b,mobile){
   else if(earth)day=mobile?map('earth_daymap'):texture('8k_earth_daymap.jpg')
   else if(['io','europa','ganymede','callisto','ceres','titan','pluto'].includes(id))day=texture(id+'.webp')
   else day=map(({venus:'venus_atmosphere',haumea:'moon',makemake:'mercury',eris:'moon'})[id]||id)
-  const m=shader({polarNight:{value:false},nearby:{value:0},moon:{value:id==='moon'},tris:{value:id==='tris'},day:{value:day},night:{value:earth?map('earth_nightmap'):null},clouds:{value:earth?(mobile?map('earth_clouds'):texture('clouds.webp')):null},
+  const m=shader({polarNight:{value:false},nearby:{value:0},moon:{value:id==='moon'},tris:{value:id==='tris'},
+    io:{value:id==='io'},europa:{value:id==='europa'},
+    sunA:{value:V(1,0,0)},sunB:{value:V(-1,0,0)},sunC:{value:V(0,1,0)},
+    day:{value:day},night:{value:earth?map('earth_nightmap'):null},clouds:{value:earth?(mobile?map('earth_clouds'):texture('clouds.webp')):null},
     tint:{value:new T.Color(tint[id]||0xffffff)},earth:{value:earth},saturn:{value:id==='saturn'},jupiter:{value:id==='jupiter'}},`
     ${terrain}
-    uniform bool moon,tris; uniform float nearby;
+    uniform bool moon,tris,io,europa; uniform float nearby;
+    uniform vec3 sunA,sunB,sunC;
     uniform sampler2D day,night,clouds;
     uniform bool earth,saturn,jupiter,polarNight;
     ${weather}
@@ -243,6 +247,19 @@ function planet(g,b,mobile){
         atmosphere+=vec3(.035,.24,.64)*pow(fresnel,2.8)+vec3(.52,1.32,1.75)*pow(fresnel,13.);
         atmosphere*=smoothstep(-.42,.32,sun);
         atmosphere+=texture2D(night,uv).rgb*(1.-smoothstep(-.27,.1,sun))*1.6;
+      }else if(jupiter){
+        // Warm golden-amber upper-troposphere haze + subtle polar blue scatter
+        float polarHaze=smoothstep(.45,.95,abs(n.y));
+        atmosphere=mix(vec3(.24,.18,.10),vec3(.12,.22,.42),polarHaze)*pow(fresnel,3.2)*smoothstep(-.25,.5,sun);
+      }else if(io){
+        // Volcanic sulfur plumes and glowing lava calderas visible on the night side
+        float hotspot=smoothstep(.76,.92,turbulence(n*16.))*smoothstep(.55,.85,albedo.r-albedo.b);
+        float pulse=.75+.25*sin(time*2.2+n.x*20.);
+        atmosphere=vec3(.22,.16,.04)*pow(fresnel,3.5)*max(0.,sun)+vec3(1.6,.34,.04)*hotspot*pulse*(.35+1.1*(1.-smoothstep(-.15,.25,sun)));
+      }else if(europa){
+        // Specular icy crust glint and faint blue water-vapor rim
+        float iceSpec=pow(max(0.,dot(reflect(-light,n),eye)),32.)*.32;
+        atmosphere=vec3(.18,.34,.54)*pow(fresnel,3.4)*max(0.,sun)+vec3(.78,.88,1.)*iceSpec*smoothstep(.25,.7,albedo.g);
       }else{
         atmosphere=vec3(.08,.12,.2)*pow(fresnel,4.)*max(0.,sun);
       }
@@ -254,13 +271,25 @@ function planet(g,b,mobile){
       }
       vec3 lit=albedo*(vec3(.023,.033,.057)+1.32*pow(max(0.,sun),.73))+atmosphere;
       if(tris){
-        vec2 grid=abs(fract(uv*vec2(118.,57.))-.5);
-        float signal=pow(1.-min(grid.x,grid.y),35.);
-        float island=smoothstep(.39,.64,turbulence(normalize(N)*12.));
-        float node=1.-smoothstep(.02,.115,length(grid));
-        lit=vec3(.005,.027,.065)+albedo*vec3(.21,.7,.83)+
-          vec3(.04,1.,.85)*island*(signal*.56+node*2.)+vec3(.1,.48,1.)*pow(fresnel,2.1);
-        lit+=vec3(1.,.34,.055)*pow(.5+.5*sin(uv.x*80.+time*1.7+uv.y*33.),12.)*signal;
+        // Real-time trinary illumination from Alpha, Beta and Proxima:
+        // scorching chaotic-era day side, icy obsidian night side with crisp polar circuitry.
+        float sA=max(0.,dot(n,normalize(sunA)));
+        float sB=max(0.,dot(n,normalize(sunB)));
+        float sC=max(0.,dot(n,normalize(sunC)));
+        float relief=turbulence(n*10.5);
+        float crust=smoothstep(.34,.68,relief);
+        vec3 rock=mix(vec3(.07,.08,.11),vec3(.24,.22,.20),albedo.g)*(.65+.7*crust);
+        vec3 trinary=vec3(1.15,.92,.66)*pow(sA,.8)+vec3(1.05,.52,.19)*pow(sB,.85)+vec3(.92,.2,.08)*pow(sC,.9);
+        float heat=clamp(sA*.7+sB*.65+sC*.4,0.,1.4);
+        vec3 atmo=(vec3(.12,.38,.78)+vec3(.88,.42,.12)*smoothstep(.35,1.1,heat))*pow(fresnel,2.6)*(.25+.85*heat);
+        vec2 grid=abs(fract(uv*vec2(140.,70.))-.5);
+        float trace=pow(1.-min(grid.x,grid.y),42.);
+        float nightMask=1.-smoothstep(.04,.35,heat);
+        float polar=smoothstep(.65,.94,abs(n.y));
+        float pulse=pow(.5+.5*sin(uv.x*90.+time*1.5-uv.y*42.),10.);
+        lit=rock*(vec3(.025,.035,.06)+trinary*1.38)+atmo;
+        lit+=vec3(.18,.78,.98)*trace*(.16+.55*nightMask+.75*polar)*crust;
+        lit+=vec3(1.,.64,.24)*trace*pulse*(.28*nightMask+.65*polar);
       }
       if(nearby>.001){
         vec3 q=normalize(N);
@@ -364,6 +393,11 @@ function planet(g,b,mobile){
         if(!g.userData.holdFocus)g.userData.focus=null
       }
     }
+    if(id==='tris'){
+      m.uniforms.sunA.value.subVectors(byId.alpha.p,b.p)
+      m.uniforms.sunB.value.subVectors(byId.beta.p,b.p)
+      m.uniforms.sunC.value.subVectors(byId.proxima.p,b.p)
+    }
     stones?.()
     unfold?.(time.value)
   }
@@ -429,7 +463,14 @@ function star(g,b){
       float mu=clamp(dot(normalize(N),normalize(E)),0.,1.);
       vec3 convection=texture2D(pic,uv).rgb;
       if(!solar){
-        gl_FragColor=vec4(tint*(.34+convection.g)*(.53+.47*mu),1.);
+        vec2 flow=uv+vec2(time*.012,-time*.008)+.008*vec2(sin(uv.y*22.+time*.7),cos(uv.x*26.-time*.5));
+        float g1=texture2D(pic,flow*1.8).g;
+        float g2=texture2D(pic,flow*4.3-vec2(time*.018,0.)).r;
+        float plasma=clamp(.42*convection.g+.38*g1+.35*g2,0.,1.);
+        vec3 core=mix(tint*.35,tint*1.38+vec3(.45,.36,.22),smoothstep(.15,.85,plasma));
+        float limb=pow(1.-mu,3.2);
+        vec3 c=core*(.55+.52*pow(mu,.55))+tint*limb*1.35+vec3(1.,.94,.82)*pow(plasma,4.)*.65;
+        gl_FragColor=vec4(vec3(1.)-exp(-1.15*c),1.);
       }else{
         vec2 q=uv+vec2(sin(uv.y*49.+time*.21),cos(uv.x*66.-time*.13))*.00087;
         float medium=texture2D(pic,vec2(q.x*3.+.001*time,.5+.31*sin(q.y*8.+q.x*4.))).g;
@@ -454,36 +495,66 @@ function star(g,b){
           d.x=fract(d.x+.5)-.5;
           if(dot(d,d)<.0025){
             float life=smoothstep(.015,.24,age)*(1.-smoothstep(.69,1.,age));
-            float radius=(k==0?.0085:.007+.008*fract(i*.339+.61))*(.58+.42*life);
+            float radius=(k==0?.0125:.0085+.0095*fract(i*.339+.61))*(.62+.38*life);
             float a=.51*sin(seed);
             vec2 p=mat2(cos(a),sin(a),-sin(a),cos(a))*(d*vec2(1.87,1.))/radius;
             float px=min(.26,pixel/radius);
             float cluster=spot(p,seed,px)*spot((p-vec2(1.57,.37))/.63,seed+3.,px);
             cluster*=spot((p+vec2(.64,.82))/.38,seed+1.,px)*spot((p-vec2(2.01,-.37))/.31,seed+2.,px);
             dark*=mix(1.,cluster,life);
+            // Bright magnetic faculae halo around active sunspot groups
+            float faculae=exp(-length(p-vec2(.6,.1))*.95)*smoothstep(.35,.85,cluster)*life;
+            blaze+=faculae*.32;
             // Paired flare ribbons brighten rapidly, separate and then decay.
             float t=(age-.46)*18.;
-            float burst=smoothstep(-.23,.02,t)*exp(-max(t,0.)*1.32);
+            float burst=smoothstep(-.23,.02,t)*exp(-max(t,0.)*1.25);
             vec2 v=p-vec2(.81,.06);
             float braid=rockNoise(vec3(v*6.,seed+time*.6));
             float curl=v.y+.27*sin(v.x*2.+seed)+.19*sin(v.x*4.+seed)+.26*(braid-.5)+.08*(grains-.4);
             float ribbons=abs(abs(curl)-(.24+.23*clamp(t,0.,2.)));
             float kern=exp(-abs(v.x)*.94);
-            blaze+=burst*(exp(-ribbons*12.)*kern*(7.+braid*18.)+
-              exp(-length(v)*1.41)*1.35+exp(-.68*length(v))*.81);
+            blaze+=burst*(exp(-ribbons*13.)*kern*(8.5+braid*20.)+
+              exp(-length(v)*1.41)*1.45+exp(-.68*length(v))*.88);
           }
         }
         vec3 c=mix(vec3(.43,.023,.001),vec3(1.5,.54,.042),smoothstep(.06,.73,flux));
         c+=vec3(.98,.77,.35)*(activity*.88+smoothstep(.65,1.,flux));
         c=mix(c,vec3(1.28,.78,.24)*(.29+.95*flux)*(.59+flux),closeUp*.76);
         c*=dark*(.38+.62*pow(mu,.67));
-        c+=vec3(1.,.57,.21)*blaze+vec3(.32,.62,1.)*max(0.,blaze-1.07);
-        c+=vec3(1.,.49,.12)*pow(1.-mu,11.)*(.48+medium);
+        c+=vec3(1.,.57,.21)*blaze+vec3(.38,.68,1.)*max(0.,blaze-1.02);
+        c+=vec3(1.,.49,.12)*pow(1.-mu,10.)*(.52+medium);
+        // Filmic roll-off prevents harsh yellow clipping while preserving fiery plasma contrast
+        c=vec3(1.)-exp(-1.12*c);
         gl_FragColor=vec4(c,1.);
       }
       #include <colorspace_fragment>
     }`))
-  if(!solar){g.userData.tick=t=>{face.rotation.y=t*.005;glare.visible=b.d>38*b.r};return}
+  if(!solar){
+    const corona=mesh(g,plane,shader({tint:{value:new T.Color(color)}},`
+      uniform vec3 tint;
+      void paintSurface(){
+        vec2 p=(vUv-.5)*4.2;
+        float r=length(p);
+        if(r<.92||r>2.05)discard;
+        float a=atan(p.y,p.x);
+        float h=max(0.,r-1.);
+        float rays=.62+.24*sin(a*7.+time*.9)+.16*cos(a*13.-time*1.3)+.12*sin(a*23.+time*2.1);
+        float e=(exp(-h*9.5)*.95+exp(-h*3.2)*.26)*rays;
+        vec3 c=mix(tint,vec3(1.,.96,.88),exp(-h*14.));
+        gl_FragColor=vec4(c,min(1.,e)*smoothstep(.92,1.,r)*(1.-smoothstep(1.62,2.05,r)));
+      }`,add))
+    g.userData.tick=t=>{
+      face.rotation.y=t*.024
+      const range=g.position.length()/Math.max(1e-6,g.scale.x)
+      glare.visible=b.d>38*b.r
+      corona.visible=range<48
+      if(corona.visible){
+        corona.lookAt(0,0,0)
+        corona.scale.setScalar(2.05/Math.sqrt(Math.max(.04,1-1/(range*range))))
+      }
+    }
+    return
+  }
   const halo=mesh(g,plane,shader({pic:{value:map('sun')}},`
     uniform sampler2D pic;
     void paintSurface(){
@@ -844,135 +915,193 @@ function galaxy(g,b){
 }
 
 // One world-space shell for both views: from the polar laboratory and from orbit.
+// A two-dimensional proton unfolding: silver-mirror dimensional membrane, thin-film
+// iridescence, wafer-scale etched circuits, and a fleeting geometric "giant eye"
+// interference pattern across the sky before locking into a planetary sophon lattice.
 function protonShell(g){
   const amount={value:0},exterior={value:0}
   const shell=mesh(g,sphere,shader({amount,exterior},`
     uniform float amount,exterior;
-    float ridge(float x,float width){
-      return 1.-smoothstep(width,width+max(.0002,fwidth(x)),abs(x));
-    }
-    vec3 tile(vec2 uv){
-      vec2 pitch=vec2(1.,1.73205);
-      vec2 a=mod(uv,pitch)-pitch*.5;
-      vec2 b=mod(uv-pitch*.5,pitch)-pitch*.5;
-      vec2 q=dot(a,a)<dot(b,b)?a:b;
-      vec2 cell=uv-q;
-      float seed=fract(sin(dot(floor(cell*3.+.5),vec2(38.3,14.75)))*4178.);
-      return vec3(q,seed);
+    float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float lineMask(float d,float w){
+      return 1.-smoothstep(w,w+max(.0003,fwidth(d)),abs(d));
     }
     void paintSurface(){
       vec3 n=normalize(N);
       float theta=acos(clamp(n.y,-1.,1.));
       float az=atan(n.z,n.x);
-      float arc=theta*mix(10.,1.83,exterior);
-      float front=3.36*amount*amount;
-      float curtain=1.-smoothstep(front-.035,front+.023,theta);
+      float front=3.34*amount*amount;
+      float curtain=1.-smoothstep(front-.04,front+.02,theta);
       if(curtain<.001)discard;
-      // The folds radiate from the polar launch site. A travelling gold
-      // contact line writes a finer network behind it as it reaches the far pole.
-      float gate=exp(-abs(front-theta)*58.);
+      float arc=theta*mix(7.5,2.2,exterior);
       vec2 chart=vec2(cos(az),sin(az))*arc;
-      vec3 h=tile(chart*3.55);
-      vec2 p=abs(h.xy);
-      float edge=.5-max(p.x,dot(p,vec2(.5,.866025)));
-      float cell=ridge(edge,.009)*.76+ridge(edge-.041,.004)*.36;
-      float pin=ridge(length(p)-.091,.012);
-      float vein=ridge(min(p.x,abs(dot(p,vec2(.866,-.5)))),.009);
-      float spark=pow(.5+.5*cos(arc*8.-time*2.+h.z*3.4),12.);
-      float meridian=abs(sin(12.*az+.23*sin(arc*1.72-time*.26)));
-      float spoke=exp(-meridian*42.)+.21*exp(-meridian*4.);
-      float wave=arc*6.+.64*sin(az*12.+.58*time)+.36*sin(az*24.-time*.7);
-      float hoop=ridge(abs(fract(wave*.15915)-.5),.007);
-      float light=pow(.5+.5*cos(az*32.+2.3*sin(az*7.+arc*.7)+time*.74),5.);
-      float shafts=light*(.35+.65*pow(.5+.5*cos(arc*5.-time),3.));
-      vec3 teal=vec3(.09,.86,1.),gold=vec3(1.,.54,.135);
-      vec3 silk=mix(vec3(.11,.075,.42),vec3(.021,.41,.6),.5+.5*sin(wave+time*.3));
-      vec3 c=silk*(.43+.57*shafts)+teal*(cell*.67+spoke*.75+shafts*.6);
-      c+=gold*(gate*2.+hoop*.72+pin*.71+spark*(vein+1.4*cell+.21));
-      c+=vec3(.69,.23,.98)*.14*pow(.5+.5*cos(az*130.+wave*.5),5.);
-      gl_FragColor=vec4(c,curtain*mix(.9,.42,exterior));
+      // Silver-white unfolding wavefront tearing across the dome
+      float waveFront=exp(-abs(front-theta)*52.);
+      float afterGlow=exp(-max(0.,front-theta)*9.)*smoothstep(0.,.06,front-theta);
+      // Multi-scale wafer-grade orthogonal + diagonal etched circuits
+      vec2 g1=chart*6.5;
+      vec2 f1=abs(fract(g1)-.5);
+      float bus=lineMask(min(f1.x,f1.y),.008);
+      vec2 g2=mat2(.7071,-.7071,.7071,.7071)*chart*14.;
+      vec2 f2=abs(fract(g2)-.5);
+      float micro=lineMask(min(f2.x,f2.y),.006);
+      float cellId=hash2(floor(g1));
+      float subId=hash2(floor(g2));
+      float litCell=step(.52,cellId);
+      float pad=lineMask(length(f1)-.14,.01)*litCell;
+      float via=(1.-smoothstep(.02,.055,length(f1)))*step(.68,cellId);
+      // High-speed data currents racing along etched tracks
+      float signal=pow(.5+.5*sin(arc*18.-time*4.2+cellId*12.),14.);
+      float microPulse=pow(.5+.5*cos((g2.x+g2.y)*3.5-time*3.1+subId*9.),10.);
+      // Thin-film silver-mirror iridescence & curved dimensional folds
+      float mu=abs(dot(n,normalize(E)));
+      float fold=sin(az*8.+arc*2.4-time*.55)*.5+.5;
+      vec3 irid=.5+.5*cos(6.283*(vec3(.0,.12,.28)+mu*.65+fold*.18+time*.04));
+      vec3 mirror=mix(vec3(.07,.11,.19),vec3(.42,.52,.66),pow(1.-mu,1.8))*mix(vec3(.82,.9,1.),irid,.34);
+      // Fleeting iconic "Giant Eye" mirror-fold interference in mid-unfolding (amount ~0.35..0.85)
+      float eyeWindow=smoothstep(.26,.48,amount)*(1.-smoothstep(.76,.96,amount))*(1.-exterior);
+      vec2 eyePos=vec2(atan(n.x,-n.z),n.y-.34);
+      float eyeR=length(eyePos*vec2(1.05,1.85));
+      float iris=exp(-abs(eyeR-.36)*26.)*.95+exp(-abs(eyeR-.19)*34.)*1.2;
+      float pupil=exp(-eyeR*eyeR*42.)*smoothstep(.02,.11,eyeR);
+      float lids=exp(-abs(eyePos.y-.22*cos(clamp(eyePos.x*2.4,-1.57,1.57)))*28.)+
+                 exp(-abs(eyePos.y+.22*cos(clamp(eyePos.x*2.4,-1.57,1.57)))*28.);
+      float eyeMask=eyeWindow*(iris+lids*.85+pupil*.6)*smoothstep(1.1,.2,abs(eyePos.x));
+      // Combine: cool silver-chrome membrane + crisp platinum/gold etched circuitry
+      vec3 silver=vec3(.86,.94,1.),cyan=vec3(.38,.86,1.),gold=vec3(1.,.76,.38);
+      vec3 c=mirror*(.42+.32*afterGlow);
+      c+=silver*(bus*.48+micro*.22+waveFront*2.4);
+      c+=cyan*(micro*microPulse*.85+pad*.55+afterGlow*.42);
+      c+=gold*(bus*signal*1.45+via*1.1+waveFront*.9);
+      c+=mix(silver,gold,.35)*eyeMask*1.35;
+      // Soft filmic compression so the wavefront gleams without harsh clipping
+      c=vec3(1.)-exp(-1.15*c);
+      gl_FragColor=vec4(c,curtain*mix(.86,.48,exterior));
     }`,{...add,side:T.DoubleSide}))
   shell.material.forceSinglePass=true
   shell.scale.setScalar(1.083)
   return t=>{
     const start=byId.tri.obj?.userData.start
-    shell.visible=start!=null&&t>start+1.1
+    shell.visible=start!=null&&t>start+.85
     exterior.value=T.MathUtils.smoothstep(byId.tris.d/byId.tris.r,1.1,1.7)
-    if(shell.visible)amount.value=Math.min(1,(t-start-1.1)/5.6)
+    if(shell.visible)amount.value=Math.min(1,(t-start-.85)/5.8)
   }
 }
 function laboratory(g){
-  const rand=random(417),mist=glow(g,0x2764dc,3,.46)
-  mist.position.z=-.9
-  const city=new T.InstancedMesh(new T.CylinderGeometry(.04,.115,1,5),new T.MeshStandardMaterial({color:0x243658,metalness:.5}),320)
+  const rand=random(417)
+  // Cold polar megastructure skyline: faceted obsidian monoliths with subtle vertical light slits
+  const towerGeo=new T.BoxGeometry(.18,1,.18)
+  const city=new T.InstancedMesh(towerGeo,new T.MeshStandardMaterial({color:0x101a28,metalness:.72,roughness:.32}),220)
   const o=new T.Object3D(),lines=[],cols=[]
-  for(let i=0;i<320;i++){
-    const x=(rand()-.5)*9,z=-.85-rand()*4,h=.24+rand()**2*1.1
-    o.position.set(x,h*.5-.69,z);o.scale.set(.47,h,.47);o.updateMatrix();city.setMatrixAt(i,o.matrix)
-    for(let k=0;k<6;k++){lines.push(x,h-.67-k*.031,z+.024);cols.push(.05,.72,.98)}
+  for(let i=0;i<220;i++){
+    const angle=(i/220)*Math.PI*2+(rand()-.5)*.08
+    const dist=2.35+rand()**1.3*3.4
+    const x=Math.cos(angle)*dist,z=Math.sin(angle)*dist
+    const cluster=Math.sin(angle*5+1.2)*.5+.5
+    const h=.32+rand()**2.1*(.85+cluster*1.35)
+    const w=.45+rand()*.9
+    o.position.set(x,h*.5-.62,z)
+    o.rotation.set(0,-angle,0)
+    o.scale.set(w,h,w*.72)
+    o.updateMatrix();city.setMatrixAt(i,o.matrix)
+    if(rand()<.55){
+      const top=h-.62
+      lines.push(x,top+.02,z);cols.push(rand()<.28?1:.45,rand()<.28?.72:.88,rand()<.28?.38:1)
+    }
   }
-  g.add(city);points(g,lines,cols,4)
-  const jade=new T.MeshStandardMaterial({color:0x1c3449,metalness:.56,roughness:.31})
-  const light=new T.MeshBasicMaterial({color:0x44eee4}),gold=new T.MeshBasicMaterial({color:0xffbb66})
-  const deck=mesh(g,new T.CylinderGeometry(1.51,1.68,.14,48),jade)
-  deck.position.y=-.53
+  g.add(city);points(g,lines,cols,3.6)
+  // Subtle cold polar atmospheric horizon glow behind the accelerator
+  const mist=glow(g,0x1d4278,3.6,.24)
+  mist.position.set(0,-.15,-1.6)
+  // Stepped obsidian & brushed-titanium accelerator platform
+  const obsidian=new T.MeshStandardMaterial({color:0x0e1824,metalness:.78,roughness:.22})
+  const titanium=new T.MeshStandardMaterial({color:0x2b3e52,metalness:.7,roughness:.28})
+  const cyan=new T.MeshBasicMaterial({color:0x78e8ff})
+  const gold=new T.MeshBasicMaterial({color:0xffca78})
+  const whiteBeam=new T.MeshBasicMaterial({...add,color:0xd8f4ff,opacity:.32})
+  const deck=mesh(g,new T.CylinderGeometry(1.62,1.88,.14,64),obsidian)
+  deck.position.y=-.54
+  const innerDeck=mesh(g,new T.CylinderGeometry(1.18,1.28,.06,64),titanium)
+  innerDeck.position.y=-.45
+  // Three architectural magnetic-confinement pylons framing the back & sides (open toward +Z viewer)
+  for(const a of [-Math.PI*.5,Math.PI*.15,Math.PI*.85]){
+    const arch=mesh(g,new T.TorusGeometry(1.38,.026,8,36,Math.PI*.36),titanium)
+    arch.rotation.set(0,-a,.18)
+    arch.position.set(Math.cos(a)*.72,-.46,Math.sin(a)*.72)
+    const trim=mesh(g,new T.TorusGeometry(1.35,.006,6,36,Math.PI*.34),cyan)
+    trim.rotation.copy(arch.rotation);trim.position.copy(arch.position)
+  }
+  // Concentric precision calibration rings on the deck
+  for(let i=0;i<7;i++){
+    const tor=mesh(g,new T.TorusGeometry(.28+.185*i,.0028,6,96),i%3===0?gold:cyan)
+    tor.rotation.x=Math.PI/2;tor.position.y=-.418
+  }
+  // Three tall Trisolaran observers arranged symmetrically around the confinement well
   const scientists=[]
   for(let i=0;i<3;i++){
-    const s=observer([0x5ffff4,0xffb460,0xbb9dff][i],i)
-    s.position.set((i-1)*.79,-.46,i===1?-.68:.36)
-    s.scale.setScalar(i===1?1.83:1.64)
+    const s=observer([0x7cf5ff,0xffcb74,0xb4a4ff][i],i)
+    s.position.set((i-1)*.84,-.46,i===1?-.74:.32)
+    s.scale.setScalar(i===1?1.92:1.74)
     g.add(s);scientists.push(s)
   }
-  for(let i=0;i<9;i++){
-    const tor=mesh(g,new T.TorusGeometry(.22+.144*i,.003,5,88),i%4?light:gold)
-    tor.rotation.x=1.571;tor.position.y=-.454
-  }
-  const emitter=mesh(g,new T.CylinderGeometry(.213,.34,.21,12),jade)
-  emitter.position.y=-.36
-  const beam=mesh(g,new T.CylinderGeometry(.018,.107,.51,32,1,true),new T.MeshBasicMaterial({...add,color:0x36ffff,opacity:.19}))
-  beam.position.y=.003
+  // Central particle emitter well
+  const emitter=mesh(g,new T.CylinderGeometry(.24,.38,.22,24),obsidian)
+  emitter.position.y=-.34
+  const collar=mesh(g,new T.TorusGeometry(.245,.012,8,48),gold)
+  collar.rotation.x=Math.PI/2;collar.position.y=-.23
+  const beam=mesh(g,new T.CylinderGeometry(.016,.095,.72,32,1,true),whiteBeam)
+  beam.position.y=.08
+  // Precision gimbaled confinement rings surrounding the micro-proton
   const orbit=new T.Group()
-  g.add(orbit);orbit.position.set(0,.19,.26)
+  g.add(orbit);orbit.position.set(0,.26,.22)
+  const gimbals=[]
   for(let i=0;i<4;i++){
-    const axis=mesh(orbit,new T.TorusGeometry(.19+i*.035,.004,6,72),i%2?light:gold)
-    axis.rotation.set(i*1.18,.8+i*.66,0)
-    mesh(axis,new T.SphereGeometry(.018,10,8),gold).position.x=.19+i*.035
+    const axis=mesh(orbit,new T.TorusGeometry(.16+i*.036,.0032,6,72),i%2?cyan:gold)
+    axis.rotation.set(i*1.12,.7+i*.62,0)
+    mesh(axis,new T.SphereGeometry(.012,10,8),gold).position.x=.16+i*.036
+    gimbals.push(axis)
   }
-  const orb=mesh(g,new T.IcosahedronGeometry(.081,2),gold)
+  const orb=mesh(g,new T.IcosahedronGeometry(.065,2),new T.MeshBasicMaterial({color:0xf2fbff}))
   orb.position.copy(orbit.position)
-  glow(orb,0xff903c,.85,1.5)
-  const lattice=mesh(orb,new T.IcosahedronGeometry(.133,1),new T.MeshBasicMaterial({...add,color:0x56fcec,wireframe:true}))
+  glow(orb,0x9be8ff,.75,1.35)
+  const lattice=mesh(orb,new T.IcosahedronGeometry(.112,1),new T.MeshBasicMaterial({...add,color:0xffcf7a,wireframe:true}))
+  // Focused dimensional beam shooting to the zenith when unfolding triggers
   const rays=[],colors=[]
-  for(let k=0;k<64;k++){
+  for(let k=0;k<72;k++){
     const a=k*2.4
     for(let i=0;i<32;i++)for(const j of [i,i+1]){
       const u=j/32
-      const r=.018+u*u*(1.4+Math.sin(a)*.84)
-      rays.push(r*Math.cos(a+u*2),u*4.6,r*Math.sin(a+u*2))
-      colors.push(.31+u*.29,.81,1)
+      const r=.012+u*u*(1.25+Math.sin(a*2)*.55)
+      rays.push(r*Math.cos(a+u*1.6),u*5.2,r*Math.sin(a+u*1.6))
+      colors.push(.65+.35*u,.88,1)
     }
   }
   const fanGeometry=new T.BufferGeometry()
   fanGeometry.setAttribute('position',new T.Float32BufferAttribute(rays,3))
   fanGeometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   const fan=new T.LineSegments(fanGeometry,new T.LineBasicMaterial({...add,vertexColors:true}))
-  g.add(fan);fan.position.set(0,.19,.26)
+  g.add(fan);fan.position.set(0,.26,.22)
   g.userData.tick=t=>{
     const age=t-(g.userData.start??Infinity)
     const progress=T.MathUtils.smoothstep(age,0,2.2)
     scientists.forEach((s,i)=>{
-      s.rotation.y=(1-i)*.74+.018*Math.sin(t*.38+i)
+      s.rotation.y=(1-i)*.68+.015*Math.sin(t*.38+i)
       s.userData.animate(t,progress)
     })
-    orbit.rotation.set(t*.51,t*.62,t*.19)
-    orbit.scale.setScalar(1+Math.sin(progress*Math.PI)*.69-progress*.77)
-    orb.rotation.y=t*.5;lattice.rotation.x=t
-    orb.position.y=.19+2*progress*progress
+    const spinBoost=1+progress*3.2
+    gimbals.forEach((r,i)=>{
+      r.rotation.x+=.008*(i+1)*spinBoost
+      r.rotation.y+=.01*(i%2?1:-1)*spinBoost
+    })
+    orbit.scale.setScalar(1+Math.sin(progress*Math.PI)*.85-progress*.82)
+    orb.rotation.y=t*.7;lattice.rotation.set(t*1.2,t*.8,0)
+    orb.position.y=.26+2.6*progress*progress
     orb.scale.setScalar(1-progress*.975)
+    beam.material.opacity=.22+.48*Math.sin(progress*Math.PI)
     fan.visible=progress>0
     fan.scale.setScalar(.02+.98*progress)
-    fan.rotation.y=t*.42
-    fan.material.opacity=(.16+.7*Math.sin(progress*Math.PI))*progress
+    fan.rotation.y=t*.55
+    fan.material.opacity=(.18+.72*Math.sin(progress*Math.PI))*progress
   }
 }
 
@@ -1054,7 +1183,12 @@ export function createWorld(scene,camera,mobile,root=scene){
         if(inner.visible)inner.userData.tick(t)
       }
     }
-    else if(b.id==='voyager')g.add(voyager(texture('record.jpg')))
+    else if(b.id==='voyager'){
+      const probe=voyager(texture('record.jpg'))
+      g.add(probe)
+      g.userData.tick=t=>probe.userData.tick?.(t)
+      g.userData.ping=t=>{probe.userData.pingAt=t}
+    }
     else if(b.id==='tri')laboratory(g)
     else if(b.id==='hole')blackHole(g)
     else if(b.id==='horizon')g.name='Observable horizon'
@@ -1212,17 +1346,22 @@ export function createWorld(scene,camera,mobile,root=scene){
         else l.visible=!far
       }
     }
-    diagram=T.MathUtils.smoothstep(Math.abs(byId.sun.delta.y)/orbitScale,.32,2.9)*(1-T.MathUtils.smoothstep(d,16,38))
+    const targetDiagram=T.MathUtils.smoothstep(Math.abs(byId.sun.delta.y)/orbitScale,.65,3.4)*(1-T.MathUtils.smoothstep(d,16,38))
     // Inclined dwarf-planet orbits can sit high above the ecliptic even
     // when the viewer is only a few radii from the surface.
-    if(diagram>0)for(const b of catalog)if(b.section===2)diagram*=T.MathUtils.smoothstep(b.d/b.r,10,90)
+    let nextDiagram=targetDiagram
+    if(nextDiagram>0)for(const b of catalog)if(b.section===2||b.section===1)nextDiagram*=T.MathUtils.smoothstep(b.d/b.r,12,85)
     const earth=byId.earth,mo=byId.moon.orbit.offset
     // A detour above the ecliptic must not turn into a diagram halfway through.
-    moonBoost=T.MathUtils.smoothstep(earth.d,48000,79000)*(1-T.MathUtils.smoothstep(earth.d,250000,420000))*T.MathUtils.smoothstep(Math.abs(earth.delta.y),29000,70000)
+    const nextMoonBoost=T.MathUtils.smoothstep(earth.d,52000,82000)*(1-T.MathUtils.smoothstep(earth.d,250000,420000))*T.MathUtils.smoothstep(Math.abs(earth.delta.y),34000,76000)
     if(route){
-      const k=T.MathUtils.smoothstep(route.p,0,1)
+      const k=T.MathUtils.smootherstep(route.p,0,1)
       diagram=route.diagram*(1-k)+(route.detail==='system'?k:0)
       moonBoost=route.moonBoost*(1-k)+(route.detail==='earthMoon'?k:0)
+    }else{
+      // Smoothly damp diagram & moonBoost transitions during free flight so planets never pop or breathe.
+      diagram=dt>0?T.MathUtils.damp(diagram,nextDiagram,4.5,dt):nextDiagram
+      moonBoost=dt>0?T.MathUtils.damp(moonBoost,nextMoonBoost,4.5,dt):nextMoonBoost
     }
     moonPath.visible=moonBoost>.01
     if(moonPath.visible){

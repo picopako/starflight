@@ -73,10 +73,14 @@ export function installXR(T, renderer, scene, base, opts) {
   const palm = createPalmMenu(), focus = timer(), away = timer()
   const keys = new Map(), controllers=controllerMode()
   let controllerSelect=null
+  let lastPointer=null
   const state = {
     head:vector(),look:vector(),suitRotation:new T.Quaternion(),roomYaw:0,roomLook:vector(),stickFlight:false,orientation:new T.Quaternion(),rayOrigin:vector(),rayDirection:vector(),
     active:false, menu:false, x:0, y:0, drive:0, steer:0, thrust:0, aim:0, elevation:0,
-    action:false, pressed:false, grip:false, dt:0, source:'head', turn:0, pitch:0, begin, draw
+    action:false, pressed:false, grip:false, dt:0, source:'head', turn:0, pitch:0, begin, draw,
+    pulse(strength=.25,ms=30){
+      if(state.source==='controller')lastPointer?.s?.gamepad?.hapticActuators?.[0]?.pulse?.(strength,ms)
+    }
   }
   state.openMenu=()=>{if(lastView)open(lastView)}
   let session, pending = false, last = 0, initPose = true, previous = false, blocked = false
@@ -376,13 +380,15 @@ export function installXR(T, renderer, scene, base, opts) {
       c.textAlign='left';c.textBaseline='middle';c.fillStyle=light
       c.font='34px system-ui,sans-serif'
       let line='',y=508
-      for(const ch of translate(target.info)){
-        if(c.measureText(line+ch).width>446){
-          c.fillText(line,70,y);line='';y+=49
+      const raw=translate(target.info)
+      const tokens=raw.includes(' ')?raw.match(/\S+\s*/g)||[raw]:Array.from(raw)
+      for(const tok of tokens){
+        if(line&&c.measureText(line+tok).width>446){
+          c.fillText(line.trimEnd(),70,y);line='';y+=49
         }
-        line+=ch
+        line+=tok
       }
-      c.fillText(line,70,y)
+      if(line)c.fillText(line.trimEnd(),70,y)
       text(state.source==='controller'?'扳机确认   ·   A / X 导航':'翻掌导航   ·   抬右手推进',290,828,30,ink,452)
     }
     if(page?.chart){
@@ -511,6 +517,7 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     const sources=Array.from(session.inputSources)
     const {pointer,active,changed}=controllers.sample(now,frame,reference,sources,controllerSelect,viewer)
+    lastPointer=pointer
     opts.gloves?.draw(frame,reference,sources,pointer?active:null,viewer)
     const selected=!!pointer&&controllerSelect===pointer.s
     controllerSelect=null
@@ -605,6 +612,7 @@ export function installXR(T, renderer, scene, base, opts) {
     else if(h>=0&&(pointer?confirm:tick.fire)){
       dragging=sliderMode&&h===1&&down
       opts.feedback?.()
+      pointer?.s?.gamepad?.hapticActuators?.[0]?.pulse?.(.32,28)
       activatedAt=now
       buttons[h].run()
       if(h<count&&opts.dismiss?.())close()

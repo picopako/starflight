@@ -20,21 +20,21 @@ const route=[
  ['belt','小行星带','穿过火星与木星之间的岩石群。','这些碎块来自太阳系形成的早期。这里为游览放大了岩石的密度。'],
  ['jupiter','木星风暴','前方的气态巨行星能装下一千多个地球。','云带间的红色漩涡是一场持续了数百年的巨大风暴。'],
  ['saturn','土星环缝','远看像一整张唱片的土星环，其实有无数条细环。','注意环上那条深色弧线，它叫卡西尼环缝。'],
- ['saturn','穿越冰环','现在降低高度，看看光环由什么组成。','近处的冰岩和远处的细粒以不同速度掠过。','rings'],
+ ['saturn','穿越冰环','现在降低高度，看看光环由什么组成。','近处的冰岩和远处的细粒以不同速度掠过。','rings',10],
  ['uranus','天王星','接下来是一颗几乎躺着自转的冰巨星。','沿细环观察它倾斜的自转轴。天王星的一个季节长达二十多年。'],
  ['neptune','海王星','现在抵达八大行星中最外侧的一颗。','蓝色云层之下是剧烈的大气运动，风速可超过音速。'],
  ['pluto','冥王星','越过海王星，进入柯伊伯带。','在这颗矮行星上找找心形的汤博区，左半边是广阔的氮冰平原。'],
  ['voyager','旅行者 1 号','加速追赶一艘在 1977 年离开地球的飞船。','我们已与旅行者并肩飞行。它的高增益天线仍朝向遥远的家园。'],
  ['voyager','金唱片','随船出发的还有地球上的声音、音乐和问候。','唱片封套上刻着播放说明。谁会是下一位听众？',true],
  ['voyager','回望 · 暗淡蓝点','让我们调出旅行者 1 号在 1990 年拍下的照片。','光束里那个不到一个像素的蓝点，就是地球。我们都曾在那里。','pale',13],
- ['tris','三颗太阳','进入虚构的三体世界。先停在远处，看看三颗恒星如何相互牵引。','它们交替靠近、分离。试着追踪其中一颗，猜猜它下一次转向。','suns',15],
- ['tris','三体星','向下靠近三体星，寻找极地上空的实验场。','光网沿山脊延伸，观测者正在同步磁环。'],
- ['tri','智子实验场','前方是质子展开实验。请留意中央的发光球。','抬头看，光网正在越过天顶，包裹整颗三体星。','lab',13],
+ ['tris','三颗太阳','进入虚构的三体世界。三颗恒星在引力中立体翻滚，牵引出难以预测的乱纪元。','三色阳光交替炙烤行星表面。试着追踪其中一颗，猜猜它下一次转向。','suns',16],
+ ['tris','三体星','向下靠近三体星，三颗太阳正同时照亮这颗饱经炙烤与冰封的行星。','高纬极地透出冷冽的信息脉络，观测者正在实验场同步磁约束环。'],
+ ['tri','智子实验场','前方是三体极地粒子加速器。镜面观测者正准备启动质子二维展开。','抬头看，银白镜面与蚀刻电路正覆盖整片苍穹，高维褶皱在天顶闪现。','lab',15],
  ['milky','寻找太阳','回望银河系。刚刚启程的地方，已经小到只剩一个光点。','金色信标指向猎户臂上的太阳。下一站就在银河系的明亮中心。'],
  ['hole','银心黑洞','我们正驶向人马座 A*。留意星光如何绕过中央的阴影。','吸积盘背面发出的光绕过黑洞，在轮廓上下形成亮弧。',false,10],
- ['m31','仙女座星系','从仙女座出发的光，要走约两百五十万年才能到达地球。','穿过明亮的蓝色星环，我们已来到银河系之外。'],
+ ['m31','仙女座星系','从仙女座出发的光，要走约两百五十万年才能到达地球。','穿过明亮的蓝色星环，我们已来到银河系之外。',false,10],
  ['heic0506a','涡状星系','下一站是一对相互牵引的星系。','循着旋臂，找找涡状星系旁的小伴星系。'],
- ['heic0506a','深入旋臂','现在穿进旋臂，蓝色区域聚集着年轻的恒星。','向身后看，星团已将我们包围。','arm'],
+ ['heic0506a','深入旋臂','现在穿进旋臂，蓝色区域聚集着年轻的恒星。','向身后看，星团已将我们包围。','arm',10],
  ['opo0328a','草帽星系','接下来，从侧面接近一个星系。','那条狭长的尘埃带遮住了部分星光，勾勒出草帽的轮廓。'],
  ['horizon','宇宙的尽头','我们能看到的最远处，会是宇宙的边缘吗？','光来得及抵达的范围是观测边界。接下来是三种空间形态的猜想。',false,34]
 ]
@@ -73,7 +73,7 @@ export function visor(scene){
   arrow.renderOrder=8091
   group.add(strip,arrow)
   let last='',due=0
-  return function update(time,xr,flight,target,tour,paused,caption,shortcut,lesson){
+  return function update(time,xr,flight,target,tour,paused,caption,shortcut,lesson,dwellBar=null){
     group.visible=xr.active&&!xr.menu&&(!!lesson||tour>=0||!!shortcut||xr.source!=='controller'&&!!flight.route)
     if(!group.visible)return
     group.position.copy(xr.head)
@@ -95,8 +95,9 @@ export function visor(scene){
     const hint=lesson?.hint||shortcut||(tour>=0?(paused?(xr.source==='controller'?'在控制面选择继续或换站，推进即可自由飞行':'翻掌打开控制面，选择继续或自由飞行'):caption):flight.route?'距目标 '+distance(target.d):
       xr.source==='controller'?'扳机前进  ·  B / Y 查看  ·  A / X 导航':'抬右手指向飞行  ·  左捏选取  ·  翻掌导航')
     const title=translate(line),subtitle=caption===hint?hint:translate(hint)
-    const width=Math.round(448*(lesson?.progress||0))
-    const key=title+subtitle+width
+    const bar=lesson?.progress??dwellBar
+    const width=Math.round(448*(bar||0))
+    const key=title+subtitle+(bar!=null?width:-1)
     if(key===last)return
     last=key
     ctx.clearRect(0,0,1024,232)
@@ -111,13 +112,19 @@ export function visor(scene){
     ctx.fillStyle='#f5fbff';ctx.font='500 46px system-ui'
     if(wrap){
       let cut=Math.ceil(subtitle.length/2)
-      for(let i=cut-3;i<=cut+3;i++)if('。！？，、 '.includes(subtitle[i])){cut=i+1;break}
-      if('。！？，、'.includes(subtitle[cut]))cut++
-      ctx.fillText(subtitle.slice(0,cut),512,127,952)
-      ctx.fillText(subtitle.slice(cut),512,188,952)
+      if(subtitle.includes(' ')){
+        let best=cut,gap=Infinity
+        for(let i=1;i<subtitle.length-1;i++)if(subtitle[i]===' '&&Math.abs(i-cut)<gap){gap=Math.abs(i-cut);best=i+1}
+        cut=best
+      }else{
+        for(let i=cut-3;i<=cut+3;i++)if('。！？，、 '.includes(subtitle[i])){cut=i+1;break}
+        if('。！？，、'.includes(subtitle[cut]))cut++
+      }
+      ctx.fillText(subtitle.slice(0,cut).trimEnd(),512,127,952)
+      ctx.fillText(subtitle.slice(cut).trimStart(),512,188,952)
     }else ctx.fillText(subtitle,512,155,952)
     ctx.shadowBlur=0;ctx.shadowOffsetY=0
-    if(lesson?.progress!=null){
+    if(bar!=null){
       ctx.fillStyle='#ffffff38';ctx.fillRect(288,218-top,448,5)
       ctx.fillStyle='#9fffe7';ctx.fillRect(288,218-top,width,5)
     }

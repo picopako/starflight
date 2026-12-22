@@ -12,19 +12,22 @@ export const weather=`
     return center+spin(a)*p*axes;
   }
   vec3 redStorm(vec2 q,vec3 base){
-    vec2 center=vec2(.647,.358),axes=vec2(.022,.035);
+    vec2 center=vec2(.647,.358),axes=vec2(.024,.037);
     vec2 p=(q-center)/axes;
     float r=length(p);
-    if(r<1.68){
-      vec2 flow=vortex(q,center,axes,.49);
-      float cloud=turbulence(vec3((flow-center)*230.,time*.14));
-      vec3 scarlet=texture2D(day,flow+.0013*(cloud-.5)).rgb;
-      float a=atan(p.y,p.x)-time*.42;
-      float curl=sin(a*4.-r*27.+9.*cloud);
-      float stream=smoothstep(.53,.89,r);
-      scarlet=scarlet*(.66+.74*cloud+.19*curl)+vec3(.26,.117,.037)*pow(max(0.,curl),3.)*stream;
-      scarlet+=vec3(.13,.027,.003)*(1.-smoothstep(.08,.4,r));
-      base=mix(base,scarlet,1.-smoothstep(.84,1.49,r));
+    if(r<1.95){
+      vec2 flow=vortex(q,center,axes,.52);
+      float cloud=turbulence(vec3((flow-center)*240.,time*.16));
+      float fine=turbulence(vec3((flow-center)*520.,time*.28));
+      vec3 scarlet=texture2D(day,flow+.0015*(cloud-.5)).rgb;
+      float a=atan(p.y,p.x)-time*.46;
+      float curl=sin(a*3.-r*24.+8.5*cloud)+.45*cos(a*6.-r*38.+5.*fine);
+      float stream=smoothstep(.35,.92,r)*(1.-smoothstep(1.1,1.72,r));
+      float collar=exp(-pow((r-.98)*4.8,2.));
+      scarlet=scarlet*(.72+.62*cloud+.16*curl)+vec3(.28,.11,.03)*pow(max(0.,curl),2.5)*stream;
+      scarlet=mix(scarlet,vec3(.96,.88,.78)*(.75+.4*fine),collar*.28*(.5+.5*sin(a*2.+cloud*6.)));
+      scarlet+=vec3(.16,.035,.006)*(1.-smoothstep(.08,.48,r));
+      base=mix(base,scarlet,1.-smoothstep(.88,1.76,r));
     }
     return base;
   }
@@ -180,15 +183,19 @@ export function prominences(g,time){
         float z=p.z+.41*(n.z-.5)+.11*sin(p.y*9.+seed);
         float dist=length(vec2(x/span,(y-.055)/top));
         float shell=abs(dist-1.);
-        float wave=(1.-smoothstep(.026,.35,shell))*(.72+.38*sin(5.*x+seed+age*8.));
-        float crest=length(vec2(x/(.62*span),(y-top)/.193));
-        float cap=(1.-smoothstep(.26,1.26,crest))*blast*(1.-fall);
-        float jet=(1.-smoothstep(.035,.31,abs(x)))*(1.-smoothstep(.03,top+.03,y));
-        float energy=(wave*(.48+.52*y)+cap*.75+jet*(.19+1.48*exp(-abs(age-.28)*16.)));
-        energy*=(1.-smoothstep(.73,.998,abs(p.x)))*max(0.,.76-z*z*1.62)*smoothstep(.01,.1,p.y)*(1.-smoothstep(.82,.995,p.y));
-        float glow=energy*(.25+1.55*smoothstep(.24,.77,n.z))*(1.-.46*fall);
-        color+=vec3(1.,.115,.011)*glow+vec3(.32,.46,.078)*glow*glow;
-        color+=vec3(1.,.85,.41)*smoothstep(.81,1.45,glow);
+        // Crisp multi-stranded magnetic plasma loops and coronal rain filaments
+        float strandA=1.-smoothstep(.015,.22,shell);
+        float strandB=1.-smoothstep(.012,.16,abs(dist-.82));
+        float braid=.62+.38*sin(11.*x+14.*y+seed+age*9.5);
+        float wave=(strandA*.85+strandB*.52)*braid;
+        float crest=length(vec2(x/(.58*span),(y-top)/.16));
+        float cap=(1.-smoothstep(.22,1.12,crest))*blast*(1.-fall);
+        float jet=(1.-smoothstep(.022,.22,abs(x)))*(1.-smoothstep(.03,top+.06,y));
+        float energy=(wave*(.52+.48*y)+cap*.68+jet*(.22+1.65*exp(-abs(age-.28)*16.)));
+        energy*=(1.-smoothstep(.68,.98,abs(p.x)))*max(0.,.74-z*z*1.75)*smoothstep(.01,.11,p.y)*(1.-smoothstep(.80,.98,p.y));
+        float glow=energy*(.28+1.65*smoothstep(.22,.76,n.z))*(1.-.42*fall);
+        color+=vec3(1.,.14,.012)*glow+vec3(.45,.52,.08)*glow*glow;
+        color+=vec3(1.,.90,.54)*smoothstep(.76,1.38,glow);
       }
       gl_FragColor=vec4(color*stepSize*1.68,life);
       #include <logdepthbuf_fragment>

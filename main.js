@@ -469,6 +469,7 @@ function nextStop(){
   }else goto(b,detail,true)
 }
 $('tour').onclick=()=>hasBookmark?startAt(bookmark):startAt(0)
+$('prev').onclick=()=>startAt(Math.max(0,tour-1))
 $('legs').onclick=directory
 $('pause').onclick=pauseTour
 $('leaveTour').onclick=stop
@@ -476,7 +477,7 @@ $('skip').onclick=nextStop
 function stop(){
   preview?.finish(true)
   endTour()
-  flight.route=null;flight.speed=0;$('path').hidden=true
+  flight.route=null;flight.stopMotion();$('path').hidden=true
 }
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const azimuth=v=>Math.atan2(-v.x,-v.z)
@@ -539,7 +540,7 @@ function goto(b,detail=false,guided=false){
   const route=flight.route
   route.next=next
   route.guided=guided
-  flight.speed=0
+  flight.stopMotion()
   planTurn(route)
   const site=next?null:destination
   if(site||detail==='pale'||b===byId.horizon){
@@ -557,6 +558,7 @@ function feature(b){
   if(b.id==='tri'){
     const data=b.obj.userData
     data.start=data.start==null?now:null
+    if(data.start!=null){music?.cue('unfold');xr.pulse(.35,140)}
     notify(data.start==null?'已收回实验装置':'抬头看 · 智子正从天顶向全球展开')
   }else if(b.id==='voyager'){
     if(xr.active){goto(b,true);return}
@@ -570,8 +572,10 @@ function ping(output){
   const report=s=>{lastSignal=s;if(output)output.textContent=translate(s);else notify(s)}
   report('上行信号已发送 · 等待模拟回波…')
   const range=distance(byId.voyager.d)
+  byId.voyager.obj?.userData.ping?.(now)
+  xr.pulse(.22,35)
   music?.cue('ping')
-  setTimeout(()=>report('收到模拟遥测 · 日心速度 17 km/s · 相距 '+range),1450)
+  setTimeout(()=>{report('收到模拟遥测 · 日心速度 17 km/s · 相距 '+range);xr.pulse(.18,28)},1450)
 }
 let stats='',specialId=''
 function updateLocation(){
@@ -879,6 +883,14 @@ function updateHud(){
   $('bearing').textContent=String(Math.round(yaw)%360).padStart(3,'0')+'°'
   ticks.forEach((el,i)=>el.style.left=(50+(i-12-(yaw%15)/5)*5)+'%')
   if(flight.route)document.querySelector('progress').value=flight.route.p
+  if(tour>=0){
+    const total=itinerary[tour][3]||7
+    const pct=!flight.route&&dwell>0?Math.max(0,Math.min(100,(1-dwell/total)*100)):0
+    $('dwellBar').style.setProperty('--dwell',pct.toFixed(1)+'%')
+    $('prev').disabled=tour<=0
+  }
+  const activeAim=!xr.active&&(!!drag||flight.speed>0||!!motion.lengthSq())&&tour<0&&!flight.route
+  $('aim').classList.toggle('idle',!activeAim)
   updateLocation()
 }
 function frame(ms,frame){
@@ -962,7 +974,7 @@ function frame(ms,frame){
       if(tour>=0){
         $('caption').textContent=itinerary[tour][1]
         dwell=itinerary[tour][3]
-        if(arrival===byId.tri)arrival.obj.userData.start=now
+        if(arrival===byId.tri){arrival.obj.userData.start=now;music?.cue('unfold');xr.pulse(.35,140)}
       }
       $('path').hidden=true
       if(view==='pale'||arrival===byId.horizon){
@@ -983,8 +995,9 @@ function frame(ms,frame){
     const descending=surface.descent
     if(flying&&tour>=0&&surface.rise==null)surface.guided=(surface.guided||0)+dt
     if(flying&&surface.rise!=null)surface.earthrise(surface.rise+=dt)
-    if(flying)surface.update(dt,motion,flight.throttle*(xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1))
-    if(descending&&!surface.descent&&surface.altitude<1.7)music?.cue('touchdown')
+    if(flying)surface.update(dt,motion,flight.throttle*(xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1),xr.active)
+    if(descending&&!surface.descent&&surface.altitude<1.7){music?.cue('touchdown');xr.pulse(.45,85)}
+    else if(surface.stepped){music?.cue('step');xr.pulse(.16,22)}
     flight.speed=surface.speed
   }else if(horizon){
     const boost=xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')
@@ -1030,7 +1043,8 @@ function frame(ms,frame){
   if(!xr.active&&ms-lastLabels>45){markers();lastLabels=ms}
   if(!xr.active&&ms-lastHud>90){updateHud();lastHud=ms}
   const shortcut=canQuickResume()?'按下摇杆继续 · '+guidebook[bookmark][0]:''
-  instruments(now,xr,flight,selected||at,tour,paused,$('caption').textContent,shortcut,promptForLesson())
+  const dwellProgress=tour>=0&&!flight.route&&dwell>0?Math.max(0,Math.min(1,1-dwell/(itinerary[tour][3]||7))):null
+  instruments(now,xr,flight,selected||at,tour,paused,$('caption').textContent,shortcut,promptForLesson(),dwellProgress)
   if(xr.active)xr.draw()
   else renderer.render(scene,camera)
 }

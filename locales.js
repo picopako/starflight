@@ -88,6 +88,7 @@ table(`
 暂停|Pause|Pausa|Pause|Pause|一時停止|일시 정지
 继续|Resume|Continuar|Reprendre|Weiter|再開|계속
 完成|Finish|Finalizar|Terminer|Beenden|完了|완료
+上一站|Prev|Anterior|Précédent|Zurück|前の地点|이전 지점
 下一站|Next|Siguiente|Étape suivante|Weiter|次の地点|다음 지점
 翻掌打开控制面，选择继续或自由飞行|Palm up for the menu. Choose Resume or Free flight.|Palma arriba. Elige Continuar o Vuelo libre.|Levez la paume. Choisissez Continuer ou Vol libre.|Handfläche hoch. Weiter oder Freiflug wählen.|手のひらを上にして再開か自由飛行を選択。|손바닥을 위로 올려 계속 또는 자유 비행을 선택하세요.
 确认退出漫游？|Leave the tour?|¿Salir del recorrido?|Quitter la visite ?|Tour verlassen?|ツアーを終了しますか？|여행을 종료할까요?

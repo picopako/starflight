@@ -28,7 +28,8 @@ nav button:hover,#fly:hover,#close:hover,nav .active{color:var(--mint);backgroun
 #ticks i{position:absolute;width:1px;background:#d5e6f096;height:6px;top:4px}
 #ticks i.major{height:13px}
 #ticks:after{content:'';position:absolute;left:50%;top:0;border:5px solid transparent;border-top:8px solid var(--mint);transform:translateX(-50%)}
-#aim{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border:1px solid #dfffff91;border-radius:100%;box-shadow:0 0 6px #0004}
+#aim{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border:1px solid #dfffff91;border-radius:100%;box-shadow:0 0 6px #0004;transition:opacity .45s ease}
+#aim.idle{opacity:0}
 #aim:before{content:'';position:absolute;inset:10px;background:white;border-radius:50%}
 #markers button{position:absolute;white-space:nowrap;padding:7px 11px;font-size:13px;gap:7px;letter-spacing:.04em;color:white;background:#051022a8;border:1px solid #c4e9ff35;backdrop-filter:blur(8px);border-radius:6px}
 #markers button:hover{color:var(--mint);border-color:var(--mint)}
@@ -81,7 +82,8 @@ p{line-height:1.9;color:#d4e2f2;user-select:text}
 #tour{height:53px;padding:0 18px;background:#081d2dbd;border:1px solid #8cfde188;border-radius:14px;backdrop-filter:blur(12px);font-weight:550}
 #tour:before{content:'';border:6px solid transparent;border-left:10px solid var(--mint);margin-right:-5px}
 #journey{display:flex;align-items:center;gap:14px;position:absolute;left:50%;bottom:21%;transform:translateX(-50%);width:max-content;max-width:94%;padding:12px 17px;background:#04102158;text-shadow:0 1px 4px #000,0 1px 8px #000;border:1px solid #bddeff25;border-radius:14px}
-#journey>div{text-align:center;min-width:245px;max-width:420px}
+#journey>div{text-align:center;min-width:245px;max-width:420px;position:relative}
+#dwellBar{display:block;height:2px;margin:7px auto 0;width:var(--dwell,0%);max-width:100%;background:linear-gradient(90deg,transparent,var(--mint));border-radius:2px;transition:width .12s linear}
 #journey small{font-size:13px;margin-bottom:2px}
 #journey button{white-space:nowrap;color:var(--mint);padding:8px 6px}
 #journey button:hover{color:white}

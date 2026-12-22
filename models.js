@@ -217,6 +217,8 @@ export function voyager(texture){
   for(let k=0;k<3;k++){
     const x=-2.98-k*.49
     cyl(black,.189,.46,x,0,0,0,0,half)
+    // Subtle thermal glow along the RTG radioisotope thermoelectric generator fins
+    cyl(basic(0x521808),.193,.12,x,0,0,0,0,half)
     for(let i=0;i<10;i++)box(silver,.442,.025,.55,x,0,0,i*.314)
   }
   for(let i=0;i<32;i++){
@@ -226,15 +228,65 @@ export function voyager(texture){
   }
   const dish=[]
   for(let k=0;k<24;k++)dish.push(new T.Vector2(k*.08,(k*.08)**2*.205))
-  put(new T.LatheGeometry(dish,72),new T.MeshStandardMaterial({color:white,side:T.DoubleSide}),0,.82,0,1.02)
+  put(new T.LatheGeometry(dish,72),new T.MeshStandardMaterial({color:white,roughness:.58,metalness:.14,side:T.DoubleSide}),0,.82,0,1.02)
   cyl(dark,.92,.67,0,.05,0)
   cyl(gold,.96,.12,0,.36,0)
   cyl(gold,.96,.08,0,-.28,0)
   box(dark,.93,.55,.52,0,.04,.805)
-  cyl(gold,.232,.07,0,.05,1.08,half)
-  const disc=new T.CircleGeometry(.214,64),uv=disc.attributes.uv
+  // Beveled gold mounting collar + 16 perimeter fasteners around the Golden Record
+  const brass=new T.MeshStandardMaterial({color:0xd8a848,metalness:.84,roughness:.24})
+  cyl(brass,.236,.072,0,.05,1.08,half)
+  put(new T.TorusGeometry(.226,.014,10,64),brass,0,.05,1.116)
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8
+    cyl(silver,.0065,.018,.227*Math.cos(a),.05+.227*Math.sin(a),1.124,half)
+  }
+  // Custom brushed gold-plated copper shader: keeps NASA cover engravings razor-sharp
+  // while adding realistic anisotropic specular sheen and fine concentric micro-grooves.
+  const disc=new T.CircleGeometry(.214,72),uv=disc.attributes.uv
   for(let i=0;i<uv.count;i++)uv.setXY(i,.238+(uv.getX(i)-.5)*.456,.51+(uv.getY(i)-.5)*.807)
-  put(disc,new T.MeshBasicMaterial({map:texture}),0,.05,1.119)
+  const recordTime={value:0}
+  const recordMat=new T.ShaderMaterial({
+    uniforms:{pic:{value:texture},time:recordTime},
+    vertexShader:`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec2 vUv,vLocal;
+      varying vec3 vNorm,vEye;
+      void main(){
+        vUv=uv;
+        vLocal=position.xy/.214;
+        vec4 w=modelMatrix*vec4(position,1.);
+        vNorm=normalize(mat3(modelMatrix)*normal);
+        vEye=cameraPosition-w.xyz;
+        gl_Position=projectionMatrix*viewMatrix*w;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader:`
+      #include <logdepthbuf_pars_fragment>
+      uniform sampler2D pic;
+      uniform float time;
+      varying vec2 vUv,vLocal;
+      varying vec3 vNorm,vEye;
+      void main(){
+        vec3 base=texture2D(pic,vUv).rgb;
+        vec3 n=normalize(vNorm),e=normalize(vEye);
+        float r=length(vLocal);
+        float a=atan(vLocal.y,vLocal.x);
+        // Subtle anisotropic brushed-gold sheen & concentric micro-grooves
+        vec3 light=normalize(vec3(-.55,.62,.56));
+        vec3 h=normalize(light+e);
+        float aniso=pow(abs(sin(a*2.+.65+e.x*1.8-e.y*1.2)),5.);
+        float spec=pow(max(0.,dot(n,h)),28.)*(.38+.62*aniso);
+        float groove=.96+.04*sin(r*210.);
+        float rim=pow(1.-max(0.,dot(n,e)),3.);
+        vec3 col=base*groove*(.96+.16*dot(n,light))+vec3(1.,.86,.48)*(spec*.48+rim*.16);
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+        #include <logdepthbuf_fragment>
+      }`
+  })
+  put(disc,recordMat,0,.05,1.119)
   for(let s of [-1,1]){
     rod(white,.032,[s*1.4,1.13,.54],[0,1.69,1.53])
     rod(silver,.016,[s*.53,-.19,0],[s*4,-3.55,.5])
@@ -245,7 +297,29 @@ export function voyager(texture){
   for(let i=0;i<15;i++)cyl(dark,.21,.079,-2.73-.098*i,0,0,0,0,half)
   for(let i=0;i<3;i++)box(gold,.31,.25,.56,2.82+i*.32,0,0)
   rod(silver,.025,[-.7,.23,0],[-9.1,4.3,-2])
-  return end()
+  const craft=end()
+  // Expanding telemetry pulse ring emitted from the high-gain feed horn when pinging
+  const pulseMat=new T.MeshBasicMaterial({color:0x7cf5ff,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
+  const pulseRing=new T.Mesh(new T.RingGeometry(.22,.28,48),pulseMat)
+  pulseRing.position.set(0,1.78,1.68);pulseRing.rotation.x=1.02-half
+  craft.add(pulseRing)
+  const beacon=new T.Mesh(new T.SphereGeometry(.032,12,8),basic(0x78f5ff))
+  beacon.position.set(0,1.84,1.76)
+  craft.add(beacon)
+  craft.userData.pingAt=-Infinity
+  craft.userData.tick=t=>{
+    recordTime.value=t
+    beacon.scale.setScalar(.8+.35*Math.sin(t*3.2))
+    const age=t-craft.userData.pingAt
+    pulseRing.visible=age>=0&&age<2.4
+    if(pulseRing.visible){
+      const u=age/2.4
+      pulseRing.scale.setScalar(1+u*14)
+      pulseRing.position.set(0,1.78+u*1.8,1.68+u*2.8)
+      pulseMat.opacity=(1-u)*(1-u)*.85
+    }
+  }
+  return craft
 }
 
 // First-person suit uses metres. The head can pitch independently of the torso.
@@ -706,15 +780,17 @@ export function cabin(){
   return interior
 }
 
-// Quiet, upright figures. A rigid ceramic mantle surrounds a softly lit
-// sensory face. Only the inner light, head and hands respond to the experiment.
+// Tall, austere Trisolaran observers: mirror-obsidian and brushed platinum
+// silhouettes floating above the deck, with transparent electromagnetic
+// thought-waves pulsing inside a sleek visor and a suspended quantum prism.
 export function observer(tint,variant){
-  const root=new T.Group(),{put,ball,end}=parts()
-  const pearl=new T.MeshStandardMaterial({color:0xe1e8e9,roughness:.32,metalness:.28,side:T.DoubleSide})
-  const fabric=new T.MeshStandardMaterial({color:[0x1b4554,0x3e3c52,0x333558][variant],metalness:.27,roughness:.65,side:T.DoubleSide})
-  const seam=new T.MeshStandardMaterial({color:0xb6a178,metalness:.48,roughness:.4})
+  const root=new T.Group(),{put,ball,cyl,rod,end}=parts()
+  const chrome=new T.MeshStandardMaterial({color:0xdce8f2,roughness:.14,metalness:.88,side:T.DoubleSide})
+  const obsidian=new T.MeshStandardMaterial({color:[0x0c1724,0x141728,0x111a26][variant],metalness:.78,roughness:.18,side:T.DoubleSide})
+  const titanium=new T.MeshStandardMaterial({color:0x8fa3b8,metalness:.72,roughness:.28})
+  const gold=new T.MeshStandardMaterial({color:0xd8b97c,metalness:.82,roughness:.22})
   const glow=new T.MeshBasicMaterial({color:tint})
-  // Sweep a variable-radius section along the digit or shell ridge.
+  const pulse=new T.MeshBasicMaterial({color:tint,transparent:true,opacity:.48,blending:T.AdditiveBlending,depthWrite:false})
   function sweep(batch,material,points,radii){
     const curve=new T.CatmullRomCurve3(points.map(p=>V(...p)))
     const n=4*(radii.length-1),geo=new T.TubeGeometry(curve,n,1,10,false)
@@ -733,93 +809,110 @@ export function observer(tint,variant){
     batch.put(geo,material,0,0,0)
   }
   const body={put},arms=parts()
-  function mantle(profile,m){
-    put(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),48).scale(1,.96,.81),m,0,0,0)
+  function lathe(profile,m,sx=1,sz=.76){
+    put(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),40).scale(sx,1,sz),m,0,0,0)
   }
-  mantle([[.001,.012],[.12,.016],[.115,.045],[.084,.206],[.067,.271],[.089,.323],[.065,.35],[.033,.355]],fabric)
-  mantle([[.042,.335],[.126,.313],[.113,.337],[.063,.369],[.045,.375],[.027,.386]],pearl)
-  for(const [r,y] of [[.116,.036],[.119,.318],[.074,.349],[.052,.365]]){
-    put(new T.TorusGeometry(r,.0025,6,48).scale(1,.81,1),seam,0,y*.96,0,Math.PI/2)
-  }
+  // Slender, floating obsidian torso tapering to a magnetic suspension point
+  lathe([[.002,.04],[.028,.075],[.062,.16],[.054,.29],[.046,.39],[.078,.46],[.056,.495],[.024,.515]],obsidian)
+  // High architectural collar & mirror shoulder carapace
+  lathe([[.034,.475],[.095,.46],[.106,.488],[.066,.525],[.036,.548],[.022,.56]],chrome,1.06,.78)
+  // Vertical reflective rib fins & electromagnetic thought-channels along the torso
   for(const side of [-1,1]){
-    const panel=new T.PlaneGeometry(1,1,8,22),p=panel.attributes.position
-    function pleat(t,k,offset=0){
-      const r=.079+.046*(1-t)**2+.012*t**4+offset
-      const a=.13+k*1.29+.18*(1-t)
-      return [side*r*Math.sin(a),.018+.299*t+.036*k*(1-t),r*.82*Math.cos(a)]
+    for(const [k,mat,rad] of [[.14,chrome,.0032],[.36,gold,.0022],[.62,titanium,.0028]]){
+      const rib=[.08,.18,.31,.42,.49].map(y=>{
+        const r=.038+.048*Math.sin((y-.04)*5.1)
+        const a=.18+k*1.15
+        return [side*r*Math.sin(a),y,r*.78*Math.cos(a)]
+      })
+      sweep(body,mat,rib,[.0005,rad,rad,.0008])
     }
-    for(let i=0;i<p.count;i++)p.setXYZ(i,...pleat(p.getY(i)+.5,p.getX(i)+.5))
-    for(const k of [0,.22,.42,.62]){
-      const ridge=[.0,.12,.34,.59,.84,1].map(t=>pleat(t,k*(1-t*.8),.001))
-      sweep(body,k===.22?glow:seam,ridge,[.0003,.0016,.0012,.0007])
-    }
-    panel.computeVertexNormals()
-    put(panel,pearl,0,0,0)
-    const elbow=[side*.128,.215,.033],wrist=[side*.069,.241,.142]
-    sweep(body,fabric,[[side*.082,.307,0],[side*.117,.278,.012],elbow],[.022,.029,.023,.017])
-    ball(seam,.019,.019,.019,...elbow)
-    sweep(arms,pearl,[elbow,[side*.108,.219,.085],wrist],[.016,.023,.021,.014,.012])
-    sweep(arms,glow,[[side*.139,.227,.048],[side*.119,.237,.09],[side*.082,.25,.138]],[.0004,.002,.0005])
-    arms.ball(seam,.016,.014,.009,...wrist,0,-side*.55)
-    arms.ball(pearl,.026,.012,.033,side*.057,.244,.16,0,-side*.49)
-    // Two long, cupped digits and an opposing shorter one. The dark
-    // flexor shows between the knuckle plates and the luminous pads.
+    const vein=[.12,.22,.33,.43,.48].map(y=>{
+      const r=.041+.047*Math.sin((y-.04)*5.1)
+      return [side*r*.38,y,r*.79]
+    })
+    sweep(body,glow,vein,[.0003,.0018,.0022,.0012,.0004])
+    // Long, elegant articulated arms suspended forward in a ritual posture
+    const shoulder=[side*.098,.462,-.005],elbow=[side*.136,.332,.038],wrist=[side*.076,.368,.168]
+    sweep(body,obsidian,[shoulder,[side*.126,.398,.014],elbow],[.015,.019,.015,.011])
+    ball(gold,.013,.013,.013,...elbow)
+    sweep(arms,chrome,[elbow,[side*.118,.344,.106],wrist],[.011,.015,.013,.009,.008])
+    sweep(arms,glow,[[side*.142,.344,.052],[side*.122,.356,.108],[side*.084,.376,.162]],[.0003,.0015,.0004])
+    arms.ball(gold,.011,.01,.008,...wrist,0,-side*.45)
+    // Three slender, elongated digits with luminous tips
     for(const k of [-1,0,1]){
-      const thumb=k===-1,x=.05+.015*k,z=.177+.005*k
+      const thumb=k===-1,x=.064+.014*k,z=.182+.006*k
       const joints=[
-        [side*x,.244,z-.01],[side*(x-.004),.249,z+.004],
-        [side*(x-.008+.005*k),thumb?.261:.252,z+.016],
-        [side*(x-.015+.006*k),thumb?.267:.262-.004*k,z+(thumb?.02:.032-.005*k*k)],
-        [side*(x-.022+.007*k),thumb?.266:.273-.006*k,z+(thumb?.021:.036-.005*k*k)]
+        [side*x,.368,z-.008],[side*(x-.005),.374,z+.009],
+        [side*(x-.012+.005*k),thumb?.39:.381,z+.026],
+        [side*(x-.021+.007*k),thumb?.398:.395-.005*k,z+(thumb?.032:.046-.005*k*k)]
       ]
-      sweep(arms,fabric,joints,[.006,.007,.0047,.005,.0037,.004,.002])
-      sweep(arms,pearl,joints.slice(0,3),[.006,.0078,.0051])
-      sweep(arms,seam,joints.slice(2),[.004,.0052,.003])
-      arms.ball(glow,.0034,.0043,.0035,...joints[4])
+      sweep(arms,obsidian,joints,[.0038,.0042,.003,.0016])
+      sweep(arms,chrome,joints.slice(0,3),[.0042,.0048,.0034])
+      arms.ball(glow,.0028,.0032,.0028,...joints[3])
     }
+  }
+  // Core sternum electromagnetic resonator
+  put(new T.OctahedronGeometry(.016,0),glow,0,.432,.064)
+  put(new T.TorusGeometry(.032,.0018,6,32),gold,0,.432,.061)
+  // Levitation rings under the tapered base
+  const levRings=[]
+  for(let i=0;i<2;i++){
+    const r=new T.Mesh(new T.TorusGeometry(.052+i*.028,.0022,6,48),i?pulse:glow)
+    r.rotation.x=Math.PI/2;r.position.y=.026-i*.016
+    root.add(r);levRings.push(r)
   }
   const forearms=arms.end(),gesture=new T.Group()
-  gesture.position.set(0,.215,.033)
+  gesture.position.set(0,.332,.038)
   forearms.position.copy(gesture.position).negate()
   gesture.add(forearms);root.add(gesture)
-  const signal=new T.Mesh(new T.OctahedronGeometry(.012),glow)
-  signal.position.set(0,.296,.19)
-  gesture.add(signal);signal.position.sub(gesture.position)
-  ball(seam,.022,.029,.011,0,.292,.082)
-  ball(glow,.013,.021,.007,0,.293,.091)
+  // Floating multi-ring quantum prism between the hands
+  const signal=new T.Group()
+  signal.position.set(0,.415,.225).sub(gesture.position)
+  const prismCore=new T.Mesh(new T.OctahedronGeometry(.017,0),glow)
+  const prismRingA=new T.Mesh(new T.TorusGeometry(.034,.0016,6,36),gold)
+  const prismRingB=new T.Mesh(new T.TorusGeometry(.044,.0013,6,36),pulse)
+  prismRingB.rotation.x=Math.PI/2.4
+  signal.add(prismCore,prismRingA,prismRingB)
+  gesture.add(signal)
   root.add(end())
+  // Sleek, elongated mirror-helm head with luminous thought-wave bands & floating halo
   const head=parts()
-  head.ball(pearl,.074,.094,.071,0,0,0)
-  head.ball(0x0a1526,.061,.064,.042,0,-.003,.044)
+  head.ball(chrome,.051,.086,.058,0,.012,0)
+  head.ball(obsidian,.044,.068,.038,0,.008,.031)
   for(const side of [-1,1]){
     for(let j=0;j<3;j++){
-      const points=[.009,.022,.036,.048].map((x,i)=>{
-        const y=.006+.004*i-.009*j
-        return [side*x,y,.044+.042*Math.sqrt(1-(x/.061)**2-((y+.003)/.064)**2)]
+      const pts=[.006,.016,.027,.036].map((x,i)=>{
+        const y=.014+.005*i-.011*j
+        return [side*x,y,.032+.038*Math.sqrt(Math.max(.02,1-(x/.046)**2-((y-.008)/.068)**2))]
       })
-      sweep(head,glow,points,[.0004,j===0?.003:.0012,.001,.0002])
+      sweep(head,glow,pts,[.0003,j===0?.0024:.0012,.0008,.0002])
     }
-    for(let j=0;j<3;j++){
-      const crest=[[.063,-.019,0],[.084,.016,-.005],[.09+.007*j,.062-.022*j,-.02],[.081+.01*j,.115-.024*j,-.054]]
-      sweep(head,j===1?seam:pearl,crest.map(([x,y,z])=>[side*x,y,z]),[.009,.014,.008,.0004])
-    }
-    head.ball(seam,.008,.039,.023,side*.071,-.002,.002)
-    head.ball(pearl,.016,.041,.034,side*.063,.006,-.008,0,0,-side*.21)
   }
-  head.ball(seam,.009,.031,.009,0,.063,.057)
-  head.ball(glow,.0035,.014,.005,0,.059,.066)
+  // Minimalist vertical brow sensor & floating orbital halo behind the head
+  head.ball(gold,.004,.028,.006,0,.066,.042)
+  head.ball(glow,.0022,.018,.004,0,.065,.047)
+  const crown=new T.Mesh(new T.TorusGeometry(.082,.0022,6,48),gold)
+  crown.position.set(0,.032,-.024);crown.rotation.x=.32
   const face=head.end()
-  face.position.y=.417
+  face.add(crown)
+  face.position.y=.575
   root.add(face)
   const glowColor=new T.Color(tint)
   root.userData.animate=(t,progress)=>{
-    const phase=t*.73+variant*2.1
-    root.position.y=-.47+.003*Math.sin(phase)
-    gesture.rotation.x=-.09*Math.sin(phase)-.37*progress
-    signal.rotation.set(phase,2*phase,0)
-    signal.position.y=.081+.006*Math.sin(phase*2)
-    face.rotation.set(.21-.41*progress+.019*Math.sin(phase),.08*Math.sin(phase*.42),0)
-    glow.color.copy(glowColor).multiplyScalar(.8+.12*Math.sin(phase)+progress*.65)
+    const phase=t*.78+variant*2.1
+    root.position.y=-.46+.018*Math.sin(phase)+.065*progress
+    gesture.rotation.x=-.08*Math.sin(phase)-.44*progress
+    prismCore.rotation.set(phase*1.3,phase*2.1,0)
+    prismRingA.rotation.set(phase*1.6,phase*.9,0)
+    prismRingB.rotation.set(-phase*1.1,phase*1.8,0)
+    signal.position.y=.083+.012*Math.sin(phase*2)+.03*progress
+    signal.scale.setScalar(1+.45*progress)
+    face.rotation.set(.12-.48*progress+.02*Math.sin(phase),.09*Math.sin(phase*.45),0)
+    crown.rotation.z=t*.35+variant
+    for(let i=0;i<levRings.length;i++){
+      levRings[i].scale.setScalar(1+.08*Math.sin(phase*2+i)+.25*progress)
+    }
+    glow.color.copy(glowColor).multiplyScalar(.85+.18*Math.sin(phase*1.5)+progress*1.1)
   }
   return root
 }

@@ -35,11 +35,13 @@ export class Flight {
   anchor=byId.station
   offset=V(0,0,this.anchor.r*this.anchor.view)
   heading=V(0,0,-1)
+  velocity=V()
   speed=0
   throttle=1
   nearest=this.anchor
   route=null
   constructor(){this.locate()}
+  stopMotion(){this.velocity.setScalar(0);this.speed=0}
   tick(dt){
     // Moving anchor keeps a metre-scale rendezvous stable at interstellar coordinates.
     byId.voyager.p.addScaledVector(outbound,dt)
@@ -171,19 +173,37 @@ export class Flight {
     this.speed=s>0?4*part*f.length/(f.duration*s*s):0
     this.locate()
     if(f.p===1){
-      this.route=null;this.speed=0
+      this.route=null;this.stopMotion()
       return f.target
     }
   }
   move(direction,dt,boost){
-    if(direction.lengthSq()===0){this.speed=0;return}
+    const hasInput=direction.lengthSq()>0
+    if(!hasInput&&this.velocity.lengthSq()<1e-12){this.stopMotion();return}
     this.route=null
     if(this.anchor!==this.nearest){
       this.anchor=this.nearest
       this.offset.copy(this.anchor.delta).negate()
     }
-    const speed=this.stepSpeed*(boost?12:1)*Math.min(1,direction.length())
-    const dir=direction.normalize()
+    const maxSpeed=this.stepSpeed*(boost?12:1)
+    let dir,speed
+    if(hasInput){
+      dir=direction.clone().normalize()
+      const targetSpeed=maxSpeed*Math.min(1,direction.length())
+      // Responsive thrust ramp on continuous frames; immediate thrust on single-step moves.
+      const prev=this.velocity.length()
+      const blend=dt>0&&dt<.06&&prev>0?1-Math.exp(-dt*12):1
+      this.velocity.lerp(dir.clone().multiplyScalar(targetSpeed),blend)
+      speed=this.velocity.length()
+      dir.copy(this.velocity).divideScalar(Math.max(1e-12,speed))
+    }else{
+      // Crisp inertial coast-down (~0.18s) so stopping feels weightless, never abrupt or drifty.
+      const decay=Math.exp(-dt*16)
+      this.velocity.multiplyScalar(decay)
+      speed=this.velocity.length()
+      if(speed<maxSpeed*.015||speed<1e-6){this.stopMotion();return}
+      dir=this.velocity.clone().divideScalar(speed)
+    }
     this.heading.copy(dir)
     let length=Math.min(speed*dt,LY*2e7)
     for(const b of catalog){
@@ -198,7 +218,7 @@ export class Flight {
       const toPort=port.clone().sub(this.offset)
       const along=toPort.dot(dir)
       if(along>0&&this.stationLocal.z>.00902&&toPort.addScaledVector(dir,-Math.min(length,along)).length()<.00075){
-        this.offset.addScaledVector(dir,Math.min(length,Math.max(0,along-.00075)));this.speed=0;this.locate()
+        this.offset.addScaledVector(dir,Math.min(length,Math.max(0,along-.00075)));this.stopMotion();this.locate()
         return 'board'
       }
       const localDir=dir.clone().applyQuaternion(inverseStation)
@@ -218,6 +238,7 @@ export class Flight {
       this.offset.applyQuaternion(stationFrame)
     }
     this.speed=length/(dt||1)
+    if(length<1e-9&&!hasInput)this.stopMotion()
     this.locate()
   }
 }

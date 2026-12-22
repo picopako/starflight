@@ -1,10 +1,11 @@
 import {Vector3} from 'three'
 
-// Dimensionless units, G = 1. Equal masses with asymmetric velocities and
-// a small out-of-plane component. Total momentum is zero.
+// Dimensionless units, G = 1. Equal masses near the 3D KAM boundary:
+// strong out-of-plane precession and asymmetric close passes, yet strictly
+// bounded with zero total momentum and symplectic energy conservation.
 export function triple(){
   const p=[new Vector3(-.97,.243,0),new Vector3(.97,-.243,0),new Vector3()]
-  const v=[new Vector3(.48,.43,.05),new Vector3(.455,.435,-.05),new Vector3(-.935,-.865,0)]
+  const v=[new Vector3(.5062,.4324,.06),new Vector3(.4422,.4324,-.06),new Vector3(-.9484,-.8648,0)]
   const delta=new Vector3()
   function kick(h){
     for(let i=1;i<3;i++)for(let j=0;j<i;j++){

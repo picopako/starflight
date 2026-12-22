@@ -31,11 +31,11 @@ const cluster=['alpha','beta','proxima'].map(id=>byId[id])
 const bary=byId.tris.p.clone().add(V(0,3.8e6,-12.5e6))
 const origin=byId.tris.p.clone().sub(bary)
 const lab=byId.tri.p.clone().sub(byId.tris.p)
-const system=triple(),tilt=new Quaternion().setFromEuler(new Euler(.82,-.22,.13))
+const system=triple(),tilt=new Quaternion().setFromEuler(new Euler(.68,-.34,.22))
 const planetYaw=()=>clock.time*.008
 // Sample once every four integration steps, independent of screen refresh
 // and time multiplier. Even at 100x the trails contain no skipped turns.
-for(const star of cluster)star.trail={points:Array.from({length:72},()=>V()),next:0,count:0}
+for(const star of cluster)star.trail={points:Array.from({length:128},()=>V()),next:0,count:0}
 function placeStar(out,point){
   out.copy(point).applyQuaternion(tilt).multiplyScalar(4.45e6).add(bary)
 }
@@ -108,22 +108,22 @@ for(const id of ['sun','earth','moon','saturn','jupiter','tris']){
   stops[id]=['近看'+byId[id].name,id,()=>V(0,0,byId[id].r*1.055)]
 }
 
-// Overview sizes are illustrative. Ease out of them when the observer enters a
-// planetary neighbourhood, without moving the physical centre or the flight path.
+// Overview sizes are illustrative. Ease smoothly across wide bands so
+// moving around planets never causes abrupt "breathing" or scale jumps.
 export function apparentScale(b,range=o=>o.d){
   const fade=(d,inner,outer)=>{
     const x=Math.max(0,Math.min(1,(d-inner)/(outer-inner)))
-    return 1-x*x*(3-2*x)
+    return 1-x*x*x*(x*(x*6-15)+10)
   }
   if(b===byId.earth||b===byId.moon){
     const earth=b===byId.earth,other=earth?byId.moon:byId.earth
-    return 1-(earth?.922:.72)*fade(range(other),other.r*3.2,other.r*3.2+12500)
+    return 1-(earth?.922:.72)*fade(range(other),other.r*3.2,other.r*3.2+24000)
   }
   if(b!==byId.sun)return 1
   let weight=0,limit=1
   for(const id of planets){
     const host=byId[id]
-    const influence=fade(range(host),Math.max(76000,host.r*6),Math.max(760000,host.r*18))
+    const influence=fade(range(host),Math.max(76000,host.r*6),Math.max(1400000,host.r*34))
     if(influence>weight){
       weight=influence
       limit=Math.min(1,.015*Math.sqrt(orbitScale*range(b))/b.r)

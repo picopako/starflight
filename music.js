@@ -69,6 +69,12 @@ export function soundtrack(){
       if(key==='launch')note(72,t,.14,2.35,.15,'sine',303)
       if(key==='click')note(660,t,.009,.24,.043,'sine',875)
       if(key==='touchdown')note(125,t,.023,.88,.16,'sine',40)
+      if(key==='step')note(92,t,.012,.22,.065,'triangle',46)
+      if(key==='unfold'){
+        note(110,t,.45,4.8,.09,'sine',440)
+        note(220.5,t+.35,.6,4.6,.055,'triangle',659)
+        note(880,t+1.05,.25,3.4,.032,'sine',1318)
+      }
       if(key==='ping')for(const [delay,f] of [[0,740],[.11,990],[1.45,1100],[1.58,830]])note(f,t+delay,.013,.26,.094)
       if(key==='arrive')for(const [i,f] of [330,494,660].entries())note(f,t+i*.17,.058,2.3,.066)
     }

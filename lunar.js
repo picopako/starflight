@@ -50,16 +50,16 @@ function hardware(site,rand){
     }
   })
   foil.wrapS=foil.wrapT=T.RepeatWrapping;foil.repeat.set(3,2)
-  const gold=new T.MeshStandardMaterial({map:foil,bumpMap:foil,bumpScale:.055,metalness:.24,roughness:.49})
+  const gold=new T.MeshStandardMaterial({map:foil,bumpMap:foil,bumpScale:.068,metalness:.58,roughness:.34})
   const panel=new T.MeshStandardMaterial({map:canvasMap(512,256,c=>{
     c.fillStyle='#bac1cb';c.fillRect(0,0,512,256)
     for(let x=0;x<512;x+=32)for(let y=0;y<256;y+=32){
       c.fillStyle=rand()<.5?'#152855':'#243970';c.fillRect(x+1,y+1,31,31)
       c.fillStyle='#779ade';c.fillRect(x+16,y,1,32)
     }
-  }),roughness:.38,side:T.DoubleSide})
-  const flag=new T.MeshBasicMaterial({side:T.DoubleSide,map:canvasMap(384,240,c=>{
-    c.fillStyle=site.china?'#eb2020':'#b42131';c.fillRect(0,0,384,240)
+  }),metalness:.35,roughness:.28,side:T.DoubleSide})
+  const flagMap=canvasMap(384,240,c=>{
+    c.fillStyle=site.china?'#d92222':'#a82432';c.fillRect(0,0,384,240)
     function star(x,y,r,angle=0){
       c.beginPath()
       for(let i=0;i<10;i++){
@@ -69,16 +69,17 @@ function hardware(site,rand){
       c.fill()
     }
     if(site.china){
-      c.fillStyle='#ffe950';star(64,60,36)
+      c.fillStyle='#f6de48';star(64,60,36)
       for(const [x,y] of [[128,24],[154,48],[154,84],[128,108]])star(x,y,12,Math.atan2(64-x,y-60))
     }else{
-      c.fillStyle='white'
+      c.fillStyle='#ebe8df'
       for(let i=1;i<13;i+=2)c.fillRect(0,240*i/13,384,240/13)
-      c.fillStyle='#18386c';c.fillRect(0,0,159,130)
-      c.fillStyle='white'
+      c.fillStyle='#193566';c.fillRect(0,0,159,130)
+      c.fillStyle='#ebe8df'
       for(let i=0;i<9;i++)for(let j=0;j<6-i%2;j++)star(13+26*j+13*(i%2),7+14.4*i,5.6)
     }
-  })})
+  })
+  const flag=new T.MeshStandardMaterial({side:T.DoubleSide,map:flagMap,roughness:.84,metalness:.04})
   function dish(x,y,z,r){
     rod(steel,.022,[x,y-.77,z],[x,y,z])
     put(new T.SphereGeometry(r,24,8,0,2*pi,0,1.25).scale(1,.43,1),white,x,y,z,-2.36)
@@ -252,6 +253,31 @@ function hardware(site,rand){
     box(white,.85,.08,.63,-3.8,.41,5,.7)
     for(let i=0;i<10;i++)for(let j=0;j<6;j++)box(0xb2d6eb,.06,.04,.062,-4.16+.08*i,.61-.062*j,4.85+.074*j,.7)
     for(const s of [-1,1])rod(steel,.026,[-3.8+s*.34,0,5.29],[-3.8+s*.34,.46,4.93])
+    // Apollo TV camera on tripod, S-band umbrella high-gain antenna, Solar Wind Collector & sample box.
+    const camX=-5.2,camZ=7.8
+    for(let i=0;i<3;i++){
+      const a=i*pi*2/3+.3
+      rod(steel,.014,[camX+.42*Math.cos(a),0,camZ+.42*Math.sin(a)],[camX,1.18,camZ])
+    }
+    box(white,.28,.22,.44,camX,1.3,camZ,0,.45)
+    cyl(black,.065,.14,camX+.11,1.3,camZ-.21,pi/2,0,-.45)
+    // Solar Wind Composition (SWC) foil collector
+    const swcX=3.3,swcZ=6.4
+    cyl(steel,.014,1.65,swcX,.82,swcZ)
+    box(steel,.36,.016,.016,swcX,1.62,swcZ,0,.35)
+    const swcFoil=new T.MeshStandardMaterial({color:0xedf2f7,metalness:.38,roughness:.28,side:T.DoubleSide})
+    put(new T.PlaneGeometry(.32,1.22),swcFoil,swcX,.98,swcZ,0,.35)
+    // S-band deployable umbrella antenna
+    const antX=-6.8,antZ=-1.8
+    for(let i=0;i<3;i++){
+      const a=i*pi*2/3
+      rod(steel,.018,[antX+.62*Math.cos(a),0,antZ+.62*Math.sin(a)],[antX,1.42,antZ])
+    }
+    put(new T.SphereGeometry(.86,20,8,0,2*pi,0,1.08).scale(1,.36,1),new T.MeshStandardMaterial({color:0xc9c2b2,metalness:.55,roughness:.42,wireframe:true}),antX,1.92,antZ,-2.25)
+    rod(gold,.026,[antX,1.42,antZ],[antX,2.24,antZ+.34])
+    // Sample return container near the ladder
+    box(steel,.48,.22,.32,1.65,.11,4.85,0,-.22)
+    box(black,.46,.04,.3,1.65,.23,4.85,0,-.22)
   }
   if(site.id==='a12'){
     // Surveyor 3, with its three landing legs and elevated solar array.
@@ -332,6 +358,14 @@ function hardware(site,rand){
       cyl(steel,.011,.643,x+.326,1.053,z-.49)
       ball(white,.03,.03,.03,x+.326,1.37,z-.49)
       dish(x-.2,1.12,z-.37,.24)
+      // Yutu robotic sampling arm & APXS spectrometer head at the front
+      rod(steel,.024,[x-.22,.46,z+.68],[x-.34,.52,z+1.04])
+      rod(gold,.019,[x-.34,.52,z+1.04],[x-.26,.34,z+1.28])
+      cyl(black,.052,.09,x-.26,.28,z+1.31,.4)
+      // Terrain camera turret on Chang'e lander top deck
+      cyl(steel,.04,.44,-.32,2.52,.36)
+      box(white,.24,.16,.2,-.32,2.78,.36)
+      cyl(black,.048,.06,-.32,2.78,.48,pi/2)
     }else{
       for(const s of [-1,1])box(white,.55,.64,.1,x+s*.39,1,z-.34,-.21)
       dish(x+.58,1.71,z+.9,.42)
@@ -490,13 +524,63 @@ export function lunarSurface(scene,renderer,site,mobile){
   if(elevation>0){
     const map=new T.TextureLoader().load('./maps/2k_earth_daymap.jpg')
     map.colorSpace=T.SRGBColorSpace
-    earth=new T.Mesh(new T.SphereGeometry(28,48,32),new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x748ebe}))
+    earth=new T.Group()
+    const globe=new T.Mesh(new T.SphereGeometry(28,48,32),new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x7c97c8,roughness:.72}))
+    const halo=new T.Mesh(new T.SphereGeometry(29.8,36,24),new T.MeshBasicMaterial({color:0x4da8ff,transparent:true,opacity:.26,side:T.BackSide,blending:T.AdditiveBlending,depthWrite:false}))
+    earth.add(globe,halo)
     earth.position.set(.35*Math.cos(elevation),Math.sin(elevation),-.94*Math.cos(elevation)).setLength(1580)
-    earth.rotation.set(.46,-.74,-.3)
+    globe.rotation.set(.46,-.74,-.3)
     sky.add(earth)
   }
+  // Regolith dust particle system for landing engine plume & astronaut lunar-hop footprints
+  const dustCount=180
+  const dustPos=new Float32Array(dustCount*3),dustVel=new Float32Array(dustCount*3),dustLife=new Float32Array(dustCount)
+  const dustGeo=new T.BufferGeometry()
+  dustGeo.setAttribute('position',new T.BufferAttribute(dustPos,3).setUsage(T.DynamicDrawUsage))
+  const dustDot=canvasMap(64,64,c=>{
+    const g=c.createRadialGradient(32,32,0,32,32,32)
+    g.addColorStop(0,'rgba(225,220,210,0.65)');g.addColorStop(.5,'rgba(175,170,162,0.22)');g.addColorStop(1,'rgba(140,136,130,0)')
+    c.fillStyle=g;c.fillRect(0,0,64,64)
+  })
+  const dustMat=new T.PointsMaterial({map:dustDot,size:.42,transparent:true,opacity:.55,depthWrite:false,color:0xdad4c8})
+  const dustMesh=new T.Points(dustGeo,dustMat)
+  dustMesh.frustumCulled=false
+  group.add(dustMesh)
+  let dustCursor=0
+  function emitDust(ox,oy,oz,n,spread,upSpeed){
+    for(let k=0;k<n;k++){
+      const i=(dustCursor++)%dustCount,j=i*3
+      const a=rand()*pi*2,r=.15+rand()*spread
+      dustPos[j]=ox+Math.cos(a)*r;dustPos[j+1]=oy+.05;dustPos[j+2]=oz+Math.sin(a)*r
+      const out=.6+rand()*1.8
+      dustVel[j]=Math.cos(a)*out*spread;dustVel[j+1]=upSpeed*(.45+rand()*.75);dustVel[j+2]=Math.sin(a)*out*spread
+      dustLife[i]=.65+rand()*.55
+    }
+  }
+  function stepDust(dt){
+    let active=false
+    for(let i=0;i<dustCount;i++){
+      const j=i*3
+      if(dustLife[i]>0){
+        active=true
+        dustLife[i]=Math.max(0,dustLife[i]-dt)
+        dustPos[j]+=dustVel[j]*dt
+        dustPos[j+1]+=dustVel[j+1]*dt
+        dustPos[j+2]+=dustVel[j+2]*dt
+        dustVel[j+1]-=1.62*dt // Real lunar 1/6G gravity on kicked regolith
+        const floor=height(dustPos[j],dustPos[j+2])+.02
+        if(dustPos[j+1]<floor){dustPos[j+1]=floor;dustLife[i]=0}
+      }else{
+        dustPos[j+1]=-999
+      }
+    }
+    dustMesh.visible=active
+    if(active)dustGeo.attributes.position.needsUpdate=true
+  }
   const eye=V(),previous=V(),start=site.custom?0:site.china?10.9:site.rover?17:14
-  const state={site,group,sky,location:site,altitude:0,speed:0,descent:0,eye,reset,update,dispose}
+  const state={site,group,sky,location:site,altitude:0,speed:0,descent:0,stepped:false,eye,reset,update,dispose}
+  // Lunar 1/6G astronaut hop ("bunny hop") state
+  let hopH=0,hopV=0,landDip=0,stepPhase=0,wasAirborne=false
   // A deliberately time-compressed, imaginary earthrise above the rover.
   state.earthrise=t=>{
     if(!earth)return
@@ -506,24 +590,75 @@ export function lunarSurface(scene,renderer,site,mobile){
   }
   function reset(){
     if(earth){earth.scale.setScalar(1);earth.position.set(.35*Math.cos(elevation),Math.sin(elevation),-.94*Math.cos(elevation)).setLength(1580)}
-    state.rise=null;state.descent=4
+    state.rise=null;state.descent=4;state.stepped=false
+    hopH=hopV=landDip=stepPhase=0;wasAirborne=false
+    dustLife.fill(0)
     eye.set(site.custom?0:site.china?1.8:site.rover?2.93:1.74,8,start+14)
     update(0,V(),1)
   }
-  function update(dt,motion,rate){
+  function update(dt,motion,rate,xrComfort=false){
     previous.copy(eye)
+    state.stepped=false
     if(motion.lengthSq())state.descent=0
     if(state.descent){
+      const prevD=state.descent
       state.descent=Math.max(0,state.descent-dt)
       const t=smooth(state.descent,0,4)
       eye.z=start+14*t;eye.y=1.64+(site.custom?22:6.36)*t
+      // Engine retro-plume kicks up a radial sheet of lunar dust as we approach touchdown
+      if(dt>0&&state.descent>0&&state.descent<2.6&&!site.custom){
+        emitDust(0,height(0,0),0,Math.ceil(3+4*(1-state.descent/2.6)),2.4,.55)
+      }
+      if(prevD>0&&state.descent===0)emitDust(eye.x,height(eye.x,eye.z),eye.z,18,1.5,.7)
     }else{
       if(state.guided&&motion.lengthSq()===0){
         const k=smooth(state.guided,4,10)
         eye.z=start-(site.china?2.25:5.7)*k
         eye.x=site.china?1.8+1.06*k:1.74-1.96*k
+        // Gentle slow-motion lunar walk bob during guided tour (attenuated in XR for comfort)
+        const walking=state.guided>4&&state.guided<10
+        hopH=walking?Math.abs(Math.sin((state.guided-4)*2.4))*(xrComfort?.05:.16):T.MathUtils.damp(hopH,0,8,dt)
+      }else{
+        const mag=motion.length()
+        const moveScale=dt*clamp(rate*1.9,.06,18)/Math.max(1,mag)
+        const horiz=Math.hypot(motion.x,motion.z)
+        const baseFloor=height(eye.x,eye.z)+1.64
+        const jetpack=motion.y>.22||(eye.y-hopH-landDip)>baseFloor+.65
+        if(jetpack){
+          // Free jetpack flight above the lunar surface (E / pointing up)
+          hopH=T.MathUtils.damp(hopH,0,10,dt);hopV=0;landDip=T.MathUtils.damp(landDip,0,10,dt);wasAirborne=false
+          eye.addScaledVector(motion,moveScale)
+        }else{
+          // 1/6G Lunar Hop gait when moving across the surface.
+          // In XR, keep vertical motion gentle and disable lateral sway to prevent VR motion sickness.
+          eye.x+=motion.x*moveScale
+          eye.z+=motion.z*moveScale
+          if(motion.y<-.22)eye.y+=motion.y*moveScale
+          if(horiz>.04&&dt>0){
+            stepPhase+=dt*2.8
+            if(hopH<=.001&&hopV<=0){
+              hopV=xrComfort?clamp(.92+Math.log1p(rate)*.12,.88,1.15):clamp(1.52+Math.log1p(rate)*.28,1.45,2.2)
+              wasAirborne=true
+            }
+          }
+          if(hopH>0||hopV>0){
+            hopV-=(xrComfort?2.4:3.1)*dt
+            hopH+=hopV*dt
+            if(hopH<=0){
+              hopH=0;hopV=0
+              if(wasAirborne){
+                wasAirborne=false
+                landDip=xrComfort?-.025:-.085
+                state.stepped=true
+                emitDust(eye.x,height(eye.x,eye.z),eye.z,10,.45,.62)
+              }
+            }
+          }
+          landDip=T.MathUtils.damp(landDip,0,11,dt)
+          const groundY=height(eye.x,eye.z)+1.64
+          eye.y=groundY+hopH+landDip
+        }
       }
-      eye.addScaledVector(motion,dt*clamp(rate*1.9,.06,18)/Math.max(1,motion.length()))
       const dist=Math.hypot(eye.x,eye.z)
       if(dist>108){eye.x*=108/dist;eye.z*=108/dist}
       const hull=site.china?1.46:2.41
@@ -531,17 +666,20 @@ export function lunarSurface(scene,renderer,site,mobile){
         const a=Math.atan2(eye.z,eye.x)
         eye.x=Math.cos(a)*hull;eye.z=Math.sin(a)*hull
       }
-      eye.y=clamp(eye.y,height(eye.x,eye.z)+1.64,52)
+      eye.y=clamp(eye.y,height(eye.x,eye.z)+1.52,52)
     }
+    if(dt>0)stepDust(dt)
     // Local -Z is selenographic north and +X is east.
     const lat=site.lat*pi/180,arc=Math.hypot(eye.x,eye.z-start)/1737000
     const heading=Math.atan2(eye.x,start-eye.z)
     const phi=Math.asin(clamp(Math.sin(lat)*Math.cos(arc)+Math.cos(lat)*Math.sin(arc)*Math.cos(heading),-1,1))
     const lon=site.lon+Math.atan2(Math.sin(heading)*Math.sin(arc)*Math.cos(lat),Math.cos(arc)-Math.sin(lat)*Math.sin(phi))*180/pi
     state.location={lat:phi*180/pi,lon:(lon+540)%360-180}
-    state.altitude=eye.y-height(eye.x,eye.z)
+    state.altitude=Math.max(1.64,eye.y-height(eye.x,eye.z))
     state.speed=dt?previous.distanceTo(eye)/dt/1000:0
-    group.position.copy(eye).negate()
+    // Subtle lateral stride sway during lunar hop (disabled in XR for vestibular comfort)
+    const sway=!xrComfort&&hopH>0?Math.sin(stepPhase)*.045*Math.min(1,hopH*4):0
+    group.position.set(-(eye.x+sway),-eye.y,-eye.z)
     group.updateMatrixWorld()
     shadow.updateMatrices(sun)
   }

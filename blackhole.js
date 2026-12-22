@@ -70,21 +70,26 @@ export const lensShader=`
   vec3 ring(vec3 point,float r,float beam,float lod){
     float phase=time*.54/pow(max(.7,r*.55),1.5);
     float a=atan(point.z,point.x);
-    vec2 uv=vec2(a/(2.*pi)-phase*.16,r*.084);
-    float cloud=textureLod(noise,uv,lod+1.).g;
-    float strands=textureLod(noise,vec2(uv.x*2.,r*.64+cloud*.044),lod).r;
-    float grain=textureLod(noise,vec2(uv.x*6.,r*1.75+.06*strands),lod).g;
-    float phaseR=r*83.+7.*cloud+sin(a*3.-phase)*2.6+1.3*strands;
+    // Elongate azimuthal coordinates for silky relativistic plasma filaments
+    vec2 uv=vec2(a/(2.*pi)-phase*.16,r*.11);
+    float cloud=textureLod(noise,vec2(uv.x*.75,uv.y),lod+1.).g;
+    float strands=textureLod(noise,vec2(uv.x*1.3,r*.78+cloud*.042),lod).r;
+    float grain=textureLod(noise,vec2(uv.x*2.4,r*2.1+.05*strands),lod).g;
+    float phaseR=r*74.+6.5*cloud+sin(a*2.-phase)*2.2+1.2*strands;
     float detail=1.-smoothstep(.2,2.5,lod);
-    float stream=.86+.25*detail*sin(phaseR)+.15*detail*cos(phaseR*2.32);
+    float stream=.88+.22*detail*sin(phaseR)+.12*detail*cos(phaseR*2.15);
     float inner=smoothstep(1.21,1.47,r);
-    float veins=textureLod(noise,vec2(uv.x*4.,r*.184+cloud*.083),lod).g;
-    stream*=.34+2.1*veins+detail*.44*grain;
+    float veins=textureLod(noise,vec2(uv.x*2.1,r*.24+cloud*.07),lod).g;
+    stream*=.36+2.05*veins+detail*.36*grain;
     float outer=1.-smoothstep(2.72,4.85,r);
     float hot=pow(2.34/max(1.54,r),1.53);
-    float flux=inner*outer*hot*beam*stream*(.28+1.85*cloud+.56*strands+1.1*grain);
-    vec3 color=mix(vec3(1.,.43,.18),vec3(1.,.90,.75),smoothstep(.05,1.45,flux));
-    return color*flux*1.88;
+    float flux=inner*outer*hot*beam*stream*(.3+1.8*cloud+.55*strands+.95*grain);
+    // Relativistic Doppler color shift: approaching side blue-white, receding side deep amber-red
+    float shift=clamp((beam-.64)/.74,0.,1.);
+    vec3 cool=mix(vec3(.88,.24,.06),vec3(1.,.52,.22),shift);
+    vec3 warm=mix(vec3(1.,.80,.55),vec3(.88,.95,1.),shift*.58);
+    vec3 color=mix(cool,warm,smoothstep(.06,1.4,flux));
+    return color*flux*1.86;
   }
   void paintSurface(){
     // Each fragment launches a ray from its actual eye position. The world disk
