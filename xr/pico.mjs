@@ -39,19 +39,23 @@ export function fist(frame, src, ref, held) {
     return joint && frame.getJointPose(joint, ref)?.transform.position
   }
   const w = point('wrist'), m = point('middle-finger-phalanx-proximal')
-  if (!w || !m) return false
+  const indexTip = point('index-finger-tip')
+  if (!w || !m || !indexTip) return false
   const palmLen = distance(w, m)
   if (palmLen < .025) return false
   const cx = (w.x + m.x) * .5, cy = (w.y + m.y) * .5, cz = (w.z + m.z) * .5
-  const limit = palmLen * (held ? 1.08 : .86)
+  const distToPalm = p => Math.hypot(p.x - cx, p.y - cy, p.z - cz)
+  // An extended index finger (pointing to fly) must NEVER trigger fist-drag.
+  if (distToPalm(indexTip) >= palmLen * (held ? .96 : .76)) return false
+  const limit = palmLen * (held ? 1.05 : .84)
   let curled = 0, seen = 0
-  for (const name of ['index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip']) {
+  for (const name of ['middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip']) {
     const tip = point(name)
     if (!tip) continue
     seen++
-    if (Math.hypot(tip.x - cx, tip.y - cy, tip.z - cz) < limit) curled++
+    if (distToPalm(tip) < limit) curled++
   }
-  return seen >= 2 && curled >= Math.min(3, seen)
+  return seen >= 2 && curled >= Math.min(2, seen)
 }
 
 const tr=s=>translate(s.split('|')[0])

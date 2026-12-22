@@ -488,5 +488,15 @@ fistTo(.26,-.4,false)
 const releasedYaw=v.turn
 fistTo(.38,-.4,false)
 assert(v.turn===releasedYaw,'opening fist stops rotation')
+// Regression: pointing with extended index while middle/ring/pinky are curled into the palm MUST fly, never rotate view.
+const pointWithCurledOthers=hand('right')
+pointWithCurledOthers.hand.get('pinky-finger-phalanx-proximal').x=.105
+for(const name of ['middle-finger-tip','ring-finger-tip','pinky-finger-tip']){
+  pointWithCurledOthers.hand.set(name,{x:0,y:-.28,z:-.27})
+}
+const preTurn=v.turn,prePitch=v.pitch
+session.inputSources=[pointWithCurledOthers]
+hold(220)
+assert(v.thrust===1&&v.turn===preTurn&&v.pitch===prePitch,'pointing with other fingers curled flies instead of turning')
 await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')
