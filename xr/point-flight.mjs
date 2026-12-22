@@ -20,7 +20,7 @@ export function pointFlight(T){
         continue
       }
       const reach=Math.hypot(hand.x-eye.x,hand.z-eye.z),drop=eye.y-hand.y
-      const raised=reach>=.16&&drop<=(reach>.30?.55:.36)+(held?.05:0)
+      const raised=reach>=.11&&drop<=(reach>.24?.60:.48)+(held?.06:0)
       if(boost){left=raised;continue}
       if(s.handedness!=='right')continue
       const middle=point('index-finger-phalanx-intermediate'),knuckle=base||middle
@@ -28,37 +28,38 @@ export function pointFlight(T){
       if(!tip||!knuckle){missingRight=true;continue}
       axis.subVectors(tip,knuckle)
       const length=axis.length()
-      if(!(length>(base?.034:.017)&&length<.15))continue
+      if(!(length>(base?.030:.015)&&length<.16))continue
       axis.normalize()
-      // A bent wrist is not a curled finger. Test the two finger segments
-      // independently of the wrist, including when pointing straight up or down.
+      // Tolerate natural slight finger curl and hand-tracking jitter so pointing
+      // with the right hand alone activates reliably without raising the left hand.
       if(base&&middle){
-        if(segment.subVectors(middle,base).normalize().dot(axis)<.79||
-           segment.subVectors(tip,middle).normalize().dot(axis)<.79)continue
-      }else if(w&&palm.subVectors(knuckle,w).normalize().dot(axis)<-.12&&Math.abs(axis.y)<.55)continue
+        const straight=held?.65:.68
+        if(segment.subVectors(middle,base).normalize().dot(axis)<straight||
+           segment.subVectors(tip,middle).normalize().dot(axis)<straight)continue
+      }else if(w&&palm.subVectors(knuckle,w).normalize().dot(axis)<-.18&&Math.abs(axis.y)<.55)continue
       if(!raised){
         // Lifting the arm overhead or dropping it for a dive reduces
         // horizontal reach. A low, relaxed hand must not engage thrust.
         const forwardReach=Math.max(reach,w?Math.hypot(w.x-eye.x,w.z-eye.z):0)
-        const overhead=drop<(held?-.07:-.12)&&axis.y>.8
-        if(!overhead&&(drop>.91||forwardReach<(held?.095:.13)||axis.y>(held?-.39:-.53)))continue
-        if(length<(base?.048:.025))continue
+        const overhead=drop<(held?-.05:-.10)&&axis.y>.75
+        if(!overhead&&(drop>.95||forwardReach<(held?.08:.11)||axis.y>(held?-.35:-.48)))continue
+        if(length<(base?.042:.022))continue
       }
-      if(since==null||now-lastRight>110||direction.dot(axis)<-.95)direction.copy(axis)
+      if(since==null||now-lastRight>180||direction.dot(axis)<-.95)direction.copy(axis)
       else direction.lerp(axis,1-Math.exp((lastRight-now)/18)).normalize()
       right=true
     }
     // Do not thrust on a missing sample. Keep the dwell clock briefly so a
     // single occluded joint doesn't require the pilot to start over.
     if(!right){
-      if(!missingRight||now-lastRight>110)reset()
+      if(!missingRight||now-lastRight>180)reset()
       return null
     }
     lastRight=now
     since??=now
     if(left){boostSince??=now;lastLeft=now}
-    else if(!missingLeft||now-lastLeft>110)boostSince=null
-    if(now-since<180)return null
+    else if(!missingLeft||now-lastLeft>180)boostSince=null
+    if(now-since<160)return null
     // A small cone of fingertip noise should still produce a straight
     // climb or dive. Keep the filter history independent of this correction.
     const lateral=T.MathUtils.smoothstep(Math.hypot(direction.x,direction.z),.18,.42)

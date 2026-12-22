@@ -185,7 +185,7 @@ export class Flight {
       this.anchor=this.nearest
       this.offset.copy(this.anchor.delta).negate()
     }
-    const maxSpeed=this.stepSpeed*(boost?12:1)
+    const maxSpeed=this.stepSpeed*(boost?4:1)
     let dir,speed
     if(hasInput){
       dir=direction.clone().normalize()

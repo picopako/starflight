@@ -378,7 +378,7 @@ function guide(){
   <p>滚轮或滑杆调节速度倍率。远离天体会自动加速，靠近时减速。速度可以超过光速。</p>
   <h3>探索与观察</h3><p>M 打开星图，点击标注查看介绍。空格中止自动航行，Home 返回天宫。V 切换人称，H 隐藏或恢复界面，F 显示帧率。旅途中可以随时接管方向。</p>
   <h3>月面着陆</h3><p>从星图选择着陆点。抵达后可在着陆器周围低空漫游，按 E 抬升，Q 降低，或用手柄指向飞行方向。选择「返回月轨」离开。</p>
-  <h3>全空间</h3><p>抬右手沿食指方向飞行，双手抬起加速，放下右手悬停。空手漫游时通过控制面确认退出。右手捏合拖动转向，左手捏合选取标注，金色箭头可直接飞往。翻掌或注视右下角徽记一秒打开导航。左摇杆沿身体方向移动，右摇杆带动整套航天服转向与俯仰。可以单独转头观察。A / X 开关面板。面板内用扳机确认，面板外按住扳机前进，侧握加速，B / Y 查看目标或直达金色标注。</p>
+  <h3>全空间</h3><p>抬右手沿食指方向飞行，双手抬起加速，放下右手悬停。空手漫游时通过控制面确认退出。右手握拳拖动转向，左手捏合选取标注，金色箭头可直接飞往。悬停后在胸前翻掌朝上一秒打开导航。左摇杆沿身体方向移动，右摇杆带动整套航天服转向与俯仰。可以单独转头观察。A / X 开关面板。面板内用扳机确认，面板外按住扳机前进，侧握加速，B / Y 查看目标或直达金色标注。</p>
   <p>太阳系内的航程和标注距离经过压缩，方便观察相邻星球。三体实验为虚构，旅行者通信是本地模拟。</p>
   <button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank" rel="noopener">查看影像与软件来源</a></p>`)
   $('home').onclick=()=>goto(byId.station)
@@ -666,7 +666,7 @@ function menu(){
   const here=at.id==='tri'?[['展开 / 收回',leave(()=>feature(at))],jump('outside')]:at.id==='voyager'?
     [['近看唱片',leave(()=>feature(at))],['模拟通信',()=>ping()],jump('pale')]:detailKeys(at).map(jump)
   const control=xr.source==='controller'
-  const help=control?'按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看 · 金色标注直达':'右捏拖动转向 · 左捏金色标注直达 · 翻掌或注视徽记一秒开导航'
+  const help=control?'按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看 · 金色标注直达':'右手握拳拖动转向 · 左捏金色标注直达 · 胸前翻掌一秒开导航'
   const view=(title,hint,actions,article=false)=>{
     const object=article?b:surface?.site||at
     return {title,hint,actions:pad(actions),article,object,color:color(object.coords?byId.moon:object),range:object.coords||distance(object.d)}
@@ -733,7 +733,7 @@ function menu(){
 const gloves=createGloves()
 const xr=installXR(T,renderer,scene,camera,{
   aimLimit:Math.abs(subtitlePitch),entryParent:document.querySelector('header'),practising:()=>lesson===0||lesson===1,
-  title:'星海漫游',atlas:true,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
+  title:'星海漫游',atlas:true,seal:false,gloves,colors:['#081b2f','#76f5de','#f5faff'],sides:8,
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'抬右手指向飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
   choosing:()=>choosing,guided:()=>lesson===2||tour>=0&&exhibit?.mode!=='horizon',page:menu,feedback:()=>music?.cue('click'),

@@ -1,6 +1,6 @@
 // WebXR reference-space palm geometry; no eye data and no identity/pose logging.
 export const PALM_HOLD_MS=1000
-const UP=.87, MOVE=.045
+const UP=.66, MOVE=.095
 const JOINTS=['wrist','middle-finger-phalanx-proximal','index-finger-phalanx-proximal','pinky-finger-phalanx-proximal','middle-finger-tip','index-finger-tip']
 const coords=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)
 export function palmSample(frame,source,ref){
@@ -21,7 +21,7 @@ export function palmSample(frame,source,ref){
   const normalY=ny/size*(source.handedness==='left'?-1:1)
   const extended=(tip,base)=>{
     const x=tip.x-base.x,y=tip.y-base.y,z=tip.z-base.z
-    return (x*bx+y*by+z*bz)/length>=length*.48
+    return (x*bx+y*by+z*bz)/length>=length*.30
   }
   return {normalY,openFingers:extended(mt,m)&&extended(it,i),point:{x:(w.x+m.x)/2,y:(w.y+m.y)/2,z:(w.z+m.z)/2}}
 }
@@ -38,8 +38,8 @@ export function createPalmMenu(){
       tracked=true
       const {point,normalY,openFingers}=palm
       const side=point.x-eye.x,ahead=point.z-eye.z,height=point.y-eye.y
-      const inFront=flen<.20||((side*fx+ahead*fz)/flen)>.15
-      const eligible=openFingers&&normalY>=UP&&height>=-.48&&height<=.24&&inFront&&Math.hypot(side,ahead)<1.05
+      const inFront=flen<.20||((side*fx+ahead*fz)/flen)>.08
+      const eligible=openFingers&&normalY>=UP&&height>=-.50&&height<=.32&&inFront&&Math.hypot(side,ahead)<1.15
       if(source.handedness===latched&&!eligible)latched=null
       if(!eligible)continue
       if(source.handedness===latched){held=true;continue}

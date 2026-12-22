@@ -457,29 +457,36 @@ for(const useGaze of [true,false]){
 }
 await start()
 head=target=center;session.inputSources=[];tick(16)
-const grabHand=hand('right'),grabTip=grabHand.hand.get('index-finger-tip')
-const grabThumb=grabHand.hand.get('thumb-tip')
-const dragTo=(x,y)=>{
-  grabTip.x=x;grabTip.y=y;Object.assign(grabThumb,grabTip)
+const grabHand=hand('right')
+const fistTo=(x,y,closed=true)=>{
+  const w=grabHand.hand.get('wrist'),m=grabHand.hand.get('middle-finger-phalanx-proximal')
+  w.x=x;w.y=y;w.z=-.38
+  m.x=x;m.y=y;m.z=-.46
+  const tipZ=closed?-.41:-.55
+  for(const name of ['index-finger-tip','middle-finger-tip','ring-finger-tip','pinky-finger-tip']){
+    const j=grabHand.hand.get(name)
+    if(j){j.x=x;j.y=y;j.z=tipZ}
+    else grabHand.hand.set(name,{x,y,z:tipZ})
+  }
   tick(12)
 }
 session.inputSources=[grabHand,gaze]
-dragTo(.1,-.2);dragTo(.105,-.205)
-assert(!v.turn&&!v.pitch&&!v.thrust,'stationary pinch ignores jitter')
+fistTo(.1,-.2);fistTo(.105,-.205)
+assert(!v.turn&&!v.pitch&&!v.thrust,'stationary fist ignores jitter')
 session.dispatchEvent(Object.assign(new Event('selectstart'),{inputSource:{targetRayMode:'transient-pointer'},frame}))
-dragTo(.13,-.17)
-assert(v.turn<0&&v.pitch>0&&!v.pressed&&!v.thrust,'drag changes both axes without a system click')
+fistTo(.13,-.17)
+assert(v.turn<0&&v.pitch>0&&!v.pressed&&!v.thrust,'fist drag changes both axes without a system click')
 const grabYaw=v.turn,grabPitch=v.pitch
 hold(300)
 assert(v.turn===grabYaw&&v.pitch===grabPitch,'holding still produces no spin')
 session.inputSources=[];tick(12)
-session.inputSources=[grabHand];dragTo(.29,-.37)
+session.inputSources=[grabHand];fistTo(.29,-.37)
 assert(v.turn===grabYaw&&v.pitch===grabPitch,'reappearing hand starts with a fresh anchor')
-dragTo(.26,-.4)
+fistTo(.26,-.4)
 assert(v.turn>grabYaw&&v.pitch<grabPitch,'drag down and left')
-grabThumb.x=.5;tick(12)
+fistTo(.26,-.4,false)
 const releasedYaw=v.turn
-grabTip.x=.38;tick(12)
-assert(v.turn===releasedYaw,'release stops rotation')
+fistTo(.38,-.4,false)
+assert(v.turn===releasedYaw,'opening fist stops rotation')
 await session.end()
 console.log(checks.length,'checks passed in',renders,'simulated frames')

@@ -33,6 +33,26 @@ export function pinch(frame, src, ref, held) {
   const width = w && m ? distance(w,m) : i && p ? distance(i,p) : 0
   return !!(a && b && width > .025 && distance(a,b) / width < (held ? .46 : .28))
 }
+export function fist(frame, src, ref, held) {
+  const point = name => {
+    const joint = src.hand.get(name)
+    return joint && frame.getJointPose(joint, ref)?.transform.position
+  }
+  const w = point('wrist'), m = point('middle-finger-phalanx-proximal')
+  if (!w || !m) return false
+  const palmLen = distance(w, m)
+  if (palmLen < .025) return false
+  const cx = (w.x + m.x) * .5, cy = (w.y + m.y) * .5, cz = (w.z + m.z) * .5
+  const limit = palmLen * (held ? 1.08 : .86)
+  let curled = 0, seen = 0
+  for (const name of ['index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip']) {
+    const tip = point(name)
+    if (!tip) continue
+    seen++
+    if (Math.hypot(tip.x - cx, tip.y - cy, tip.z - cz) < limit) curled++
+  }
+  return seen >= 2 && curled >= Math.min(3, seen)
+}
 
 const tr=s=>translate(s.split('|')[0])
 const tau = Math.PI * 2
@@ -71,7 +91,8 @@ export function installXR(T, renderer, scene, base, opts) {
   }
   let flyingUntil=-Infinity,sealLatched=false,awaitingAim=false
   const palm = createPalmMenu(), focus = timer(), away = timer()
-  const keys = new Map(), controllers=controllerMode()
+  const keys = new Map(), fists = new Map(), controllers=controllerMode()
+  const useSeal = opts.seal !== false
   let controllerSelect=null
   let lastPointer=null
   const state = {
@@ -144,9 +165,9 @@ export function installXR(T, renderer, scene, base, opts) {
   let owner=null,turning=false,sealHover=false
   function dragView(source,frame){
     if(!source){owner=null;return}
-    const tip=frame.getJointPose(source.hand.get('index-finger-tip'),reference)?.transform.position
-    if(!tip){owner=null;return}
-    shift.subVectors(tip,viewer)
+    const anchor=frame.getJointPose(source.hand.get('middle-finger-phalanx-proximal')||source.hand.get('wrist'),reference)?.transform.position
+    if(!anchor){owner=null;return}
+    shift.subVectors(anchor,viewer)
     if(source!==owner){
       owner=source;turning=false
       grab.copy(shift)
@@ -167,7 +188,7 @@ export function installXR(T, renderer, scene, base, opts) {
     owner=null;sealHover=false
     handDrive.reset()
     flyingUntil=-Infinity;sealLatched=false
-    keys.clear()
+    keys.clear();fists.clear()
     state.x = state.y = state.drive = state.steer = state.thrust = 0
     state.action = state.pressed = state.grip = false
     blocked = true
@@ -526,7 +547,7 @@ export function installXR(T, renderer, scene, base, opts) {
       blocked=!pointer
       opts.release?.()
     }
-    let hands={},gaze,rightHand,right=false,left=false,menu=false,trigger=false,inspect=false,grip=false
+    let hands={},gaze,rightHand,right=false,rightFist=false,left=false,menu=false,trigger=false,inspect=false,grip=false
     let quick=false,sx=0,sy=0,spin=0,lift=0
     const choosing=opts.choosing?.()
     if(choosing&&!state.menu){open(view,!!pointer);paint(-1)}
@@ -550,14 +571,19 @@ export function installXR(T, renderer, scene, base, opts) {
         if(s.hand){
           const down=pinch(frame,s,reference,keys.get(s))
           keys.set(s,down)
+          const closed=fist(frame,s,reference,fists.get(s))
+          fists.set(s,closed)
           if(s.handedness==='left')left ||= down
-          else if(down){right=true;rightHand=s}
+          else{
+            if(down)right=true
+            if(closed){rightFist=true;rightHand=s}
+          }
         }else if(s.targetRayMode==='gaze'){
           gaze=frame.getPose(s.targetRaySpace,reference)?.transform
         }
       }
     }
-    const canFly=!pointer&&!state.menu&&!right&&!left&&!transient&&!opts.guided?.()
+    const canFly=!pointer&&!state.menu&&!right&&!rightFist&&!left&&!transient&&!opts.guided?.()
     if(!canFly)handDrive.reset()
     const hand=canFly&&handDrive.sample(now,frame,reference,sources,viewer)
     // An outstretched open hand can face up too. Let the pilot complete
@@ -566,8 +592,8 @@ export function installXR(T, renderer, scene, base, opts) {
     // Once thrust is engaged neither the steering hand nor a raised boost
     // hand can start menu dwell. Allow brief tracking gaps and release.
     const flyingHands=!pointer&&now<flyingUntil
-    // A pinching hand can still have an upward-facing wrist and extended index.
-    if(left||right||practising||flyingHands||hand?.boost)palm.reset()
+    // A pinching or clenched hand can still have an upward-facing wrist.
+    if(left||right||rightFist||practising||flyingHands||hand?.boost)palm.reset()
     else if(!pointer)hands=palm.sample(now,frame,reference,sources,view)
     const down=left||right||inspect||trigger||click, edge=down&&!previous
     const primaryEdge=(left||inspect)&&!state.primaryHeld
@@ -588,9 +614,9 @@ export function installXR(T, renderer, scene, base, opts) {
     if(!down)dragging=false
     // The physical emblem is also a direct gaze target. Pitch assistance
     // alone would send an eye ray aimed at its centre below the emblem.
-    const rawSeal=!state.menu&&!pointer&&!direct&&hit(seal,sight)>=0
+    const rawSeal=useSeal&&!state.menu&&!pointer&&!direct&&hit(seal,sight)>=0
     if(rawSeal)pose=sight
-    const onSeal=rawSeal||!state.menu&&!pointer&&hit(seal,pose)>=0
+    const onSeal=useSeal&&(rawSeal||!state.menu&&!pointer&&hit(seal,pose)>=0)
     sealHover=onSeal
     if(!state.menu&&!onSeal&&!transient&&!pointer)sealLatched=false
     const allowSeal=onSeal&&!sealLatched&&!flyingHands&&!handDrive.pointing&&!hands.anchor&&!down
@@ -620,7 +646,7 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     const hovering = target===(state.menu?panel:seal) && inside
     current=hovering?h:-1
-    seal.visible=!state.menu&&!pointer
+    seal.visible=useSeal&&!state.menu&&!pointer
     panel.visible=state.menu
     rim.scale.setScalar(1+.05*Math.sin(now*.003))
     badge.m.position.z=.031+.006*Math.sin(now*.003)
@@ -631,7 +657,7 @@ export function installXR(T, renderer, scene, base, opts) {
       center.m.scale.setScalar(1+.10*Math.sin(now*.005)+(now-activatedAt<230?.20:0))
     }
     center.m.visible=state.menu&&!!pointer&&!chartMode
-    state.trackingLabel=!state.menu&&!onSeal&&!hands.anchor&&!menuPress&&!right
+    state.trackingLabel=!state.menu&&!onSeal&&!hands.anchor&&!menuPress&&!right&&!rightFist
     laser.visible=!!pointer
     pointerOrigin.copy(pose.position)
     pointerDir.set(0,0,-1).applyQuaternion(pose.orientation)
@@ -677,7 +703,7 @@ export function installXR(T, renderer, scene, base, opts) {
     state.aim=Math.atan2(Math.sin(state.aim),Math.cos(state.aim))
     state.elevation=forward.y
     state.action=free&&!flyingHands&&(left||inspect||direct)
-    state.pressed=!right&&!trigger&&free&&!onSeal&&!flyingHands&&(primaryEdge||direct)
+    state.pressed=!right&&!rightFist&&!trigger&&free&&!onSeal&&!flyingHands&&(primaryEdge||direct)
     if(hands.held)handDrive.reset()
     if(free&&hand){
       flyingUntil=now+320
