@@ -701,6 +701,20 @@ export function installXR(T, renderer, scene, base, opts) {
       const interval=Math.min(state.dt,1/30)
       state.turn-=response(spin)*interval*.79
       state.pitch=T.MathUtils.clamp(state.pitch+response(lift)*interval*.62,-1.48,1.48)
+    }else if(free&&hand&&!rightFist){
+      // Gently align body yaw toward the pointed direction when flying in free mode.
+      // Deadzone (~17°) keeps straight-ahead flight steady with zero drift.
+      const horiz=Math.hypot(hand.direction.x,hand.direction.z)
+      if(horiz>.35){
+        const headYaw=Math.atan2(-state.roomLook.x,-state.roomLook.z)
+        const handYaw=Math.atan2(-hand.direction.x,-hand.direction.z)
+        const aimDelta=Math.atan2(Math.sin(handYaw-headYaw),Math.cos(handYaw-headYaw))
+        if(Math.abs(aimDelta)>.30){
+          const excess=Math.sign(aimDelta)*(Math.abs(aimDelta)-.30)
+          const interval=Math.min(state.dt,1/30)
+          state.turn+=T.MathUtils.clamp(excess*.85,-.58,.58)*interval
+        }
+      }
     }
     // The same rigid transform is used for rendering the two eyes, laser and cursor.
     base.getWorldDirection(facing)

@@ -83,6 +83,7 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
   if(!drag)return
+  surfaceTurn=null
   camera.rotation.y-=(e.clientX-drag[0])*.004
   camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-(e.clientY-drag[1])*.004,-1.57079,1.57079)
   drag=[e.clientX,e.clientY]
@@ -509,7 +510,7 @@ function quickAction(){
 }
 refreshTour()
 function endTour(showFreeGuide=false){
-  shortcutUntil=0
+  shortcutUntil=0;surfaceTurn=null
   if(tour>=0){
     hasBookmark=true
     if(surface){surface.guided=0;surface.rise=null}
@@ -523,8 +524,15 @@ function pauseTour(){
   paused=!paused
   $('pause').textContent=translate(paused?'继续':'暂停')
 }
+let surfaceTurn=null
+function beginSurfaceTurn(targetYaw,duration){
+  const start=xr.active?xr.turn:camera.rotation.y
+  const delta=wrap(targetYaw-start)
+  surfaceTurn=Math.abs(delta)>.01?{t:0,duration,last:0,delta}:null
+}
 function earthrise(){
   surface.guided=0;surface.rise=0;surface.earthrise(0)
+  beginSurfaceTurn(0,1.8)
 }
 function nextStop(){
   if(tour+1===itinerary.length){
@@ -1057,6 +1065,11 @@ function frame(ms,frame){
     elaborated=tour
     const text=remark(tour)
     if(text)$('caption').textContent=text
+    if(surface?.site.id==='ce3'&&surface.rise==null){
+      // After introducing Chang'e 3 & Yutu, smoothly turn around to reveal Guanghan Palace.
+      const dx=-4.2-surface.eye.x,dz=22.8-surface.eye.z
+      beginSurfaceTurn(Math.atan2(-dx,-dz),2.6)
+    }
   }
   if(flight.route&&flying){
     const route=flight.route
@@ -1102,6 +1115,16 @@ function frame(ms,frame){
     const descending=surface.descent
     if(flying&&tour>=0&&surface.rise==null)surface.guided=(surface.guided||0)+dt
     if(flying&&surface.rise!=null)surface.earthrise(surface.rise+=dt)
+    if(motion.lengthSq())surfaceTurn=null
+    if(flying&&surfaceTurn){
+      surfaceTurn.t=Math.min(surfaceTurn.duration,surfaceTurn.t+dt)
+      const k=T.MathUtils.smootherstep(surfaceTurn.t,0,surfaceTurn.duration)
+      const step=(k-surfaceTurn.last)*surfaceTurn.delta
+      surfaceTurn.last=k
+      if(xr.active)xr.turn+=step
+      else camera.rotation.y+=step
+      if(surfaceTurn.t>=surfaceTurn.duration)surfaceTurn=null
+    }
     if(flying)surface.update(dt,motion,flight.throttle*(xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1),xr.active)
     if(descending&&!surface.descent&&surface.altitude<1.7){music?.cue('touchdown');xr.pulse(.45,85)}
     else if(surface.stepped){music?.cue('step');xr.pulse(.16,22)}

@@ -262,8 +262,6 @@ function planet(g,b,quality){
         albedo=mix(albedo,vec3(1.03),min(1.,cloud*1.18));
         atmosphere+=vec3(.035,.24,.64)*pow(fresnel,2.8)+vec3(.52,1.32,1.75)*pow(fresnel,13.);
         atmosphere*=smoothstep(-.42,.32,sun);
-        // Long light paths redden the band where day meets night.
-        atmosphere+=vec3(.46,.15,.035)*exp(-pow((sun-.05)*8.5,2.))*(.22+.78*fresnel);
         atmosphere+=texture2D(night,uv).rgb*(1.-smoothstep(-.27,.1,sun))*1.6;
       }else if(jupiter){
         // Warm golden-amber upper-troposphere haze + subtle polar blue scatter

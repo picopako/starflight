@@ -8,7 +8,7 @@ import {guanghanPalace} from './guanghan.js'
 // working mission, before crew ascent, rather than the remains as seen today.
 export const sites=[
   ['a11','阿波罗 11 号','静海',1969,.67416,23.47314,1,'鹰号载人登月舱。沿梯子下方的靴印走向旗帜，附近布设了激光反射器。'],
-  ['ce3','玉兔号','雨海',2013,44.1214,-19.5116,1.4,'嫦娥三号释放了中国第一辆月球车。名称源自“嫦娥奔月、玉兔捣药”的传统神话；沿车辙旁望去，可见卡通风格的广寒宫、嫦娥、吴刚、金桂树与玉兔。'],
+  ['ce3','玉兔号','雨海',2013,44.1214,-19.5116,1.4,'嫦娥三号释放了中国第一辆月球车。名称源自“嫦娥奔月、玉兔捣药”的传统神话；转身回望，可见国风漫画风格的广寒宫、嫦娥、吴刚、金桂树与玉兔。'],
   ['ce4','玉兔二号','冯·卡门撞击坑',2019,-45.4446,177.5991,3.3,'嫦娥四号在月背软着陆。这里看不到地球，月球车通过鹊桥中继星与地面通信。'],
   ['a12','阿波罗 12 号','风暴洋',1969,-3.0128,-23.4219,.85,'无畏号在勘测者三号附近着陆。宇航员步行到探测器旁，取回了它的部分零件。'],
   ['a14','阿波罗 14 号','弗拉·毛罗高地',1971,-3.64589,-17.47194,2,'安塔瑞斯号降落在起伏的高地。宇航员用双轮手推车运送工具和岩样。'],
@@ -618,46 +618,46 @@ export function lunarSurface(scene,renderer,site,quality){
         const k=smooth(state.guided,4,10)
         eye.z=start-(site.china?2.25:5.7)*k
         eye.x=site.china?1.8+1.06*k:1.74-1.96*k
-        // Gentle slow-motion lunar walk bob during guided tour (attenuated in XR for comfort)
+        // Gentle slow-motion 1/6G lunar hop arc during guided tour (attenuated in XR for comfort)
         const walking=state.guided>4&&state.guided<10
-        hopH=walking?Math.abs(Math.sin((state.guided-4)*2.4))*(xrComfort?.05:.16):T.MathUtils.damp(hopH,0,8,dt)
+        hopH=walking?Math.pow(Math.abs(Math.sin((state.guided-4)*1.55)),.75)*(xrComfort?.16:.36):T.MathUtils.damp(hopH,0,7,dt)
       }else{
         const mag=motion.length()
         const moveScale=dt*clamp(rate*1.9,.06,18)/Math.max(1,mag)
         const horiz=Math.hypot(motion.x,motion.z)
         const baseFloor=height(eye.x,eye.z)+1.64
-        const jetpack=motion.y>.22||(eye.y-hopH-landDip)>baseFloor+.65
+        const jetpack=motion.y>.22||(eye.y-hopH-landDip)>baseFloor+.95
         if(jetpack){
           // Free jetpack flight above the lunar surface (E / pointing up)
           hopH=T.MathUtils.damp(hopH,0,10,dt);hopV=0;landDip=T.MathUtils.damp(landDip,0,10,dt);wasAirborne=false
           eye.addScaledVector(motion,moveScale)
         }else{
-          // 1/6G Lunar Hop gait when moving across the surface.
-          // In XR, keep vertical motion gentle and disable lateral sway to prevent VR motion sickness.
+          // Authentic 1/6G Lunar Hop gait (g = 1.62 m/s²): slow-motion floaty arc & gentle descent.
+          // In XR, keep vertical arc comfortable (~0.42 m) and disable lateral sway.
           eye.x+=motion.x*moveScale
           eye.z+=motion.z*moveScale
           if(motion.y<-.22)eye.y+=motion.y*moveScale
           if(horiz>.04&&dt>0){
-            stepPhase+=dt*2.8
+            stepPhase+=dt*1.9
             if(hopH<=.001&&hopV<=0){
-              hopV=xrComfort?clamp(.92+Math.log1p(rate)*.12,.88,1.15):clamp(1.52+Math.log1p(rate)*.28,1.45,2.2)
+              hopV=xrComfort?clamp(1.16+Math.log1p(rate)*.12,1.12,1.36):clamp(1.56+Math.log1p(rate)*.20,1.50,1.98)
               wasAirborne=true
             }
           }
           if(hopH>0||hopV>0){
-            hopV-=(xrComfort?2.4:3.1)*dt
+            hopV-=1.62*dt
             hopH+=hopV*dt
             if(hopH<=0){
               hopH=0;hopV=0
               if(wasAirborne){
                 wasAirborne=false
-                landDip=xrComfort?-.025:-.085
+                landDip=xrComfort?-.03:-.09
                 state.stepped=true
-                emitDust(eye.x,height(eye.x,eye.z),eye.z,10,.45,.62)
+                emitDust(eye.x,height(eye.x,eye.z),eye.z,12,.52,.55)
               }
             }
           }
-          landDip=T.MathUtils.damp(landDip,0,11,dt)
+          landDip=T.MathUtils.damp(landDip,0,8,dt)
           const groundY=height(eye.x,eye.z)+1.64
           eye.y=groundY+hopH+landDip
         }
