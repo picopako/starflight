@@ -703,6 +703,7 @@ export function lunarSurface(scene,renderer,site,quality){
     shadow.updateMatrices(sun)
   }
   function dispose(){
+    palace?.dispose?.()
     const materials=new Set()
     for(const root of [group,sky]){
       root.removeFromParent()

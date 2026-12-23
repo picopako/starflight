@@ -1,201 +1,145 @@
 import * as T from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {canvasMap} from './models.js'
 
-// Studio-quality 2.5D Stereoscopic Illustrated Storybook Diorama of Guanghan Palace (广寒宫).
-// Placed behind the Chang'e 3 / Yutu landing view (x = -4.2, z = 22.8, facing the rover)
-// so visitors first inspect the real lunar hardware, then turn around to discover the mythical palace.
+// True 3D Blender-modeled Guanghan Palace (广寒宫) loaded from ./models/guanghan.glb
+// with articulated rigid-joint animations (Wu Gang chopping + 3D tumbling wood splinters,
+// Jade Rabbit pounding + swirling elixir steam, Chang'e welcoming + 3D flowing silk ribbons).
+// Placed behind the Chang'e 3 / Yutu landing view (x = -4.2, z = 22.8, facing the rover).
 export function guanghanPalace(groundHeight){
   const root=new T.Group()
   const gx=-4.2,gz=22.8
   root.position.set(gx,groundHeight(gx,gz),gz)
   root.rotation.y=2.84
 
-  const loader=new T.TextureLoader()
-  function artLayer(file,w,h,x,y,z,ry=0,order=1,segX=1,segY=1){
-    const map=loader.load('./maps/'+file)
-    map.colorSpace=T.SRGBColorSpace
-    map.anisotropy=8
-    const mat=new T.MeshBasicMaterial({
-      map,transparent:true,alphaTest:.08,side:T.DoubleSide,
-      color:0xfffcf5
-    })
-    const geo=new T.PlaneGeometry(w,h,segX,segY)
-    const mesh=new T.Mesh(geo,mat)
-    mesh.position.set(x,y+h/2,z)
-    mesh.rotation.y=ry
-    mesh.renderOrder=order
-    root.add(mesh)
-    return {mesh,geo,basePos:new Float32Array(geo.attributes.position.array)}
+  // Warm palace lantern illumination spilling onto the lunar surface & 3D architecture
+  const palaceLight=new T.PointLight(0xffcf82,4.2,18,1.5)
+  palaceLight.position.set(0,3.2,3.6)
+  root.add(palaceLight)
+  const frontFill=new T.PointLight(0xd4eaff,1.8,16,1.6)
+  frontFill.position.set(-1.5,2.4,5.4)
+  root.add(frontFill)
+
+  // Articulated 3D node handles populated once guanghan.glb finishes loading
+  const rig={
+    wgTorso:null,wgArms:null,notch:null,
+    rabUpper:null,rabPestle:null,
+    ceRoot:null,ceHead:null,ceArmL:null,ceArmR:null,
+    ribbons:[],lanterns:[]
   }
 
-  // 0. Soft radial warm-jade ground light pool (gentle opacity so it never creates a hard quad seam)
-  const glowMap=canvasMap(512,512,c=>{
-    const g=c.createRadialGradient(256,256,12,256,256,245)
-    g.addColorStop(0,'rgba(255,232,170,0.32)')
-    g.addColorStop(.42,'rgba(176,228,238,0.14)')
-    g.addColorStop(.78,'rgba(120,175,215,0.03)')
-    g.addColorStop(1,'rgba(80,120,170,0)')
-    c.fillStyle=g;c.fillRect(0,0,512,512)
+  let model=null,disposed=false
+  const loader=new GLTFLoader()
+  loader.load('./models/guanghan.glb',gltf=>{
+    if(disposed)return
+    model=gltf.scene
+    // Stay hidden during orbital approach preview; revealed as soon as lunar surface updates run.
+    model.visible=false
+    model.traverse(o=>{
+      if(o.isMesh){
+        o.castShadow=o.receiveShadow=true
+        if(o.name.startsWith('ChangE_Ribbon')){
+          o.material=o.material.clone()
+          o.material.side=T.DoubleSide
+          o.material.transparent=true
+          o.material.opacity=.88
+          rig.ribbons.push({mesh:o,base:new Float32Array(o.geometry.attributes.position.array)})
+        }
+      }
+      if(o.name==='WuGang_Torso')rig.wgTorso=o
+      else if(o.name==='WuGang_Arms')rig.wgArms=o
+      else if(o.name==='AxeNotchGlow')rig.notch=o
+      else if(o.name==='Rabbit_Upper')rig.rabUpper=o
+      else if(o.name==='Rabbit_Pestle')rig.rabPestle=o
+      else if(o.name==='ChangE')rig.ceRoot=o
+      else if(o.name==='ChangE_Head')rig.ceHead=o
+      else if(o.name==='ChangE_ArmL')rig.ceArmL=o
+      else if(o.name==='ChangE_ArmR')rig.ceArmR=o
+      else if(o.name.startsWith('Lantern_'))rig.lanterns.push(o)
+    })
+    root.add(model)
   })
-  const groundPool=new T.Mesh(
-    new T.PlaneGeometry(16,12),
-    new T.MeshBasicMaterial({map:glowMap,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending})
-  )
-  groundPool.rotation.x=-Math.PI/2
-  groundPool.position.set(.4,.12,1.1)
-  groundPool.renderOrder=0
-  root.add(groundPool)
 
-  // Warm palace lantern light spilling softly onto the real 3D lunar soil in front
-  const palaceLight=new T.PointLight(0xffcf82,3.2,16,1.6)
-  palaceLight.position.set(0,2.6,3.2)
-  root.add(palaceLight)
-
-  // 1. Back Layer (z = 0): Guanghan Palace Main Hall with Small Seal Script (小篆) plaque 「宮 寒 廣」
-  const palaceW=9.4,palaceH=palaceW*(695/1019)
-  artLayer('guanghan_palace.webp',palaceW,palaceH,0,-.06,0,0,1)
-
-  const haloMap=canvasMap(128,128,c=>{
-    const g=c.createRadialGradient(64,64,2,64,64,62)
-    g.addColorStop(0,'rgba(255,238,175,0.88)')
-    g.addColorStop(.45,'rgba(255,186,92,0.32)')
-    g.addColorStop(1,'rgba(255,160,60,0)')
-    c.fillStyle=g;c.fillRect(0,0,128,128)
+  // 1. Real 3D Sculpted Tumbling Wood Splinters & Golden Bark Shards (bursting from tree trunk on axe strike)
+  const splinterCount=28
+  const splinterGeo=new T.CylinderGeometry(.012,.042,.19,5)
+  splinterGeo.scale(1.3,1,.45) // Flat irregular wood-chip wedge
+  const splinterMat=new T.MeshStandardMaterial({
+    color:0xd89a4a,roughness:.58,metalness:.1,emissive:0x6b3d0a,emissiveIntensity:.45
   })
-  const haloMat=new T.MeshBasicMaterial({map:haloMap,transparent:true,opacity:.48,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
-  const moonGateGlow=new T.Mesh(new T.PlaneGeometry(2.4,2.4),haloMat)
-  moonGateGlow.position.set(0,2.15,.08)
-  moonGateGlow.renderOrder=2
-  root.add(moonGateGlow)
-
-  // 2. Right-Mid Layer (z = 1.2): Wu Gang chopping the Ancient Golden Osmanthus Tree (吴刚伐桂)
-  // Subdivided mesh so Wu Gang (left half) swings into the trunk while the tree canopy shudders on impact!
-  const treeW=5.8,treeH=treeW*(809/919)
-  const wugangLayer=artLayer('guanghan_wugang_tree.webp',treeW,treeH,4.45,-.05,1.2,-.24,2,18,14)
-
-  const healMat=new T.MeshBasicMaterial({map:haloMap,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
-  const healSpark=new T.Mesh(new T.PlaneGeometry(1.1,1.1),healMat)
-  healSpark.position.set(4.52,1.72,1.42)
-  healSpark.rotation.y=-.24
-  healSpark.renderOrder=5
-  root.add(healSpark)
-
-  // Bursting wood chips & golden bark splinters flying out from the trunk every time Wu Gang's axe strikes!
-  const chipCount=32
-  const chipPos=new Float32Array(chipCount*3)
-  const chipVel=Array.from({length:chipCount},()=>new T.Vector3())
-  const chipLife=new Float32Array(chipCount)
-  const chipGeo=new T.BufferGeometry()
-  chipGeo.setAttribute('position',new T.BufferAttribute(chipPos,3).setUsage(T.DynamicDrawUsage))
-  const chipDot=canvasMap(32,32,c=>{
-    c.fillStyle='#ffe89c'
-    c.beginPath();c.moveTo(16,3);c.lineTo(27,16);c.lineTo(14,29);c.lineTo(5,15);c.closePath();c.fill()
-    c.fillStyle='#b86b28';c.fillRect(12,11,8,10)
-  })
-  const chips=new T.Points(
-    chipGeo,
-    new T.PointsMaterial({map:chipDot,size:.22,transparent:true,opacity:.95,depthWrite:false})
-  )
-  chips.renderOrder=6
-  root.add(chips)
-  function burstChips(){
-    for(let i=0;i<chipCount;i++){
-      chipPos[i*3]=4.55+(Math.random()-.5)*.22
-      chipPos[i*3+1]=1.72+(Math.random()-.5)*.25
-      chipPos[i*3+2]=1.44+(Math.random()-.5)*.18
-      // Spray outward & upward in 1/6G lunar arc
-      const ang=Math.PI*.55+(Math.random()-.5)*1.9
-      const spd=1.2+Math.random()*2.4
-      chipVel[i].set(Math.cos(ang)*spd-0.55,1.15+Math.random()*1.85,(Math.random()-.2)*1.6)
-      chipLife[i]=.75+Math.random()*.65
+  const splinters=new T.InstancedMesh(splinterGeo,splinterMat,splinterCount)
+  splinters.castShadow=true
+  splinters.frustumCulled=false
+  root.add(splinters)
+  const sData=Array.from({length:splinterCount},()=>({
+    pos:new T.Vector3(0,-99,0),vel:new T.Vector3(),rot:new T.Euler(),ang:new T.Vector3(),scale:1,life:0
+  }))
+  const dummy=new T.Object3D()
+  function burstSplinters(){
+    // Trunk notch in Three.js Y-up space: Blender (5.25 - 0.30, -1.85 - 0.02, 1.18) -> Three (4.95, 1.18, 1.87)
+    for(let i=0;i<splinterCount;i++){
+      const s=sData[i]
+      s.pos.set(4.94+(Math.random()-.5)*.16,1.18+(Math.random()-.5)*.18,1.87+(Math.random()-.5)*.16)
+      const spread=(Math.random()-.5)*1.7
+      const spd=1.35+Math.random()*2.35
+      s.vel.set(-Math.cos(spread)*spd*.9-.4,1.25+Math.random()*1.85,Math.sin(spread)*spd*.9+.35)
+      s.rot.set(Math.random()*6,Math.random()*6,Math.random()*6)
+      s.ang.set((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14)
+      s.scale=.65+Math.random()*.85
+      s.life=1.15+Math.random()*.75
     }
   }
 
-  // 3. Left-Front Layer (z = 1.65): Chang'e (嫦娥) welcoming visitors with billowing silk ribbons
-  const changeH=2.28,changeW=changeH*(476/820)
-  const changeBaseY=.52
-  const changeLayer=artLayer('guanghan_change.webp',changeW,changeH,-1.72,changeBaseY,1.65,.12,3,16,20)
-
-  // Flowing 3D translucent golden silk ribbons (霓裳披帛) billowing behind & around Chang'e
-  const ribbonMat=new T.MeshBasicMaterial({
-    map:canvasMap(256,64,c=>{
-      const g=c.createLinearGradient(0,0,256,0)
-      g.addColorStop(0,'rgba(255,235,168,0)')
-      g.addColorStop(.2,'rgba(255,235,168,0.68)')
-      g.addColorStop(.5,'rgba(218,248,240,0.78)')
-      g.addColorStop(.8,'rgba(255,228,148,0.68)')
-      g.addColorStop(1,'rgba(255,228,148,0)')
-      c.fillStyle=g;c.fillRect(0,0,256,64)
-    }),
-    transparent:true,opacity:.52,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending
-  })
-  const silkRibbons=[]
-  for(const s of [-1,1]){
-    const rGeo=new T.PlaneGeometry(1.45,.15,20,2)
-    const rMesh=new T.Mesh(rGeo,ribbonMat)
-    rMesh.position.set(-1.72+s*.56,changeBaseY+1.42,1.42)
-    rMesh.rotation.y=.12+s*.28
-    rMesh.renderOrder=2
-    root.add(rMesh)
-    silkRibbons.push({mesh:rMesh,geo:rGeo,base:new Float32Array(rGeo.attributes.position.array),side:s})
-  }
-
-  // Floating guofeng welcoming silk banner beside Chang'e: 「广寒宫欢迎你」
-  const welcomeMap=canvasMap(512,150,c=>{
-    const bg=c.createLinearGradient(0,0,512,0)
-    bg.addColorStop(0,'rgba(12,32,52,0)')
-    bg.addColorStop(.12,'rgba(14,38,60,0.86)')
-    bg.addColorStop(.88,'rgba(14,38,60,0.86)')
-    bg.addColorStop(1,'rgba(12,32,52,0)')
-    c.fillStyle=bg;c.beginPath();c.roundRect(14,18,484,114,32);c.fill()
-    c.strokeStyle='rgba(245,212,130,0.85)';c.lineWidth=3.5
-    c.beginPath();c.roundRect(24,26,464,98,26);c.stroke()
-    c.fillStyle='#ffefc0';c.font='bold 46px "Songti SC","Noto Serif SC",serif'
-    c.textAlign='center';c.textBaseline='middle'
-    c.shadowColor='#ffb84d';c.shadowBlur=10
-    c.fillText('广寒宫欢迎你',256,77)
-  })
-  const welcomeBanner=new T.Mesh(
-    new T.PlaneGeometry(2.1,.62),
-    new T.MeshBasicMaterial({map:welcomeMap,transparent:true,depthWrite:false,side:T.DoubleSide})
-  )
-  welcomeBanner.position.set(-1.72,changeBaseY+changeH+.42,1.72)
-  welcomeBanner.rotation.y=.12
-  welcomeBanner.renderOrder=6
-  root.add(welcomeBanner)
-
-  // 4. Center-Front Layer (z = 2.45): Jade Rabbit continuously pounding rice cake / elixir (玉兔捣药)
-  const rabbitH=1.28,rabbitW=rabbitH*(450/640)
-  const rabbitBaseY=.02
-  const rabbitLayer=artLayer('guanghan_rabbit.webp',rabbitW,rabbitH,.78,rabbitBaseY,2.45,-.12,4,10,12)
-
-  // Swirling warm mist & steam wisps rising continuously from the Jade Rabbit's celadon mortar!
+  // 2. Swirling Warm Elixir Steam & Mist Wisps rising continuously from the Jade Rabbit's 3D mortar
   const steamMap=canvasMap(128,128,c=>{
     const g=c.createRadialGradient(64,64,6,64,64,60)
-    g.addColorStop(0,'rgba(255,246,214,0.62)')
-    g.addColorStop(.45,'rgba(220,248,242,0.28)')
+    g.addColorStop(0,'rgba(255,244,204,0.58)')
+    g.addColorStop(.45,'rgba(216,248,242,0.26)')
     g.addColorStop(1,'rgba(200,235,240,0)')
     c.fillStyle=g;c.fillRect(0,0,128,128)
   })
   const steamPuffs=[]
   for(let i=0;i<14;i++){
     const sm=new T.Mesh(
-      new T.PlaneGeometry(.46,.46),
+      new T.PlaneGeometry(.44,.44),
       new T.MeshBasicMaterial({map:steamMap,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
     )
-    sm.renderOrder=5
+    sm.renderOrder=4
     root.add(sm)
     steamPuffs.push({mesh:sm,phase:i/14,seed:i*2.17})
   }
 
-  // 5. Traditional Chinese Scroll Lore Stele explaining Yutu's name origin (玉兔之名 · 广寒传说)
+  // 3. Floating Guofeng Welcoming Calligraphy Banner above Chang'e: 「广寒宫欢迎你」
+  const welcomeMap=canvasMap(512,140,c=>{
+    const bg=c.createLinearGradient(0,0,512,0)
+    bg.addColorStop(0,'rgba(12,32,52,0)')
+    bg.addColorStop(.12,'rgba(14,38,60,0.86)')
+    bg.addColorStop(.88,'rgba(14,38,60,0.86)')
+    bg.addColorStop(1,'rgba(12,32,52,0)')
+    c.fillStyle=bg;c.beginPath();c.roundRect(14,16,484,108,30);c.fill()
+    c.strokeStyle='rgba(245,212,130,0.85)';c.lineWidth=3.5
+    c.beginPath();c.roundRect(24,24,464,92,24);c.stroke()
+    c.fillStyle='#ffefc0';c.font='bold 44px "Songti SC","Noto Serif SC",serif'
+    c.textAlign='center';c.textBaseline='middle'
+    c.shadowColor='#ffb84d';c.shadowBlur=10
+    c.fillText('广寒宫欢迎你',256,72)
+  })
+  const welcomeBanner=new T.Mesh(
+    new T.PlaneGeometry(1.95,.54),
+    new T.MeshBasicMaterial({map:welcomeMap,transparent:true,depthWrite:false,side:T.DoubleSide})
+  )
+  welcomeBanner.position.set(-1.32,2.82,2.38)
+  welcomeBanner.rotation.y=.24
+  root.add(welcomeBanner)
+
+  // 4. Traditional Chinese Scroll Lore Stele explaining Yutu's name origin (玉兔之名 · 广寒传说)
   const stele=new T.Group()
-  stele.position.set(-4.85,0,2.15)
+  stele.position.set(-4.95,0,2.1)
   stele.rotation.y=.34
-  const goldMat=new T.MeshStandardMaterial({color:0xe8be62,metalness:.65,roughness:.3,emissive:0x4a3108,emissiveIntensity:.35})
+  const goldMat=new T.MeshStandardMaterial({color:0xe8be62,metalness:.68,roughness:.28,emissive:0x4a3108,emissiveIntensity:.35})
   const frame=new T.Mesh(new T.BoxGeometry(2.12,2.34,.1),goldMat)
   frame.position.set(0,1.42,0);stele.add(frame)
-  const roofCap=new T.Mesh(new T.BoxGeometry(2.34,.14,.2),new T.MeshStandardMaterial({color:0x1f6c7a,roughness:.55}))
+  const roofCap=new T.Mesh(new T.BoxGeometry(2.34,.14,.22),new T.MeshStandardMaterial({color:0x1f6c7a,roughness:.45}))
   roofCap.position.set(0,2.62,0);stele.add(roofCap)
   for(const s of [-1,1]){
     const post=new T.Mesh(new T.CylinderGeometry(.045,.055,.4,8),goldMat)
@@ -226,19 +170,18 @@ export function guanghanPalace(groundHeight){
   })
   const loreFace=new T.Mesh(new T.PlaneGeometry(1.98,2.2),new T.MeshBasicMaterial({map:loreMap}))
   loreFace.position.set(0,1.42,.058)
-  loreFace.renderOrder=5
   stele.add(loreFace)
   root.add(stele)
 
-  // 6. 80 Luminous Golden Osmanthus Petals drifting slowly in 3D space across all depth layers
-  const petalCount=80
+  // 5. 70 Luminous Golden Osmanthus Petals drifting slowly in 3D space under 1/6G lunar gravity
+  const petalCount=70
   const petalPos=new Float32Array(petalCount*3)
   const petalSeed=Array.from({length:petalCount},(_,i)=>({
-    x:-4.6+(i*1.61803%1)*11.8,
-    y:(i/petalCount)*5.6,
-    z:-.4+(i*.731%1)*4.0,
+    x:2.2+(i*1.61803%1)*5.4,
+    y:(i/petalCount)*5.2,
+    z:-1.2+(i*.731%1)*4.6,
     phase:i*2.399,
-    spd:.14+(i*.29%1)*.18
+    spd:.14+(i*.29%1)*.16
   }))
   const petalGeo=new T.BufferGeometry()
   petalGeo.setAttribute('position',new T.BufferAttribute(petalPos,3).setUsage(T.DynamicDrawUsage))
@@ -249,130 +192,115 @@ export function guanghanPalace(groundHeight){
   })
   const petals=new T.Points(
     petalGeo,
-    new T.PointsMaterial({map:petalDot,size:.19,transparent:true,opacity:.92,depthWrite:false,blending:T.AdditiveBlending,color:0xffe47a})
+    new T.PointsMaterial({map:petalDot,size:.18,transparent:true,opacity:.9,depthWrite:false,blending:T.AdditiveBlending,color:0xffe47a})
   )
-  petals.renderOrder=6
   root.add(petals)
 
   let time=0,lastChopCycle=-1
   function update(dt){
+    if(dt>0&&model&&!model.visible)model.visible=true
     time+=dt
 
-    // 1. Chang'e graceful welcoming nod/sway + billowing silk ribbons vertex wave
-    const greet=Math.sin(time*1.6)
-    changeLayer.mesh.position.y=changeBaseY+changeH/2+Math.sin(time*1.35)*.04
-    changeLayer.mesh.rotation.z=greet*.026
-    {
-      const p=changeLayer.geo.attributes.position,base=changeLayer.basePos
-      for(let i=0;i<p.count;i++){
-        const bx=base[i*3],by=base[i*3+1]
-        // Outer ribbon/sleeve edges wave gently like lunar-silk wind
-        const edge=Math.min(1,Math.abs(bx)/(changeW*.48))
-        const wave=Math.sin(time*2.8+by*3.2+bx*2.1)*.085*edge*edge
-        p.setXYZ(i,bx+wave*.35,by+wave*.2,wave*1.1)
-      }
-      p.needsUpdate=true
-    }
-    for(const r of silkRibbons){
-      const p=r.geo.attributes.position,base=r.base
-      for(let i=0;i<p.count;i++){
-        const bx=base[i*3],by=base[i*3+1]
-        const u=(bx+0.725)/1.45
-        const dy=Math.sin(time*2.6-u*4.5+r.side)*.18*u
-        const dz=Math.cos(time*2.2-u*3.8+r.side)*.16*u
-        p.setXYZ(i,bx,by+dy,dz)
-      }
-      p.needsUpdate=true
-    }
-    welcomeBanner.position.y=changeBaseY+changeH+.42+Math.sin(time*1.8)*.045
-
-    // 2. Jade Rabbit continuous rhythmic pounding + swirling rising mist wisps
-    const poundPhase=time*4.2
-    const strike=Math.pow(Math.max(0,-Math.sin(poundPhase)),2)
-    rabbitLayer.mesh.position.y=rabbitBaseY+rabbitH/2+(1-strike)*.055
-    rabbitLayer.mesh.rotation.z=Math.sin(poundPhase)*.045
-    {
-      const p=rabbitLayer.geo.attributes.position,base=rabbitLayer.basePos
-      for(let i=0;i<p.count;i++){
-        const bx=base[i*3],by=base[i*3+1]
-        // Upper body & pestle dip forward into the mortar on each pound
-        const upper=Math.max(0,(by+rabbitH*.18)/(rabbitH*.7))
-        p.setXYZ(i,bx-strike*.045*upper,by-strike*.065*upper,strike*.05*upper)
-      }
-      p.needsUpdate=true
-    }
-    for(const sp of steamPuffs){
-      const life=(time*.34+sp.phase)%1
-      const swirl=Math.sin(time*1.9+sp.seed)*(.08+life*.26)
-      sp.mesh.position.set(.54+swirl,.46+life*1.28,2.54+Math.cos(time*1.4+sp.seed)*.12)
-      const s=.45+life*1.35
-      sp.mesh.scale.setScalar(s)
-      sp.mesh.rotation.z=time*.45+sp.seed
-      sp.mesh.material.opacity=Math.sin(life*Math.PI)*.58
-    }
-
-    // 3. Wu Gang chopping cycle + trunk impact shudder + bursting wood splinters
-    const chopRate=1.85
+    // 1. Articulated 3D Wu Gang chopping cycle (wind-up -> crisp strike -> recoil) + 3D tumbling wood splinters
+    const chopRate=1.55
     const chopT=(time*chopRate)%1
     const chopCycle=Math.floor(time*chopRate)
-    // Wind-up (0..0.62) -> fast strike (0.62..0.76) -> impact recoil (0.76..1.0)
-    const swing=chopT<.62?-Math.sin(chopT/.62*Math.PI*.5):chopT<.76?T.MathUtils.lerp(-1,1,(chopT-.62)/.14):Math.cos((chopT-.76)/.24*Math.PI*.5)
-    const impact=chopT>=.74&&chopT<.96?Math.sin((chopT-.74)/.22*Math.PI):0
-    if(chopT>=.74&&lastChopCycle!==chopCycle){
+    // Smooth natural overhead/side woodchopping arc
+    const swing=chopT<.58
+      ?-Math.sin(chopT/.58*Math.PI*.5) // wind back
+      :chopT<.74
+        ?T.MathUtils.lerp(-1,1,(chopT-.58)/.16) // fast chop strike
+        :Math.cos((chopT-.74)/.26*Math.PI*.5) // recoil
+    const impact=chopT>=.73&&chopT<.95?Math.sin((chopT-.73)/.22*Math.PI):0
+    if(chopT>=.73&&lastChopCycle!==chopCycle){
       lastChopCycle=chopCycle
-      burstChips()
+      burstSplinters()
     }
-    {
-      const p=wugangLayer.geo.attributes.position,base=wugangLayer.basePos
-      for(let i=0;i<p.count;i++){
-        const bx=base[i*3],by=base[i*3+1]
-        if(bx<0.05&&by<0.35){
-          // Wu Gang + axe region: lean back on windup, lunge forward into the trunk on strike
-          const hFactor=Math.max(0,(by+treeH*.5)/(treeH*.55))
-          p.setXYZ(i,bx+swing*.19*hFactor,by+Math.abs(swing)*.04*hFactor,swing*.08*hFactor)
-        }else{
-          // Osmanthus tree canopy: subtle impact shudder + gentle breeze sway
-          const top=Math.max(0,(by+treeH*.2)/(treeH*.7))
-          const shudder=impact*Math.sin(time*42)*.075*top
-          const breeze=Math.sin(time*1.5+bx)*.035*top
-          p.setXYZ(i,bx+shudder+breeze,by,shudder*.5)
+    if(rig.wgTorso){
+      rig.wgTorso.rotation.z=swing*.22
+      rig.wgTorso.rotation.y=-swing*.18
+    }
+    if(rig.wgArms){
+      // Clean rigid-joint pivot around Z (Three.js Z-rotation swings arms up/back and down into +X trunk!)
+      rig.wgArms.rotation.z=.22-swing*.82
+    }
+    if(rig.notch){
+      rig.notch.scale.setScalar(.85+.45*impact)
+    }
+
+    // Step 3D tumbling wood splinters with 1/6G lunar gravity & ground bounce
+    for(let i=0;i<splinterCount;i++){
+      const s=sData[i]
+      if(s.life>0){
+        s.life=Math.max(0,s.life-dt)
+        s.pos.addScaledVector(s.vel,dt)
+        s.vel.y-=1.62*dt
+        if(s.pos.y<.04){
+          s.pos.y=.04
+          s.vel.y*=-.35
+          s.vel.x*=.65;s.vel.z*=.65
         }
+        s.rot.x+=s.ang.x*dt;s.rot.y+=s.ang.y*dt;s.rot.z+=s.ang.z*dt
+        const sc=s.scale*Math.min(1,s.life*2.5)
+        dummy.position.copy(s.pos)
+        dummy.rotation.copy(s.rot)
+        dummy.scale.setScalar(sc)
+      }else{
+        dummy.position.set(0,-99,0);dummy.scale.setScalar(0)
+      }
+      dummy.updateMatrix()
+      splinters.setMatrixAt(i,dummy.matrix)
+    }
+    splinters.instanceMatrix.needsUpdate=true
+
+    // 2. Articulated 3D Jade Rabbit rhythmic pounding + swirling elixir steam wisps
+    const poundPhase=time*4.0
+    const strike=Math.sin(poundPhase)
+    if(rig.rabUpper)rig.rabUpper.rotation.x=.08+strike*.14
+    if(rig.rabPestle){
+      rig.rabPestle.rotation.x=strike*.34
+      rig.rabPestle.position.y=.20-strike*.04
+    }
+    // Mortar center in Three.js space: JadeRabbit (0.68, 0.02, 3.18) + offset (0, 0.48, 0.44) rotated -0.24
+    for(const sp of steamPuffs){
+      const life=(time*.34+sp.phase)%1
+      const swirl=Math.sin(time*1.9+sp.seed)*(.07+life*.24)
+      sp.mesh.position.set(.58+swirl,.52+life*1.25,3.58+Math.cos(time*1.4+sp.seed)*.12)
+      sp.mesh.scale.setScalar(.42+life*1.32)
+      sp.mesh.rotation.z=time*.42+sp.seed
+      sp.mesh.material.opacity=Math.sin(life*Math.PI)*.54
+    }
+
+    // 3. Articulated 3D Chang'e welcoming gesture + flowing 3D silk ribbons
+    if(rig.ceHead)rig.ceHead.rotation.y=Math.sin(time*.9)*.10
+    if(rig.ceArmL)rig.ceArmL.rotation.x=Math.sin(time*1.4)*.14
+    if(rig.ceArmR)rig.ceArmR.rotation.x=-.15+Math.sin(time*1.6+.5)*.22
+    for(const r of rig.ribbons){
+      const p=r.mesh.geometry.attributes.position,base=r.base
+      for(let i=0;i<p.count;i++){
+        const bx=base[i*3],by=base[i*3+1],bz=base[i*3+2]
+        const dist=Math.hypot(bx,by-1.35)
+        const wave=Math.sin(time*2.6-dist*4.2)*.075*Math.min(1,dist)
+        p.setXYZ(i,bx+wave*.4,by+wave*.35,bz+wave)
       }
       p.needsUpdate=true
     }
-    healSpark.material.opacity=.18+.82*impact
-    healSpark.scale.setScalar(.65+.78*impact)
+    welcomeBanner.position.y=2.82+Math.sin(time*1.8)*.045
 
-    // Update bursting wood chips in 1/6G lunar gravity
-    let anyChip=false
-    for(let i=0;i<chipCount;i++){
-      if(chipLife[i]>0){
-        anyChip=true
-        chipLife[i]=Math.max(0,chipLife[i]-dt)
-        chipPos[i*3]+=chipVel[i].x*dt
-        chipPos[i*3+1]+=chipVel[i].y*dt
-        chipPos[i*3+2]+=chipVel[i].z*dt
-        chipVel[i].y-=1.62*dt
-        if(chipPos[i*3+1]<.02){chipPos[i*3+1]=.02;chipLife[i]=0}
-      }else{
-        chipPos[i*3+1]=-999
-      }
+    // 4. Gentle lantern sway & drifting 1/6G golden osmanthus petals
+    for(let i=0;i<rig.lanterns.length;i++){
+      rig.lanterns[i].rotation.z=Math.sin(time*1.4+i*1.3)*.06
     }
-    chips.visible=anyChip
-    if(anyChip)chipGeo.attributes.position.needsUpdate=true
-
-    // 4. Lantern glow breath & drifting 1/6G golden osmanthus petals
-    moonGateGlow.material.opacity=.42+.12*Math.sin(time*1.8)
-    palaceLight.intensity=2.8+.6*Math.sin(time*1.8)
+    palaceLight.intensity=3.8+.5*Math.sin(time*1.8)
     for(let i=0;i<petalCount;i++){
       const s=petalSeed[i]
-      const y=((s.y-time*s.spd)%5.6+5.6)%5.6+.25
-      petalPos[i*3]=s.x+Math.sin(time*.9+s.phase)*.36
+      const y=((s.y-time*s.spd)%5.2+5.2)%5.2+.25
+      petalPos[i*3]=s.x+Math.sin(time*.9+s.phase)*.38
       petalPos[i*3+1]=y
-      petalPos[i*3+2]=s.z+Math.cos(time*.7+s.phase)*.22
+      petalPos[i*3+2]=s.z+Math.cos(time*.7+s.phase)*.26
     }
     petalGeo.attributes.position.needsUpdate=true
   }
   update(0)
-  return {group:root,update}
+  return {group:root,update,dispose:()=>{disposed=true}}
 }
