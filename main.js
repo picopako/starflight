@@ -10,6 +10,7 @@ import {Flight,solid} from './flight.js'
 import {createWorld} from './worlds.js'
 import {canvasMap} from './models.js'
 import {createGloves} from './xr/gloves.mjs'
+import {remark,factSheet} from './journey.js'
 import {surfaceMarkers} from './landmarks.js'
 import {labelDistance} from './xr/target.mjs'
 import {installXR} from './xr/pico.mjs'
@@ -358,8 +359,12 @@ function atlas(){
   $('guidebook').onclick=directory
   for(const el of document.querySelectorAll('.row'))el.onclick=()=>info(byId[el.dataset.id])
 }
+function factCard(b){
+  const rows=factSheet(b.id)
+  return rows.length?'<dl class="facts">'+rows.map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>':''
+}
 function info(b){
-  open('<button class="back">‹ 星图导航</button><small>'+b.kind+'</small><h2>'+b.name+'</h2><p>'+b.info+'</p>'+shortcuts(detailKeys(b))+'<h3>距目标中心</h3>'+distance(b.d)+
+  open('<button class="back">‹ 星图导航</button><small>'+b.kind+'</small><h2>'+b.name+'</h2><p>'+b.info+'</p>'+factCard(b)+shortcuts(detailKeys(b))+'<h3>距目标中心</h3>'+distance(b.d)+
     (solid(b)?'<h3>参考半径</h3>'+distance(b.r):'')+
     '<button id="go" class="primary">'+icon(paths.map)+'飞往'+b.name+'</button><button id="look" class="secondary">对准目标</button>')
   document.querySelector('.back').onclick=atlas
@@ -388,7 +393,7 @@ function notify(text){
   $('message').textContent=translate(text);$('message').hidden=false
   clearTimeout(notice);notice=setTimeout(()=>$('message').hidden=true,4000)
 }
-let tour=-1,paused=false,dwell=0,bookmark=0,chapter=0,hasBookmark=false,shortcutUntil=0
+let tour=-1,elaborated=-1,paused=false,dwell=0,bookmark=0,chapter=0,hasBookmark=false,shortcutUntil=0
 const chapters=Math.ceil(itinerary.length/5)
 try{
   const saved=localStorage.getItem('starflight.route8')
@@ -458,14 +463,14 @@ function nextStop(){
   $('caption').textContent=guidebook[tour][1]
   $('skip').textContent=translate(tour===itinerary.length-1?'完成':'下一站')
   $('pause').textContent=translate('暂停')
-  dwell=0
+  dwell=0;elaborated=-1
   if(detail==='rise'&&surface?.site.id==='ce3'&&!flight.route){
     $('caption').textContent=hint
     earthrise();dwell=itinerary[tour][3]
     $('special').replaceChildren();specialId=''
   }else if(tour===0&&at===b&&b.d<.08&&!flight.route&&!flight.cabin){
     $('special').replaceChildren();specialId=''
-    selected=b;dwell=6;$('caption').textContent=hint
+    selected=b;dwell=itinerary[0][3];$('caption').textContent=hint
   }else goto(b,detail,true)
 }
 $('tour').onclick=()=>hasBookmark?startAt(bookmark):startAt(0)
@@ -953,6 +958,11 @@ function frame(ms,frame){
   const adjusting=xr.active?xr.menu&&page==='settings':!$('panel').hidden&&!!$('orbitRate')
   if(!surface&&!exhibit&&(flying||adjusting&&!paused&&!flight.route))flight.tick(dt)
   if(flying&&tour>=0&&!flight.route&&(dwell-=dt)<=0)nextStop()
+  if(tour>=0&&!flight.route&&elaborated!==tour&&dwell>0&&dwell<=itinerary[tour][3]/2){
+    elaborated=tour
+    const text=remark(tour)
+    if(text)$('caption').textContent=text
+  }
   if(flight.route&&flying){
     const route=flight.route
     const view=route.detail
