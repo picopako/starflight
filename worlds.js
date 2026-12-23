@@ -6,12 +6,14 @@ import {solarDepth} from './depth.js'
 import {clock,landmarks,planets,apparentScale,stationFrame,galaxyFrames} from './orbits.js'
 import * as T from 'three'
 import {V,LY,orbitScale,byId,catalog} from './universe.js'
+import {reflect} from './environment.js'
 import {canvasMap,station,suit,voyager,cabinSuit,cabin,observer} from './models.js'
 
+let anisotropy=4
 const loader=new T.TextureLoader(), textures=new Map()
 // Keep faraway planets cheap and give nearby ones a surface while large maps stream in.
 const previews={
-  '8k_earth_daymap.jpg':'earth_daymap','2k_earth_daymap.jpg':'earth_daymap',
+  '8k_earth_daymap.jpg':'earth_daymap','4k_earth_daymap.jpg':'earth_daymap','2k_earth_daymap.jpg':'earth_daymap',
   'clouds.webp':'earth_clouds','2k_earth_clouds.jpg':'earth_clouds',
   '2k_moon.jpg':'moon','jupiter-opal.jpg':'jupiter','sun-detail.jpg':'sun'
 }
@@ -48,7 +50,7 @@ function texture(key){
     }
     t.colorSpace=T.SRGBColorSpace
     t.wrapS=T.RepeatWrapping
-    t.anisotropy=4
+    t.anisotropy=anisotropy
     textures.set(key,t)
   }
   return textures.get(key)
@@ -111,6 +113,12 @@ function points(parent,pos,col,size){
   return dots
 }
 
+// Large soft sprites cost fill rate. Cheaper tiers draw fewer of them, each
+// proportionally brighter, so the total light stays the same.
+function haze(parent,pos,col,count,size,quality){
+  const n=Math.round(count*quality.haze)*3
+  return points(parent,pos.slice(0,n),col.slice(0,n).map(x=>x/quality.haze),size)
+}
 function sky(scene){
   scene.background=new T.Color(0x020510)
   const sky=new T.Group()
@@ -174,6 +182,13 @@ const terrain=`
     return step(.32,hash3(vec3(cell,1)))*(rim*(.31-s.x*1.6)+(1.-smoothstep(.50,.96,d))*(-.29+2.8*s.x));
   }
 `
+// Limb colour of each atmosphere. Airless worlds are absent, so their edge
+// falls straight to black as it does in spacecraft photographs.
+const air={
+  mars:[.40,.23,.13],venus:[.62,.50,.27],titan:[.85,.47,.12],uranus:[.16,.44,.50],
+  neptune:[.10,.24,.68],pluto:[.05,.11,.22],saturn:[.27,.22,.13]
+}
+const cratered=['moon','mercury','callisto'],rocky=['mars','ganymede','pluto','ceres','eris','makemake','haumea']
 const lunarRadius=.132
 function orbitLines(parent){
   const vertices=[]
@@ -194,22 +209,23 @@ function orbitLines(parent){
   parent.add(moon)
   return moon
 }
-function planet(g,b,mobile){
+function planet(g,b,quality){
   const {id}=b,earth=id==='earth'
   const tint={haumea:0xffedd7,eris:0xe2edff,makemake:0xf4ab84,titan:0xffbb60}
   let day
   if(id==='tris')day=map('mercury')
   else if(id==='jupiter')day=texture('jupiter-opal.jpg')
-  else if(earth)day=mobile?map('earth_daymap'):texture('8k_earth_daymap.jpg')
+  else if(earth)day=texture(quality.earth)
   else if(['io','europa','ganymede','callisto','ceres','titan','pluto'].includes(id))day=texture(id+'.webp')
   else day=map(({venus:'venus_atmosphere',haumea:'moon',makemake:'mercury',eris:'moon'})[id]||id)
-  const m=shader({polarNight:{value:false},nearby:{value:0},moon:{value:id==='moon'},tris:{value:id==='tris'},
+  const m=shader({polarNight:{value:false},nearby:{value:0},moon:{value:cratered.includes(id)},rocky:{value:rocky.includes(id)},ice:{value:id==='uranus'||id==='neptune'},
+    air:{value:V(...(air[id]||[0,0,0]))},rings:{value:id==='saturn'?texture('2k_saturn_ring_alpha.png'):null},tris:{value:id==='tris'},
     io:{value:id==='io'},europa:{value:id==='europa'},
     sunA:{value:V(1,0,0)},sunB:{value:V(-1,0,0)},sunC:{value:V(0,1,0)},
-    day:{value:day},night:{value:earth?map('earth_nightmap'):null},clouds:{value:earth?(mobile?map('earth_clouds'):texture('clouds.webp')):null},
+    day:{value:day},night:{value:earth?map('earth_nightmap'):null},clouds:{value:earth?texture(quality.clouds):null},
     tint:{value:new T.Color(tint[id]||0xffffff)},earth:{value:earth},saturn:{value:id==='saturn'},jupiter:{value:id==='jupiter'}},`
     ${terrain}
-    uniform bool moon,tris,io,europa; uniform float nearby;
+    uniform bool moon,rocky,ice,tris,io,europa; uniform vec3 air; uniform sampler2D rings; uniform float nearby;
     uniform vec3 sunA,sunB,sunC;
     uniform sampler2D day,night,clouds;
     uniform bool earth,saturn,jupiter,polarNight;
@@ -246,6 +262,8 @@ function planet(g,b,mobile){
         albedo=mix(albedo,vec3(1.03),min(1.,cloud*1.18));
         atmosphere+=vec3(.035,.24,.64)*pow(fresnel,2.8)+vec3(.52,1.32,1.75)*pow(fresnel,13.);
         atmosphere*=smoothstep(-.42,.32,sun);
+        // Long light paths redden the band where day meets night.
+        atmosphere+=vec3(.46,.15,.035)*exp(-pow((sun-.05)*8.5,2.))*(.22+.78*fresnel);
         atmosphere+=texture2D(night,uv).rgb*(1.-smoothstep(-.27,.1,sun))*1.6;
       }else if(jupiter){
         // Warm golden-amber upper-troposphere haze + subtle polar blue scatter
@@ -261,13 +279,15 @@ function planet(g,b,mobile){
         float iceSpec=pow(max(0.,dot(reflect(-light,n),eye)),32.)*.32;
         atmosphere=vec3(.18,.34,.54)*pow(fresnel,3.4)*max(0.,sun)+vec3(.78,.88,1.)*iceSpec*smoothstep(.25,.7,albedo.g);
       }else{
-        atmosphere=vec3(.08,.12,.2)*pow(fresnel,4.)*max(0.,sun);
+        // Haze scatters a little past the terminator, then fades into night.
+        atmosphere=air*pow(fresnel,3.)*smoothstep(-.16,.42,sun);
       }
       if(saturn){
         vec3 axis=normalize(vec3(-.18,.92,.34));
         float d=-dot(n,axis)/dot(light,axis);
         float r=length(n+light*d);
-        if(d>0.&&r>1.23&&r<2.26)sun*=.36;
+        // Project the real ring profile, including the Cassini Division.
+        if(d>0.&&r>1.18&&r<2.3)sun*=1.-.82*texture2D(rings,vec2((r-1.18)/1.12,.5)).a;
       }
       vec3 lit=albedo*(vec3(.023,.033,.057)+1.32*pow(max(0.,sun),.73))+atmosphere;
       if(tris){
@@ -312,6 +332,13 @@ function planet(g,b,mobile){
         }else if(moon){
           float pits=crater(uv*vec2(124.,62.)+f*.21)+.57*crater(uv*vec2(598.,299.))+.33*crater(uv*vec2(1812.,906.));
           lit*=max(.17,1.+nearby*(pits+(f-.5)*1.1));
+        }else if(rocky){
+          float grit=turbulence(local*1480.);
+          lit*=max(.3,1.+nearby*((f-.5)*.95+(grit-.5)*.5));
+        }else if(ice){
+          float streak=turbulence(local*vec3(9.,9.,150.)+vec3(time*.05,turbulence(local*21.)*3.,0.));
+          lit*=1.+nearby*(streak-.5)*.42;
+          lit+=nearby*vec3(.72,.86,1.)*smoothstep(.62,.84,streak)*max(0.,sun)*.3;
         }else if(jupiter||saturn){
           vec3 bands=local*vec3(76.,76.,285.);
           float billow=turbulence(bands+turbulence(local*37.)*12.+vec3(time*.19,f*2.,0.));
@@ -427,7 +454,7 @@ function granulation(){
   return cells
 }
 
-function star(g,b){
+function star(g,b,quality){
   const solar=b.id==='sun'
   const color=({alpha:0xffe0b2,beta:0xff8541,proxima:0xff3c12,sirius:0x9accff,vega:0x9fc6ff})[b.id]||0xff7618
   glow(g,color,6.8,1.0)
@@ -585,7 +612,7 @@ function star(g,b){
     face.rotation.y=.14*Math.sin(clock.time*.026)+clock.time*.004
     halo.lookAt(0,0,0)
     halo.scale.setScalar(1.9/Math.sqrt(Math.max(.04,1-1/(range*range))))
-    loops.material.uniforms.samples.value=range<1.65?5:9
+    loops.material.uniforms.samples.value=quality.loops[range<1.65?0:1]
     loops.visible=near
     loops.rotation.y=face.rotation.y
   }
@@ -723,14 +750,14 @@ function stellarDiscs(g,pos,cols,rand){
 
 // Integrate a luminous spheroid and a thin, dusty stellar disc in galaxy space.
 // Each eye sees a different chord, including when the observer is inside.
-function inclinedGalaxy(g,b,pic,rand){
+function inclinedGalaxy(g,b,pic,rand,quality){
   const blue=b.id==='m31'
   const field=new T.Group()
   field.rotation.copy(galaxyFrames[b.id])
   g.add(field)
   const volume=mesh(field,new T.SphereGeometry(1.38,36,22),new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.BackSide,
-    uniforms:{survey:{value:pic},blue:{value:blue}},
+    defines:{STEPS:quality.galaxySteps},uniforms:{survey:{value:pic},blue:{value:blue}},
     vertexShader:`
       #include <common>
       #include <logdepthbuf_pars_vertex>
@@ -763,9 +790,9 @@ function inclinedGalaxy(g,b,pic,rand){
         float span=blue?.076:.039;
         float a=max(0.,max(center-1.27,mid-span/max(slope,.00001)));
         float z=min(center+1.27,mid+span/max(slope,.00001));
-        float stepLen=max(0.,z-a)/8.;
+        float stepLen=max(0.,z-a)/float(STEPS);
         if(stepLen>0.){
-          for(int i=0;i<8;i++){
+          for(int i=0;i<STEPS;i++){
             float t=z-(float(i)+.5)*stepLen;
             vec3 p=eye+d*t;
             float radius=length(p.xy);
@@ -814,7 +841,7 @@ function inclinedGalaxy(g,b,pic,rand){
     cols.push(...c.multiplyScalar(.14+.85*rand()**4))
   }
   const stars=points(field,pos,cols,3.1)
-  const clouds=points(field,pos.slice(0,11250),cols.slice(0,11250),16)
+  const clouds=haze(field,pos,cols,11250,16,quality)
   const suns=stellarDiscs(field,pos,cols,rand)
   g.userData.tick=()=>{
     const distance=g.position.length()/g.scale.x
@@ -828,7 +855,7 @@ function inclinedGalaxy(g,b,pic,rand){
   }
 }
 
-function galaxy(g,b){
+function galaxy(g,b,quality){
   const rand=random(369),pos=[],cols=[]
   if(b.id==='milky'){
     for(let i=0;i<54000;i++){
@@ -840,7 +867,7 @@ function galaxy(g,b){
       cols.push(...c.multiplyScalar(.35+rand()*.8))
     }
     points(g,pos,cols,3.3)
-    points(g,pos.slice(0,21000),cols.slice(0,21000),17).material.opacity=.085
+    haze(g,pos,cols,21000,17,quality).material.opacity=.085
     glow(g,0xffd6a2,.79,1.45);glow(g,0xffeda8,.24,1.3)
     const pin=glow(g,0xffb145,.092,2)
     pin.position.x=.52
@@ -864,7 +891,7 @@ function galaxy(g,b){
     return
   }
   const pic=texture(b.id+'.jpg')
-  if(galaxyFrames[b.id])return inclinedGalaxy(g,b,pic,rand)
+  if(galaxyFrames[b.id])return inclinedGalaxy(g,b,pic,rand,quality)
   const photo=mesh(g,plane,shader({mixPhoto:{value:1},pic:{value:pic}},`
     uniform sampler2D pic;
     uniform float mixPhoto;
@@ -895,7 +922,7 @@ function galaxy(g,b){
       cols.push(pixels[k]/255,pixels[k+1]/255,pixels[k+2]/220)
     }
     const stars=points(g,pos,cols,3.2)
-    const clouds=points(g,pos.slice(0,18000),cols.slice(0,18000),20)
+    const clouds=haze(g,pos,cols,18000,20,quality)
     const nodes=points(g,pos.slice(0,4200),cols.slice(0,4200),7)
     const suns=stellarDiscs(g,pos,cols,rand)
     g.userData.tick=()=>{
@@ -1137,7 +1164,8 @@ function solarTrails(scene){
   }
 }
 
-export function createWorld(scene,camera,mobile,root=scene){
+export function createWorld(scene,camera,quality,root=scene){
+  anisotropy=quality.anisotropy
   const dome=sky(scene),deep=deepField(scene),paths=solarTrails(scene)
   const sun=new T.DirectionalLight(0xfff2dc,3.45)
   sun.position.set(-4,6,4)
@@ -1146,7 +1174,9 @@ export function createWorld(scene,camera,mobile,root=scene){
   scene.add(new T.HemisphereLight(0xcddfff,0x5f7bab,1.17),sun,rim,camera)
   const body=cabinSuit(),desktopForward=V()
   root.add(body)
-  const pilot=suit(),relative=V(),inverseCamera=new T.Quaternion()
+  const pilot=suit()
+  reflect(pilot,quality.environment,.3)
+  const relative=V(),inverseCamera=new T.Quaternion()
   let drive=0
   camera.add(pilot)
   pilot.scale.setScalar(.39)
@@ -1175,16 +1205,19 @@ export function createWorld(scene,camera,mobile,root=scene){
     const g=new T.Group()
     if(b.id==='station'){
       const outer=station(),inner=cabin()
+      reflect(outer,quality.environment)
       outer.quaternion.copy(stationFrame)
       inner.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(V(0,0,1).applyQuaternion(stationFrame),V(),V(0,1,0)))
       g.add(outer,inner)
       g.userData.tick=t=>{
         inner.visible=b.d<.11
+        outer.userData.tick(t)
         if(inner.visible)inner.userData.tick(t)
       }
     }
     else if(b.id==='voyager'){
       const probe=voyager(texture('record.jpg'))
+      reflect(probe,quality.environment)
       g.add(probe)
       g.userData.tick=t=>probe.userData.tick?.(t)
       g.userData.ping=t=>{probe.userData.pingAt=t}
@@ -1193,9 +1226,9 @@ export function createWorld(scene,camera,mobile,root=scene){
     else if(b.id==='hole')blackHole(g)
     else if(b.id==='horizon')g.name='Observable horizon'
     else if(b.id==='belt')g.name='Main belt waypoint'
-    else if(b.section===4)galaxy(g,b)
-    else if(b.kind==='恒星')star(g,b)
-    else planet(g,b,mobile)
+    else if(b.section===4)galaxy(g,b,quality)
+    else if(b.kind==='恒星')star(g,b,quality)
+    else planet(g,b,quality)
     if(b.section<3)g.userData.kmPerUnit=solarDepth(g)
     b.obj=g;scene.add(g)
   }
@@ -1326,7 +1359,7 @@ export function createWorld(scene,camera,mobile,root=scene){
       streaks.attributes.position.needsUpdate=true
     }
     for(const [map,last] of resident){
-      if(t-last>(mobile?4:12)){
+      if(t-last>(quality.keep)){
         map.dispose()
         resident.delete(map)
       }

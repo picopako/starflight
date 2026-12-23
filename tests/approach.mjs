@@ -6,13 +6,13 @@ try{
  const p=await browser.newPage()
  await p.route('**/main.js*',async r=>{
    const imports=(await (await r.fetch()).text()).split('const $=')[0]
-   return r.fulfill({contentType:'text/javascript',body:imports+'window.modules={T,createWorld,Flight,byId,catalog}'})
+   return r.fulfill({contentType:'text/javascript',body:imports+'window.modules={tiers,T,createWorld,Flight,byId,catalog}'})
  })
  await p.goto(process.env.URL||'http://localhost:5299/')
  const results=await p.evaluate(async()=>{
    const {T,createWorld,Flight,byId}=window.modules
    const f=new Flight(),scene=new T.Scene(),cam=new T.PerspectiveCamera()
-   const w=createWorld(scene,cam,true)
+   const w=createWorld(scene,cam,window.modules.tiers.smooth)
    const results=[]
    for(const id of ['moon','earth','jupiter','saturn','sun','venus','mercury','mars','uranus','neptune']){
      const b=byId[id]

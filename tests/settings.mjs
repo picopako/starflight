@@ -45,6 +45,12 @@ try{
   await p.keyboard.up('w')
   await p.screenshot({path:'/tmp/interior.jpg'})
   assert.equal(await p.innerText('#place'),'天和核心舱')
+  await p.click('#settings')
+  assert.equal(await p.inputValue('#quality'),'auto')
+  await p.selectOption('#quality','smooth')
+  await p.waitForFunction(()=>document.querySelector('#panel')?.hidden&&!document.querySelector('#hud').hidden)
+  await p.click('#settings')
+  assert.equal(await p.inputValue('#quality'),'smooth')
   assert.deepEqual(errors,[])
   console.log('Continuous rate, pause, persisted chapter, guide and cabin passed')
 }finally{await browser.close()}

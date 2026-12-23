@@ -107,6 +107,7 @@ export function installXR(T, renderer, scene, base, opts) {
       if(state.source==='controller')lastPointer?.s?.gamepad?.hapticActuators?.[0]?.pulse?.(strength,ms)
     }
   }
+  state.setFoveation=k=>renderer.xr.setFoveation?.(k)
   state.openMenu=()=>{if(lastView)open(lastView)}
   let session, pending = false, last = 0, initPose = true, previous = false, blocked = false
   let quickHeld=false, click = false, menuKey = false, current = -1, activatedAt = -Infinity
@@ -129,7 +130,7 @@ export function installXR(T, renderer, scene, base, opts) {
     try {
       requested = await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking'], requiredFeatures:renderer.backend?.isWebGPUBackend?['webgpu']:[]})
       session = requested
-      if(session.supportedFrameRates?.includes(90))session.updateTargetFrameRate?.(90).catch(()=>{})
+      if(session.supportedFrameRates?.includes(90))session.updateTargetFrameRate?.(90).then(()=>state.governor?.rate(session?.frameRate||90)).catch(()=>{})
       wasEnabled = renderer.xr.enabled
       wasClear = renderer.autoClear
       session.addEventListener('end', finish, {once:true})
@@ -137,9 +138,19 @@ export function installXR(T, renderer, scene, base, opts) {
       session.addEventListener('selectstart', select)
       renderer.xr.enabled = true
       renderer.xr.setReferenceSpaceType('local')
-      renderer.xr.setFramebufferScaleFactor(opts.resolution ?? .72)
+      renderer.xr.setFramebufferScaleFactor(opts.quality?.scale ?? opts.resolution ?? .72)
       await renderer.xr.setSession(session)
-      renderer.xr.setFoveation?.(.65)
+      state.setFoveation(opts.quality?.foveation ?? .65)
+      if(opts.watch){
+        state.governor??=opts.watch(opts.quality,{
+          foveation:state.setFoveation,
+          frameRate(hz){
+            if((session.frameRate||90)>hz&&session.supportedFrameRates?.includes(hz))
+              session.updateTargetFrameRate?.(hz).then(()=>state.governor.rate(hz)).catch(()=>{})
+          }
+        })
+        state.governor.start(session.frameRate||72)
+      }
       if (session !== requested) return
       reference = renderer.xr.getReferenceSpace()
       reference.addEventListener?.('reset', interrupt)

@@ -3,7 +3,7 @@
 太阳系行星、太阳、月球、地球昼夜和云层、土星环、银河背景
 Solar System Scope — https://www.solarsystemscope.com/textures/
 CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
-在三维球面上投影并调整颜色、光照。8K 云层转为 WebP。部分小天体复用了不同颜色的地表。
+在三维球面上投影并调整颜色、光照。8K 云层转为 WebP，4K 地球昼面由 8K 原图缩小。部分小天体复用了不同颜色的地表。
 
 木卫一至四、土卫六、冥王星、谷神星
 NASA Visualization Technology Applications and Development (VTAD)
