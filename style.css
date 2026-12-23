@@ -147,7 +147,7 @@ p{line-height:1.9;color:#d4e2f2;user-select:text}
 #explored{margin:0 0 8px;opacity:.75;font-size:13px}
 #content [hidden]{display:none}
 .seen{margin-left:8px;color:#76f5de;font-style:normal}
-#portrait{float:right;width:112px;height:112px}
+#portrait{float:right;width:112px;height:112px;margin:26px 0 6px 12px}
 #portrait:empty{display:none}
 #portrait canvas{position:static;display:block;width:100%;height:100%}
 #eta{display:block;opacity:.78;font-variant-numeric:tabular-nums}
