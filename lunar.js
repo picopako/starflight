@@ -494,7 +494,7 @@ function landscape(group,site,rand){
   rock.castShadow=rock.receiveShadow=true;group.add(rock)
   return height
 }
-export function lunarSurface(scene,renderer,site,mobile){
+export function lunarSurface(scene,renderer,site,quality){
   let seed=site.seed
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const group=new T.Group()
@@ -505,7 +505,7 @@ export function lunarSurface(scene,renderer,site,mobile){
   sun.position.set(-33,17,13)
   sun.castShadow=true
   const shadow=sun.shadow
-  shadow.mapSize.setScalar(mobile?1024:2048)
+  shadow.mapSize.setScalar(quality.shadow)
   Object.assign(shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:.2,far:89})
   shadow.camera.updateProjectionMatrix()
   shadow.bias=-.00015;shadow.normalBias=.023

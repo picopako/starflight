@@ -13,6 +13,7 @@ import {createGloves} from './xr/gloves.mjs'
 import {surfaceMarkers} from './landmarks.js'
 import {labelDistance} from './xr/target.mjs'
 import {installXR} from './xr/pico.mjs'
+import {chooseQuality,governor,saveMode,modes,tiers} from './quality.js'
 
 const $=id=>document.getElementById(id)
 document.documentElement.lang=language
@@ -29,7 +30,8 @@ if(!language.startsWith('zh')){
 }
 const flight=new Flight()
 const mobile=/PICO|Android|Mobile|Quest/i.test(navigator.userAgent)||navigator.maxTouchPoints>1||!!(navigator.xr&&/Linux/.test(navigator.userAgent))
-const renderer=new T.WebGLRenderer({logarithmicDepthBuffer:true,antialias:!mobile,powerPreference:'high-performance',alpha:false})
+const quality=chooseQuality(mobile)
+const renderer=new T.WebGLRenderer({logarithmicDepthBuffer:true,antialias:quality.msaa,powerPreference:'high-performance',alpha:false})
 document.body.prepend(renderer.domElement)
 const canvas=renderer.domElement,scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.036,6000)
 camera.rotation.order='YXZ'
@@ -47,7 +49,7 @@ resize()
 window.addEventListener('resize',resize)
 const space=new T.Group()
 scene.add(space)
-const world=createWorld(space,camera,mobile,scene)
+const world=createWorld(space,camera,quality,scene)
 scene.background=space.background
 let surface=null,exhibit=null,vision=-1
 const instruments=visor(scene)
@@ -113,6 +115,16 @@ function tool(id,title,fn,checked=false){
   button.innerHTML=icon(paths[id]);button.onclick=fn;button.classList.toggle('active',checked)
   $('tools').append(button)
 }
+const qualityName=mode=>translate('画质')+' · '+(mode==='auto'?translate('自动')+' ('+translate(tiers[quality.auto].label)+')':translate(tiers[mode].label))
+// Inside a headset, apply what can change live. The rest follows on reload.
+function cycleQuality(){
+  const mode=quality.mode=modes[(modes.indexOf(quality.mode)+1)%modes.length]
+  saveMode(mode)
+  const tier=quality.tier=mode==='auto'?quality.auto:mode
+  const {scale,foveation,loops}=tiers[tier]
+  Object.assign(quality,{scale,foveation,loops:loops.slice()})
+  xr.setFoveation(foveation)
+}
 function toggleSuit(){
   camera.userData.suit=!camera.userData.suit
   $('suit').classList.toggle('active',camera.userData.suit)
@@ -142,6 +154,18 @@ tool('settings','飞行设置',()=>{
     location.replace(url)
   }
   $('content').prepend(picker)
+  const grade=document.createElement('select')
+  grade.id='quality';grade.setAttribute('aria-label',translate('画质'))
+  for(const mode of modes)grade.add(new Option(qualityName(mode),mode))
+  grade.value=quality.mode
+  // Textures, geometry and antialiasing are created once, so start afresh.
+  grade.onchange=()=>{
+    saveMode(grade.value)
+    const url=new URL(location.href)
+    url.searchParams.delete('quality')
+    location.replace(url)
+  }
+  picker.after(grade)
   const slider=$('orbitRate')
   function sync(){
     slider.value=multiplier.fraction
@@ -245,7 +269,7 @@ backdrop.renderOrder=92
 function previewScene(site,mode,from){
   const group=new T.Group()
   scene.add(group,backdrop)
-  const content=site?lunarSurface(group,renderer,site,mobile):encounter(group,mode)
+  const content=site?lunarSurface(group,renderer,site,quality):encounter(group,mode)
   const range=mode==='pale'?140:680
   const lights=space.children.filter(o=>o.isLight).map(o=>[o,o.intensity])
   function lunarLayers(root){
@@ -537,6 +561,7 @@ function goto(b,detail=false,guided=false){
   const next=exit||approach?[b,detail,guided]:null
   if(next){b=byId.station;detail=exit?'undock':false}
   flight.goto(b,detail)
+  settling=now+1.5
   const route=flight.route
   route.next=next
   route.guided=guided
@@ -716,7 +741,7 @@ function menu(){
     ['推力 ÷ 10',()=>adjust(Number($('power').value)-1)],['背包 ×'+Number(flight.throttle.toPrecision(2))+'\n重置为 1×',()=>adjust(0)],['推力 × 10',()=>adjust(Number($('power').value)+1)]]),slider:multiplier.fraction}
   if(page==='help')return view('操作帮助  /  '+(control?'手柄':'手势'),help+'。从星图选地点看介绍，抵达后再开面板进入近景。',[
     map,journey,settings,[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody],
-    [marking?'关闭标注':'开启标注',toggleLabels],back,[audible?'关闭声音':'开启声音',sound],jump('rings'),jump('lab')])
+    [marking?'关闭标注':'开启标注',toggleLabels],back,[audible?'关闭声音':'开启声音',sound],jump('rings'),[qualityName(quality.mode).replace(' · ','\n'),cycleQuality]])
   if(exhibit?.mode==='horizon')return view(at.name,horizonHelp,[
     map,journey,settings,local,manual,tour>=0?[paused?'继续':'暂停',leave(pauseTour)]:[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody]])
   if(page==='leave'&&tour>=0)return view('自由飞行','确认退出漫游？',[
@@ -743,7 +768,7 @@ const xr=installXR(T,renderer,scene,camera,{
   },dismiss:()=>{const d=dismiss;dismiss=false;return d},
   enter:()=>{unlock();close();release();choosing=true;page='main';$('hud').hidden=true},
   leave:()=>{choosing=false;lesson=-1;$('hud').hidden=false;resize()},release,
-  resolution:.81
+  quality,watch:governor
 })
 const ticks=[]
 for(let i=-12;i<=12;i++){
@@ -863,7 +888,7 @@ function markers(){
     if(!xr.active)b.tag.hidden=!b.show
   }
 }
-let lastTime=0,lastLabels=0,lastHud=0,period=0,frames=0,slow=0
+let settling=0,lastTime=0,lastLabels=0,lastHud=0,period=0,frames=0,slow=0
 const motion=V(),landingAxis=V(1,0,0)
 function updateHud(){
   const v=flight.speed
@@ -895,6 +920,7 @@ function updateHud(){
 }
 function frame(ms,frame){
   if(xr.active&&!xr.begin(ms,frame))return
+  if(xr.active)xr.governor?.sample(ms-lastTime,now<settling)
   const dt=Math.min(.05,Math.max(0,(ms-lastTime)/1000))
   lastTime=ms;now+=dt
   frames++
@@ -970,6 +996,7 @@ function frame(ms,frame){
     }
     if(arrival){
       music?.cue('arrive')
+      settling=now+1.5
       at=arrival;selected=arrival
       if(tour>=0){
         $('caption').textContent=itinerary[tour][1]

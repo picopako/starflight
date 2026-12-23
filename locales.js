@@ -208,6 +208,11 @@ table(`
 模拟通信|Radio|Radio|Radio|Funk|通信|교신
 靠近光子环|Photon ring|Anillo de fotones|Anneau de photons|Photonenring|光子リング|광자 고리
 俯瞰吸积盘|Above the disk|Sobre el disco|Survol du disque|Über der Scheibe|円盤を俯瞰|원반 조망
+画质|Quality|Calidad|Qualité|Qualität|画質|화질
+自动|Auto|Automática|Auto|Automatisch|自動|자동
+流畅|Smooth|Fluida|Fluide|Flüssig|軽量|부드럽게
+均衡|Balanced|Equilibrada|Équilibrée|Ausgewogen|標準|균형
+精细|High|Alta|Élevée|Hoch|高精細|고품질
 推力|Thrust|Impulso|Poussée|Schub|推力|추력
 背包|Jetpack|Mochila|Propulseur|Jetpack|ジェットパック|제트팩
 在控制面选择继续或换站，推进即可自由飞行|Click a stick to resume. Thrust for free flight.|Pulsa para seguir. Impulsa para volar libremente.|Appuyez pour reprendre. Propulsez pour voler librement.|Stick drücken zum Fortsetzen. Schub für freien Flug.|押し込みで再開。推進で自由飛行。|스틱을 눌러 재개하고 추진하면 자유 비행합니다.
