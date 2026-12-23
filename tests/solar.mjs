@@ -5,7 +5,7 @@ try{
  const p=await browser.newPage()
  await p.route('**/main.js*',async r=>{
    const imports=(await (await r.fetch()).text()).split('const $=')[0]
-   return r.fulfill({contentType:'text/javascript',body:imports+'window.modules={T,createWorld,Flight,byId,catalog}'})
+   return r.fulfill({contentType:'text/javascript',body:imports+'window.modules={tiers,T,createWorld,Flight,byId,catalog}'})
  })
  await p.goto(process.env.URL||'http://localhost:5299/')
  console.log(await p.evaluate(async()=>{
@@ -14,7 +14,7 @@ try{
    const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.036,6000)
    const r=new T.WebGLRenderer({logarithmicDepthBuffer:true})
    r.setSize(1024,1024)
-   const w=createWorld(scene,cam,true)
+   const w=createWorld(scene,cam,window.modules.tiers.smooth)
    for(const child of scene.children)child.visible=false
    const gl=r.getContext(),pixel=new Uint8Array(4)
    const results=[]

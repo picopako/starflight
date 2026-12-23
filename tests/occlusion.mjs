@@ -6,7 +6,7 @@ try {
   const p=await browser.newPage()
   await p.route('**/main.js*',async r=>{
    const imports=(await (await r.fetch()).text()).split('const $=')[0]
-   return r.fulfill({contentType:'text/javascript',body:imports+'window.modules={T,createWorld,Flight,byId,catalog}'})
+   return r.fulfill({contentType:'text/javascript',body:imports+'window.modules={tiers,T,createWorld,Flight,byId,catalog}'})
  })
   await p.goto(process.env.URL||'http://localhost:5286/')
   const results=await p.evaluate(async()=>{
@@ -15,7 +15,7 @@ try {
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.036,6000)
     const renderer=new T.WebGLRenderer({logarithmicDepthBuffer:true})
     renderer.setSize(256,256)
-    const world=createWorld(scene,cam,true)
+    const world=createWorld(scene,cam,window.modules.tiers.smooth)
     async function approach(distance,width){
       earth.d=distance
       earth.delta.set(0,0,-earth.d)
