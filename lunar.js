@@ -2,12 +2,13 @@ import {language,t as translate} from './locales.js'
 import * as T from 'three'
 import {V} from './universe.js'
 import {canvasMap,parts} from './models.js'
+import {guanghanPalace} from './guanghan.js'
 
 // Signed, east-positive selenographic degrees. The local scene depicts the
 // working mission, before crew ascent, rather than the remains as seen today.
 export const sites=[
   ['a11','阿波罗 11 号','静海',1969,.67416,23.47314,1,'鹰号载人登月舱。沿梯子下方的靴印走向旗帜，附近布设了激光反射器。'],
-  ['ce3','玉兔号','雨海',2013,44.1214,-19.5116,1.4,'嫦娥三号释放了中国第一辆月球车。沿着两排车辙回望，可以看到着陆器和放车坡道。'],
+  ['ce3','玉兔号','雨海',2013,44.1214,-19.5116,1.4,'嫦娥三号释放了中国第一辆月球车。名称源自“嫦娥奔月、玉兔捣药”的传统神话；沿车辙旁望去，可见卡通风格的广寒宫、嫦娥、吴刚、金桂树与玉兔。'],
   ['ce4','玉兔二号','冯·卡门撞击坑',2019,-45.4446,177.5991,3.3,'嫦娥四号在月背软着陆。这里看不到地球，月球车通过鹊桥中继星与地面通信。'],
   ['a12','阿波罗 12 号','风暴洋',1969,-3.0128,-23.4219,.85,'无畏号在勘测者三号附近着陆。宇航员步行到探测器旁，取回了它的部分零件。'],
   ['a14','阿波罗 14 号','弗拉·毛罗高地',1971,-3.64589,-17.47194,2,'安塔瑞斯号降落在起伏的高地。宇航员用双轮手推车运送工具和岩样。'],
@@ -501,6 +502,8 @@ export function lunarSurface(scene,renderer,site,quality){
   scene.add(group)
   const height=landscape(group,site,rand)
   if(!site.custom)group.add(hardware(site,rand),tracks(site))
+  const palace=site.id==='ce3'?guanghanPalace(height):null
+  if(palace)group.add(palace.group)
   const sun=new T.DirectionalLight(0xfff5e7,3.48)
   sun.position.set(-33,17,13)
   sun.castShadow=true
@@ -668,7 +671,7 @@ export function lunarSurface(scene,renderer,site,quality){
       }
       eye.y=clamp(eye.y,height(eye.x,eye.z)+1.52,52)
     }
-    if(dt>0)stepDust(dt)
+    if(dt>0){stepDust(dt);palace?.update(dt)}
     // Local -Z is selenographic north and +X is east.
     const lat=site.lat*pi/180,arc=Math.hypot(eye.x,eye.z-start)/1737000
     const heading=Math.atan2(eye.x,start-eye.z)

@@ -30,12 +30,13 @@ export function pointFlight(T){
       const length=axis.length()
       if(!(length>(base?.030:.015)&&length<.16))continue
       axis.normalize()
-      // Tolerate natural slight finger curl and hand-tracking jitter so pointing
-      // with the right hand alone activates reliably without raising the left hand.
+      // Use straightness ratio (chord / polyline) rather than strict per-segment
+      // dot products, which break under camera foreshortening when pointing forward.
       if(base&&middle){
-        const straight=held?.65:.68
-        if(segment.subVectors(middle,base).normalize().dot(axis)<straight||
-           segment.subVectors(tip,middle).normalize().dot(axis)<straight)continue
+        const s1=segment.subVectors(middle,base).length()
+        const s2=palm.subVectors(tip,middle).length()
+        const ratio=length/Math.max(1e-5,s1+s2)
+        if(ratio<(held?.80:.84))continue
       }else if(w&&palm.subVectors(knuckle,w).normalize().dot(axis)<-.18&&Math.abs(axis.y)<.55)continue
       if(!raised){
         // Lifting the arm overhead or dropping it for a dive reduces

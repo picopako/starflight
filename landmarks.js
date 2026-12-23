@@ -24,7 +24,7 @@ export function surfaceMarkers(scene,camera,visit){
   const plane=new T.PlaneGeometry(1,1)
   const overlay={transparent:true,depthTest:false,depthWrite:false,toneMapped:false}
   const gold=new T.MeshBasicMaterial({...overlay,color:0xffd690})
-  const circle=new T.RingGeometry(.2,.35,20)
+  const circle=new T.CircleGeometry(.14,16)
   function createPin(item){
     const map=canvasMap(512,122,c=>{
       c.fillStyle='#071625ef';c.strokeStyle='#ffd690';c.lineWidth=4
@@ -73,7 +73,7 @@ export function surfaceMarkers(scene,camera,visit){
       if(item.tag)item.tag.hidden=true
       if(item.name)item.name.visible=item.dot.visible=item.line.visible=false
     }
-    if(!b?.obj?.visible||b.d>7*b.r||!entries.some(item=>item.body===b.id))return
+    if(!b?.obj?.visible||b.d>7*b.r||b.d<b.r*1.38||!entries.some(item=>item.body===b.id))return
     const globe=b.id==='saturn'?b.obj:b.obj.children[0]
     center.copy(b.obj.position).normalize()
     if(xr.active&&xr.source==='controller'&&center.dot(xr.rayDirection)<.76)return

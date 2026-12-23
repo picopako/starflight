@@ -599,18 +599,19 @@ export function installXR(T, renderer, scene, base, opts) {
         }
       }
     }
-    const canFly=!pointer&&!state.menu&&!right&&!rightFist&&!left&&!transient&&!opts.guided?.()
-    if(!canFly)handDrive.reset()
-    const hand=canFly&&handDrive.sample(now,frame,reference,sources,viewer)
-    // An outstretched open hand can face up too. Let the pilot complete
-    // the pointing exercise before starting a palm-menu countdown.
-    const practising=handDrive.pointing&&opts.practising?.()
+    const practising=opts.practising?.()
     // Once thrust is engaged neither the steering hand nor a raised boost
     // hand can start menu dwell. Allow brief tracking gaps and release.
     const flyingHands=!pointer&&now<flyingUntil
-    // A pinching or clenched hand can still have an upward-facing wrist.
-    if(left||right||rightFist||practising||flyingHands||hand?.boost)palm.reset()
+    // Sample palm-up first when idle; if the right hand itself is open & palm-up,
+    // reserve it for the palm menu instead of hijacking it as pointing flight.
+    if(left||right||rightFist||practising||flyingHands)palm.reset()
     else if(!pointer)hands=palm.sample(now,frame,reference,sources,view)
+    const rightPalmUp=!!hands.anchor&&hands.side==='right'
+    const canFly=!pointer&&!state.menu&&!right&&!rightFist&&!left&&!transient&&!opts.guided?.()&&!rightPalmUp&&!hands.held
+    if(!canFly)handDrive.reset()
+    const hand=canFly&&handDrive.sample(now,frame,reference,sources,viewer)
+    if(hand||(handDrive.pointing&&!rightPalmUp)){palm.reset();hands={}}
     const down=left||right||inspect||trigger||click, edge=down&&!previous
     const primaryEdge=(left||inspect)&&!state.primaryHeld
     state.primaryHeld=left||inspect

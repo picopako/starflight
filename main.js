@@ -280,10 +280,13 @@ function previewScene(site,mode,from){
   const range=mode==='pale'?140:680
   const lights=space.children.filter(o=>o.isLight).map(o=>[o,o.intensity])
   function lunarLayers(root){
-    const layers=new Set()
+    const layers=new Map()
     root.traverse(o=>{
       if(o.isGroup)o.renderOrder=100
-      if(o.material){o.material.transparent=true;layers.add(o.material)}
+      if(o.material&&!layers.has(o.material)){
+        layers.set(o.material,{transparent:o.material.transparent,opacity:o.material.opacity})
+        o.material.transparent=true
+      }
     })
     return layers
   }
@@ -309,7 +312,7 @@ function previewScene(site,mode,from){
       if(from){
         const lift=T.MathUtils.smoothstep(p,0,.41)
         outgoing.position.set(0,-44*lift,-82*lift)
-        for(const m of oldLayers)m.opacity=climb
+        for(const [m,orig] of oldLayers)m.opacity=orig.opacity*climb
         if(!climb)releaseOldSite()
       }
       const blend=T.MathUtils.smootherstep(p,.47,.74)
@@ -328,7 +331,7 @@ function previewScene(site,mode,from){
       }
       group.position.set(0,height,depth)
       for(const [light,intensity] of lights)light.intensity=intensity*(1-blend-climb)
-      for(const m of layers)m.opacity=blend
+      for(const [m,orig] of layers)m.opacity=orig.opacity*blend
       backdrop.material.opacity=climb+T.MathUtils.smoothstep(p,.53,.74)
       // Keep depth intact between orbital bodies. Start a fresh depth layer
       // for the local terrain only after compositing the orbital background.
@@ -352,7 +355,7 @@ function previewScene(site,mode,from){
       backdrop.scale.setScalar(1)
       backdrop.material.depthFunc=T.LessEqualDepth
       backdrop.material.depthWrite=false
-      for(const m of layers){m.transparent=false;m.opacity=1}
+      for(const [m,orig] of layers){m.transparent=orig.transparent;m.opacity=orig.opacity}
       group.traverse(o=>{if(o.isGroup)o.renderOrder=0})
     }
     for(const [light,intensity] of lights)light.intensity=intensity
@@ -505,11 +508,12 @@ function quickAction(){
   if(at===byId.station&&!flight.cabin&&!flight.route)visit('cabin')
 }
 refreshTour()
-function endTour(){
+function endTour(showFreeGuide=false){
   shortcutUntil=0
   if(tour>=0){
     hasBookmark=true
     if(surface){surface.guided=0;surface.rise=null}
+    if(showFreeGuide)freeHintUntil=now+9
   }
   refreshTour()
   tour=-1;paused=false;dwell=0
@@ -524,7 +528,7 @@ function earthrise(){
 }
 function nextStop(){
   if(tour+1===itinerary.length){
-    stop();hasBookmark=false;bookmark=0;shortcutUntil=0;refreshTour()
+    stop(true);hasBookmark=false;bookmark=0;shortcutUntil=0;refreshTour()
     if(exhibit?.mode==='horizon')horizonHint=now+5
     try{localStorage.removeItem('starflight.route8')}catch{}
     return
@@ -553,11 +557,11 @@ $('tour').onclick=()=>hasBookmark?startAt(bookmark):startAt(0)
 $('prev').onclick=()=>startAt(Math.max(0,tour-1))
 $('legs').onclick=directory
 $('pause').onclick=pauseTour
-$('leaveTour').onclick=stop
+$('leaveTour').onclick=()=>stop(true)
 $('skip').onclick=nextStop
-function stop(){
+function stop(showFreeGuide=false){
   preview?.finish(true)
-  endTour()
+  endTour(showFreeGuide)
   flight.route=null;flight.stopMotion();$('path').hidden=true
 }
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -707,7 +711,7 @@ const detailKeys=b=>({
   hole:['photon','disk','core'],tris:['suns','lab','tris'],saturn:['rings','saturn'],jupiter:['storm','jupiter'],milky:['core'],heic0506a:['arm'],
   m31:['blueRing','m31View'],opo0328a:['dustLane','hatView']
 })[b.id]||[]
-let choosing=false,lesson=-1,heldFor=0,horizonHint=0
+let choosing=false,lesson=-1,heldFor=0,horizonHint=0,freeHintUntil=0
 function chooseMode(guided){
   choosing=false
   if(guided){
@@ -733,6 +737,13 @@ const horizonHelp='这里可以循环飞行。要离开，请从星图选择目�
 function promptForLesson(){
   if(lesson<0){
     if(exhibit?.mode==='horizon'&&now<horizonHint)return {title:at.name,hint:horizonHelp}
+    if(tour<0&&now<freeHintUntil&&!xr.menu){
+      const control=xr.source==='controller'
+      return {
+        title:'自由飞行',
+        hint:control?'左摇杆或按住扳机飞行，右摇杆转向，按 A / X 打开控制面。':'伸直右手食指指向飞行，右手握拳拖动转向，胸前翻掌一秒打开控制面。'
+      }
+    }
     return null
   }
   const control=xr.source==='controller'
@@ -802,9 +813,9 @@ function menu(){
   if(exhibit?.mode==='horizon')return view(at.name,horizonHelp,[
     map,journey,settings,local,manual,tour>=0?[paused?'继续':'暂停',leave(pauseTour)]:[camera.userData.hideBody?'显示身体':'隐藏身体',()=>camera.userData.hideBody=!camera.userData.hideBody]])
   if(page==='leave'&&tour>=0)return view('自由飞行','确认退出漫游？',[
-    ['继续漫游',show('main')],null,null,null,null,null,['自由飞行',leave(stop)]])
+    ['继续漫游',show('main')],null,null,null,null,null,['自由飞行',leave(()=>stop(true))]])
   if(tour>=0)return view('自动漫游  '+(tour+1)+' / '+itinerary.length,itinerary[tour][1],[
-    [paused?'继续':'暂停',leave(pauseTour)],[tour===itinerary.length-1?'完成':'下一站',leave(nextStop)],['自由飞行',control?leave(stop):show('leave')],
+    [paused?'继续':'暂停',leave(pauseTour)],[tour===itinerary.length-1?'完成':'下一站',leave(nextStop)],['自由飞行',control?leave(()=>stop(true)):show('leave')],
     ['行程目录',journey[1]],['重游本站',leave(()=>startAt(tour))],settings,map,local,manual])
   if(surface)return view('月面漫游  /  '+surface.site.kind+' · '+(surface.site.year||'自由探索'),'指向目的地推进，向上抬升，向下接近月面。'+help,[
     map,['月面路标',show('landing')],jump('orbit'),jump('reset'),manual,settings,resume,journey,surface.site.id==='ce3'?jump('rise'):jump('system')])
@@ -820,6 +831,7 @@ const xr=installXR(T,renderer,scene,camera,{
   hint:'抬右手指向飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
   choosing:()=>choosing,guided:()=>lesson===2||tour>=0&&exhibit?.mode!=='horizon',page:menu,feedback:()=>music?.cue('click'),
   menuOpen:()=>{
+    freeHintUntil=0
     page=lesson===2?'graduated':lesson>=0?'practice':'main'
     if(lesson===2)lesson=-1
   },dismiss:()=>{const d=dismiss;dismiss=false;return d},
@@ -1025,6 +1037,7 @@ function frame(ms,frame){
     if(!motion.lengthSq())boarding=false
     else motion.setScalar(0)
   }
+  if(motion.lengthSq())freeHintUntil=0
   const horizon=exhibit?.mode==='horizon'
   if(motion.lengthSq()&&!horizon){
     if(flight.route||tour>=0){

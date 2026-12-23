@@ -1,6 +1,6 @@
 // WebXR reference-space palm geometry; no eye data and no identity/pose logging.
 export const PALM_HOLD_MS=1000
-const UP=.66, MOVE=.095
+const UP=.52, MOVE=.11
 const JOINTS=['wrist','middle-finger-phalanx-proximal','index-finger-phalanx-proximal','pinky-finger-phalanx-proximal','middle-finger-tip','index-finger-tip']
 const coords=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)
 export function palmSample(frame,source,ref){
@@ -17,13 +17,15 @@ export function palmSample(frame,source,ref){
   if(width<.025||width>.16||length<.025||length>.19)return null
   const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx
   const size=Math.hypot(nx,ny,nz)
-  if(size<width*length*.45)return null
-  const normalY=ny/size*(source.handedness==='left'?-1:1)
+  if(size<width*length*.42)return null
+  const flip=source.handedness==='left'?-1:1
+  const normal={x:nx/size*flip,y:ny/size*flip,z:nz/size*flip}
+  const normalY=normal.y
   const extended=(tip,base)=>{
     const x=tip.x-base.x,y=tip.y-base.y,z=tip.z-base.z
-    return (x*bx+y*by+z*bz)/length>=length*.30
+    return (x*bx+y*by+z*bz)/length>=length*.26
   }
-  return {normalY,openFingers:extended(mt,m)&&extended(it,i),point:{x:(w.x+m.x)/2,y:(w.y+m.y)/2,z:(w.z+m.z)/2}}
+  return {normal,normalY,openFingers:extended(mt,m)&&extended(it,i),point:{x:(w.x+m.x)/2,y:(w.y+m.y)/2,z:(w.z+m.z)/2}}
 }
 export function createPalmMenu(){
   let owner=null,origin=null,since=0,latched=null
@@ -36,10 +38,14 @@ export function createPalmMenu(){
       const palm=palmSample(frame,source,ref)
       if(!palm)continue
       tracked=true
-      const {point,normalY,openFingers}=palm
+      const {point,normal,normalY,openFingers}=palm
       const side=point.x-eye.x,ahead=point.z-eye.z,height=point.y-eye.y
-      const inFront=flen<.20||((side*fx+ahead*fz)/flen)>.08
-      const eligible=openFingers&&normalY>=UP&&height>=-.50&&height<=.32&&inFront&&Math.hypot(side,ahead)<1.15
+      const dist=Math.hypot(side,height,ahead)||1
+      const toEye=(-side*normal.x-height*normal.y-ahead*normal.z)/dist
+      // Accept both a flat palm-up pose and a natural tilted palm facing the viewer's eyes.
+      const facingUp=normalY>=UP||(normalY>=.28&&toEye>=.55)
+      const inFront=flen<.20||((side*fx+ahead*fz)/flen)>.06
+      const eligible=openFingers&&facingUp&&height>=-.50&&height<=.35&&inFront&&Math.hypot(side,ahead)<1.15
       if(source.handedness===latched&&!eligible)latched=null
       if(!eligible)continue
       if(source.handedness===latched){held=true;continue}
@@ -52,9 +58,9 @@ export function createPalmMenu(){
     const progress=Math.max(0,Math.min(1,(now-since)/PALM_HOLD_MS))
     if(progress===1){
       latched=hand.handedness;owner=null;origin=null
-      return {tracked,progress,anchor:chosen,open:true}
+      return {tracked,progress,anchor:chosen,side:latched,open:true}
     }
-    return {tracked,progress,anchor:chosen,open:false}
+    return {tracked,progress,anchor:chosen,side:hand.handedness,open:false}
   }
   return {reset,sample}
 }
