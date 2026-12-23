@@ -13,6 +13,7 @@ import {createGloves} from './xr/gloves.mjs'
 import {surfaceMarkers} from './landmarks.js'
 import {labelDistance} from './xr/target.mjs'
 import {installXR} from './xr/pico.mjs'
+import {spaceReflections} from './environment.js'
 import {chooseQuality,governor,saveMode,modes,tiers} from './quality.js'
 
 const $=id=>document.getElementById(id)
@@ -33,6 +34,7 @@ const mobile=/PICO|Android|Mobile|Quest/i.test(navigator.userAgent)||navigator.m
 const quality=chooseQuality(mobile)
 const renderer=new T.WebGLRenderer({logarithmicDepthBuffer:true,antialias:quality.msaa,powerPreference:'high-performance',alpha:false})
 document.body.prepend(renderer.domElement)
+if(quality.reflections)quality.environment=spaceReflections(renderer)
 const canvas=renderer.domElement,scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.036,6000)
 camera.rotation.order='YXZ'
 camera.userData.suit=true

@@ -54,8 +54,24 @@ function flag(c,x,y,w){
     c.fill()
   }
 }
+// Thermal blankets and access panels, drawn once and shared by every module.
+function hullPanels(){
+  return new T.MeshStandardMaterial({roughness:.5,metalness:.12,map:canvasMap(1024,512,c=>{
+    c.fillStyle='#e6e8ea';c.fillRect(0,0,1024,512)
+    for(let i=0;i<16;i++)for(let j=0;j<6;j++){
+      const k=(i*37+j*61)%11,x=i*64,y=j*512/6,h=512/6
+      c.fillStyle=k<2?'#d3d8dd':k<4?'#dfe2e4':k===5?'#f2f2ef':'#e6e8ea'
+      c.fillRect(x,y,64,h)
+      c.strokeStyle='#9aa4af';c.lineWidth=2;c.strokeRect(x,y,64,h)
+      c.fillStyle='#a9b2bb'
+      for(const u of [7,57])for(const v of [8,h-8])c.fillRect(x+u-1,y+v-1,3,3)
+      if(k===7){c.strokeStyle='#77828e';c.strokeRect(x+15,y+20,34,h-40)}
+      if(k===9){c.fillStyle='#c39a4e';c.fillRect(x+12,y+26,40,9)}
+    }
+  })})
+}
 export function station(){
-  const {box,cyl,ball,rod,put,end}=parts()
+  const {box,cyl,ball,rod,put,end}=parts(),hull=hullPanels()
   const cells=new T.MeshStandardMaterial({map:canvasMap(256,512,c=>{
     c.fillStyle='#8590b7';c.fillRect(0,0,256,512)
     for(let i=0;i<12;i++)for(let j=0;j<40;j++){
@@ -71,7 +87,7 @@ export function station(){
     c.font='21px sans-serif';c.fillText('C H I N A   S P A C E   S T A T I O N',190,108,290)
   })})
   const lamps=basic(0x67efff)
-  function barrel(x,r,l,m=white){
+  function barrel(x,r,l,m=hull){
     cyl(m,r,l,x,0,0,0,0,half)
     for(let sign of [-1,1]){
       for(let d of [.07,.24,.46])cyl(d===.24?dark:silver,r+.04,.085,x+sign*(l/2-d),0,0,0,0,half)
@@ -83,7 +99,7 @@ export function station(){
   }
   // Open-ended pressure shell. Solid cylinder end caps would close the aisle.
   const shell=(m,r,l,z)=>put(new T.CylinderGeometry(r,r,l,56,1,true),m,0,0,z,half)
-  shell(white,2.12,17.5,-3.06)
+  shell(hull,2.12,17.5,-3.06)
   for(const d of [-1,1])barrel(d*2.01,1.56,.44)
   for(const sign of [-1,1]){
     barrel(sign*6.25,1.63,8)
@@ -113,7 +129,7 @@ export function station(){
     cyl(silver,.23,2,sign*9,2.2,0)
     ball(white,.84,.22,.84,sign*9,3.24,0,.61)
   }
-  for(const [z,r,l,m] of [[-5.6,1.6,8,white],[-11,2.07,5.4,white],[-14.2,1.55,1.3,gold],[-17,1.1,4,silver],[2.5,1,2,gold],[4.4,1.26,2.3,white],[6.7,1.05,2.5,dark],[8.4,.98,1,white]]){
+  for(const [z,r,l,m] of [[-5.6,1.6,8,hull],[-11,2.07,5.4,hull],[-14.2,1.55,1.3,gold],[-17,1.1,4,silver],[2.5,1,2,gold],[4.4,1.26,2.3,white],[6.7,1.05,2.5,dark],[8.4,.98,1,white]]){
     if(z<-12)cyl(m,r,l,0,0,z,half)
     else if(z>5.6)shell(m,r,l,z)
     for(let d of [-.47,-.39,.4,.47])shell(silver,z<5.6&&z>-12?2.16:r+.07,.105,z+l*d)
@@ -145,7 +161,18 @@ export function station(){
     const a=i*half
     box(lamps,.44,.09,.06,1.48*Math.cos(a),1.48*Math.sin(a),9.06,0,0,a)
   }
-  return end()
+  // Red to port, green to starboard, and a white double flash on the spine.
+  const craft=end(),bulb=new T.SphereGeometry(.13,10,8)
+  const beacons=[[0xff3b30,-19.6,0,0,0],[0x38ff7a,19.6,0,0,0],[0xffffff,0,2.35,-9,1],[0xffffff,0,-2.35,-9,1]].map(([color,x,y,z,flash])=>{
+    const lamp=new T.Mesh(bulb,basic(color))
+    lamp.position.set(x,y,z);craft.add(lamp)
+    return {lamp,flash}
+  })
+  craft.userData.tick=t=>{
+    const strobe=t%1.6
+    for(const {lamp,flash} of beacons)lamp.scale.setScalar(flash?(strobe<.07||strobe>.2&&strobe<.27?1.5:.35):.8+.25*Math.sin(t*2.6))
+  }
+  return craft
 }
 
 export function suit(){

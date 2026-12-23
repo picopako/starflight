@@ -7,17 +7,17 @@ export const tiers={
   smooth:{
     label:'流畅',scale:.81,foveation:.8,msaa:false,
     earth:'2k_earth_daymap.jpg',clouds:'2k_earth_clouds.jpg',keep:4,anisotropy:2,
-    loops:[4,8],galaxySteps:6,haze:.6,shadow:1024
+    loops:[4,8],galaxySteps:6,haze:.6,shadow:1024,reflections:false
   },
   balanced:{
     label:'均衡',scale:.9,foveation:.6,msaa:true,
     earth:'4k_earth_daymap.jpg',clouds:'2k_earth_clouds.jpg',keep:8,anisotropy:4,
-    loops:[5,9],galaxySteps:8,haze:1,shadow:1024
+    loops:[5,9],galaxySteps:8,haze:1,shadow:1024,reflections:true
   },
   high:{
     label:'精细',scale:1,foveation:.4,msaa:true,
     earth:'8k_earth_daymap.jpg',clouds:'clouds.webp',keep:12,anisotropy:8,
-    loops:[7,12],galaxySteps:14,haze:1,shadow:2048
+    loops:[7,12],galaxySteps:14,haze:1,shadow:2048,reflections:true
   }
 }
 export const modes=['auto',...Object.keys(tiers)]
