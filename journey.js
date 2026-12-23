@@ -50,7 +50,8 @@ export function remark(i){
 
 // Real measurements, even where the tour compresses scale. Diameter in km,
 // surface or cloud-top gravity in g, sidereal rotation, typical temperature
-// in °C, and how long sunlight takes to arrive. Source: NASA planetary fact sheets.
+// in °C, and how long sunlight takes to arrive. Rounded reference
+// values, compiled from general knowledge and not yet checked against a source.
 const facts={
   sun:[1392700,28,'25 d','5,500'],
   mercury:[4879,.38,'59 d','−180 … 430','3.2 min'],
