@@ -357,6 +357,12 @@ table(`
 年任务现场|mission|misión|mission|Mission|ミッション|임무
 重置为 1×|Reset 1×|Restablecer 1×|Rétablir 1×|Zurück auf 1×|1×に戻す|1× 복원
 自转与公转倍率|Orbit rate|Velocidad orbital|Vitesse orbitale|Umlauftempo|公転速度|공전 속도
+已到访|Visited|Visitados|Visités|Besucht|訪問済み|방문함
+搜索地点|Search places|Buscar lugares|Rechercher|Orte suchen|地点を検索|장소 검색
+拍照|Photo|Foto|Photo|Foto|写真撮影|사진 촬영
+照片已保存|Photo saved|Foto guardada|Photo enregistrée|Foto gespeichert|写真を保存しました|사진이 저장되었습니다
+照片保存失败|Could not save photo|No se pudo guardar la foto|Échec de l’enregistrement|Foto nicht gespeichert|写真を保存できませんでした|사진을 저장하지 못했습니다
+剩余|Remaining|Restante|Restant|Verbleibend|残り|남음
 速度倍率|Speed|Velocidad|Vitesse|Tempo|速度|속도
 降低倍率|Slower|Más lento|Ralentir|Langsamer|減速|감속
 提高倍率|Faster|Más rápido|Accélérer|Schneller|加速|가속
