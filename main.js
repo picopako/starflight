@@ -9,6 +9,7 @@ import {itinerary,guidebook,speedText,bearing,visor,subtitlePitch,phase} from '.
 import {Flight,solid} from './flight.js'
 import {createWorld} from './worlds.js'
 import {canvasMap} from './models.js'
+import {portrait} from './portraits.js'
 import {createGloves} from './xr/gloves.mjs'
 import {surfaceMarkers} from './landmarks.js'
 import {labelDistance} from './xr/target.mjs'
@@ -92,6 +93,7 @@ window.onkeydown=e=>{
   if(e.code==='KeyH')$('hud').hidden=!$('hud').hidden
   if(e.code==='KeyF'){showStats=!showStats;updateLocation()}
   if(e.code==='KeyV')toggleSuit()
+  if(e.code==='KeyP')photo()
   if(e.code==='Space'){stop();e.preventDefault()}
   if(e.code==='Home')goto(byId.station)
   if($('panel').hidden)keys.add(e.code)
@@ -102,6 +104,7 @@ const paths={
  settings:'<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="7" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
  labels:'<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="9" r="1.4"/>',
  suit:'<path d="M4 19v-7a8 8 0 0 1 16 0v7l-3 2H7z"/><rect x="7" y="9" width="10" height="7" rx="3"/><path d="M2 11v5m20-5v5"/>',
+ photo:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/>',
  sound:'<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.9q-1 .6-1 2M12 17h.01"/>',
  full:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
@@ -120,6 +123,7 @@ function toggleSuit(){
 function toggleLabels(){marking=!marking;$('labels').classList.toggle('active',marking)}
 tool('labels','天体标注',toggleLabels,true)
 tool('suit','切换第一 / 第三人称 (V)',toggleSuit,true)
+tool('photo','拍照 (P)',photo)
 tool('sound','背景音乐与音效',sound,true)
 tool('settings','飞行设置',()=>{
   open(`<small>SIMULATION</small><h2>飞行设置</h2>
@@ -346,29 +350,75 @@ function depart(keepSite=false){
   scene.background=space.background
   specialId=''
 }
+const visited=new Set()
+try{
+  for(const id of JSON.parse(localStorage.getItem('starflight.visited'))||[])if(byId[id])visited.add(id)
+}catch{}
+function markVisited(b){
+  if(visited.has(b.id))return
+  visited.add(b.id)
+  try{localStorage.setItem('starflight.visited',JSON.stringify([...visited]))}catch{}
+}
+// WebGL discards its buffer after compositing, so draw and copy in one task.
+function photo(){
+  if(xr.active)return
+  renderer.render(scene,camera)
+  canvas.toBlob(blob=>{
+    if(!blob)return notify('照片保存失败')
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='starflight-'+(surface?.site.id||at.id)+'.png'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+    notify('照片已保存')
+  },'image/png')
+}
 function atlas(){
-  let html='<small>STAR ATLAS</small><h2>星图导航</h2><button class="secondary" id="guidebook">星际漫游 · 行程目录</button>'+shortcuts(['landing','cabin','system','earthMoon','rings','lab','arm','blueRing','dustLane','galaxy','core','storm','aurora','typhoon','activeSun'])
+  let html='<small>STAR ATLAS</small><h2>星图导航</h2><p id="explored">'+translate('已到访')+' '+visited.size+' / '+catalog.length+'</p><input id="search" type="search" autocomplete="off" aria-label="'+translate('搜索地点')+'" placeholder="'+translate('搜索地点')+'"><button class="secondary" id="guidebook">星际漫游 · 行程目录</button>'+shortcuts(['landing','cabin','system','earthMoon','rings','lab','arm','blueRing','dustLane','galaxy','core','storm','aurora','typhoon','activeSun'])
   for(const [i,cat] of categories.entries()){
     html+='<h3>'+cat+'</h3>'
     for(const b of catalog.filter(b=>b.section===i)){
-      html+='<button class="row" data-id="'+b.id+'"><i class="orb" style="--dot:'+color(b)+'"></i>'+b.name+'<span>'+distance(b.d)+'</span> ›</button>'
+      html+='<button class="row" data-id="'+b.id+'"><i class="orb" style="--dot:'+color(b)+'"></i>'+b.name+(visited.has(b.id)?'<em class="seen" title="'+translate('已到访')+'">✓</em>':'')+'<span>'+distance(b.d)+'</span> ›</button>'
     }
   }
   open(html)
   $('guidebook').onclick=directory
+  const rows=[...document.querySelectorAll('.row')]
+  $('search').oninput=e=>{
+    const query=e.target.value.trim().toLowerCase()
+    for(const el of rows){
+      const b=byId[el.dataset.id]
+      el.hidden=!!query&&![b.name,translate(b.name),translate(b.kind),b.id].some(s=>s.toLowerCase().includes(query))
+    }
+    // Hide shortcuts and empty section titles while a query is active.
+    for(const el of $('content').querySelectorAll('.quick,#guidebook'))el.hidden=!!query
+    for(const el of $('content').querySelectorAll('h3')){
+      let next=el.nextElementSibling
+      while(next?.classList.contains('row')&&next.hidden)next=next.nextElementSibling
+      el.hidden=!next?.classList.contains('row')
+    }
+  }
+  $('search').onkeydown=e=>{
+    if(e.key==='Enter')rows.find(el=>!el.hidden)?.click()
+    if(e.key!=='Escape')e.stopPropagation()
+  }
   for(const el of document.querySelectorAll('.row'))el.onclick=()=>info(byId[el.dataset.id])
 }
 function info(b){
   open('<button class="back">‹ 星图导航</button><small>'+b.kind+'</small><h2>'+b.name+'</h2><p>'+b.info+'</p>'+shortcuts(detailKeys(b))+'<h3>距目标中心</h3>'+distance(b.d)+
     (solid(b)?'<h3>参考半径</h3>'+distance(b.r):'')+
     '<button id="go" class="primary">'+icon(paths.map)+'飞往'+b.name+'</button><button id="look" class="secondary">对准目标</button>')
+  const slot=document.createElement('div')
+  slot.id='portrait'
+  document.querySelector('.back').after(slot)
+  portrait(b.id,el=>slot.replaceChildren(el))
   document.querySelector('.back').onclick=atlas
   $('go').onclick=()=>goto(b)
   $('look').onclick=()=>{stop();depart();close();selected=b;camera.lookAt(b.delta);marking=true;$('labels').classList.add('active')}
 }
 function guide(){
   if(!language.startsWith('zh')){
-    open('<small>STARFLIGHT</small><h2>操作指南</h2><h3>自动漫游</h3><p>R · 继续漫游　 M · 星图导航　 V · 切换视角　 F · FPS</p><h3>自由飞行</h3><p>W A S D · 飞行　 Q E · 升降　 Shift · 加速　 Space · 中止航行</p><h3>手柄</h3><p>按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看 · 金色标注直达</p><h3>手势</h3><p>右捏拖动转向 · 左捏金色标注直达 · 翻掌或注视徽记一秒开导航</p><button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank">查看影像与软件来源</a></p>')
+    open('<small>STARFLIGHT</small><h2>操作指南</h2><h3>自动漫游</h3><p>R · 继续漫游　 M · 星图导航　 V · 切换视角　 P · 拍照　 F · FPS</p><h3>自由飞行</h3><p>W A S D · 飞行　 Q E · 升降　 Shift · 加速　 Space · 中止航行</p><h3>手柄</h3><p>按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看 · 金色标注直达</p><h3>手势</h3><p>右捏拖动转向 · 左捏金色标注直达 · 翻掌或注视徽记一秒开导航</p><button id="home" class="secondary">返回天宫空间站</button><p><a href="./credits.txt" target="_blank">查看影像与软件来源</a></p>')
     $('home').onclick=()=>goto(byId.station)
     return
   }
@@ -376,7 +426,7 @@ function guide(){
   <h3>自动漫游</h3><p>点击「自动漫游」出发。中断后按 R、点击「继续漫游」可续游。途中可以暂停、跳站或直接推动摇杆接管飞行。金色箭头指向当前目标。</p>
   <h3>自由飞行</h3><p>右上角滑杆图标打开飞行设置，调节自转、公转或暂停天体。拖动转向，W / S 前后飞，A / D 横移，Q 降 E 升。按住 Shift 加速，松开方向键悬停。触屏可按住推进，同时拖动画面转向。</p>
   <p>滚轮或滑杆调节速度倍率。远离天体会自动加速，靠近时减速。速度可以超过光速。</p>
-  <h3>探索与观察</h3><p>M 打开星图，点击标注查看介绍。空格中止自动航行，Home 返回天宫。V 切换人称，H 隐藏或恢复界面，F 显示帧率。旅途中可以随时接管方向。</p>
+  <h3>探索与观察</h3><p>M 打开星图，点击标注查看介绍。空格中止自动航行，Home 返回天宫。V 切换人称，H 隐藏或恢复界面，F 显示帧率，P 保存当前画面。旅途中可以随时接管方向。</p>
   <h3>月面着陆</h3><p>从星图选择着陆点。抵达后可在着陆器周围低空漫游，按 E 抬升，Q 降低，或用手柄指向飞行方向。选择「返回月轨」离开。</p>
   <h3>全空间</h3><p>抬右手沿食指方向飞行，双手抬起加速，放下右手悬停。空手漫游时通过控制面确认退出。右手握拳拖动转向，左手捏合选取标注，金色箭头可直接飞往。悬停后在胸前翻掌朝上一秒打开导航。左摇杆沿身体方向移动，右摇杆带动整套航天服转向与俯仰。可以单独转头观察。A / X 开关面板。面板内用扳机确认，面板外按住扳机前进，侧握加速，B / Y 查看目标或直达金色标注。</p>
   <p>太阳系内的航程和标注距离经过压缩，方便观察相邻星球。三体实验为虚构，旅行者通信是本地模拟。</p>
@@ -669,7 +719,7 @@ function menu(){
   const help=control?'按下摇杆暂停或续游 · 左摇杆移动 · 右摇杆转动身体 · 面板内扳机确认，收起后扳机前进 · A / X 导航 · B / Y 查看 · 金色标注直达':'右手握拳拖动转向 · 左捏金色标注直达 · 胸前翻掌一秒开导航'
   const view=(title,hint,actions,article=false)=>{
     const object=article?b:surface?.site||at
-    return {title,hint,actions:pad(actions),article,object,color:color(object.coords?byId.moon:object),range:object.coords||distance(object.d)}
+    return {title,hint,actions:pad(actions),article,object,color:color(object.coords?byId.moon:object),portrait:portrait(object.coords?'moon':object.id),range:object.coords||distance(object.d)}
   }
   if(choosing)return {title:'选择飞行模式',choice:['跟随讲解游览 32 站','先练习飞行，再自由探索'],
     actions:pad([['自动漫游',leave(()=>chooseMode(true))],['自由活动',leave(()=>chooseMode(false))]])}
@@ -882,7 +932,11 @@ function updateHud(){
   const yaw=((-camera.rotation.y*180/Math.PI)%360+360)%360
   $('bearing').textContent=String(Math.round(yaw)%360).padStart(3,'0')+'°'
   ticks.forEach((el,i)=>el.style.left=(50+(i-12-(yaw%15)/5)*5)+'%')
-  if(flight.route)document.querySelector('progress').value=flight.route.p
+  if(flight.route){
+    const {p,duration,target:b}=flight.route
+    document.querySelector('progress').value=p
+    $('eta').textContent=translate('剩余')+' '+Math.max(1,Math.ceil((1-p)*duration))+' s · '+translate(distance(b.d))
+  }
   if(tour>=0){
     const total=itinerary[tour][3]||7
     const pct=!flight.route&&dwell>0?Math.max(0,Math.min(100,(1-dwell/total)*100)):0
@@ -971,6 +1025,7 @@ function frame(ms,frame){
     if(arrival){
       music?.cue('arrive')
       at=arrival;selected=arrival
+      markVisited(arrival)
       if(tour>=0){
         $('caption').textContent=itinerary[tour][1]
         dwell=itinerary[tour][3]

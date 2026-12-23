@@ -342,7 +342,7 @@ export function installXR(T, renderer, scene, base, opts) {
     }
     chartMode=!!page?.chart
     sliderMode=page?.slider!=null
-    const key=String(page?.chart?.image.naturalWidth)+hit+state.source+(page?.object?.id??'')+(page?.range??'')+(page?.title??'')+(page?.hint??'')+buttons.map(b=>b.text).join()
+    const key=String(page?.chart?.image.naturalWidth)+!!page?.portrait+hit+state.source+(page?.object?.id??'')+(page?.range??'')+(page?.title??'')+(page?.hint??'')+buttons.map(b=>b.text).join()
     if(paintKey===key)return
     paintKey=key
     const c=pad.c
@@ -397,7 +397,8 @@ export function installXR(T, renderer, scene, base, opts) {
       const tint=page.color
       const grad=c.createRadialGradient(256,173,7,293,224,109)
       grad.addColorStop(0,'#ffffff');grad.addColorStop(.33,tint);grad.addColorStop(1,'#061522')
-      c.fillStyle=grad;c.beginPath();c.arc(290,219,90,0,tau);c.fill()
+      if(page.portrait)c.drawImage(page.portrait,200,129,180,180)
+      else{c.fillStyle=grad;c.beginPath();c.arc(290,219,90,0,tau);c.fill()}
       c.strokeStyle=ink;c.lineWidth=3
       c.beginPath();c.ellipse(290,219,163,47,-.34,0,tau);c.stroke()
       text(target.name,290,366,55,light,468)
