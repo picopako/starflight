@@ -38,7 +38,12 @@ export function guanghanPalace(groundHeight){
     model.traverse(o=>{
       if(o.isMesh){
         o.castShadow=o.receiveShadow=true
-        if(o.name.startsWith('ChangE_Ribbon')){
+        if(o.name==='OsmanthusFoliage'){
+          o.material.alphaTest=.22
+          o.material.transparent=false
+          o.material.side=T.DoubleSide
+          o.castShadow=false
+        }else if(o.name.startsWith('ChangE_Ribbon')){
           o.material=o.material.clone()
           o.material.side=T.DoubleSide
           o.material.transparent=true
