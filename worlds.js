@@ -951,6 +951,16 @@ function protonShell(g){
     float lineMask(float d,float w){
       return 1.-smoothstep(w,w+max(.0003,fwidth(d)),abs(d));
     }
+    // Crisp hexagonal quantum logic lattice (matching Sophon unfolding concept art)
+    float hexLattice(vec2 p){
+      vec2 r=vec2(1.,1.7320508);
+      vec2 h=r*.5;
+      vec2 a=mod(p,r)-h;
+      vec2 b=mod(p-h,r)-h;
+      vec2 gv=dot(a,a)<dot(b,b)?a:b;
+      float d=max(abs(gv.x),dot(abs(gv),normalize(r)));
+      return lineMask(d-.46,.018);
+    }
     void paintSurface(){
       vec3 n=normalize(N);
       float theta=acos(clamp(n.y,-1.,1.));
@@ -958,31 +968,36 @@ function protonShell(g){
       float front=3.34*amount*amount;
       float curtain=1.-smoothstep(front-.04,front+.02,theta);
       if(curtain<.001)discard;
-      float arc=theta*mix(7.5,2.2,exterior);
+      float arc=theta*mix(7.8,2.2,exterior);
       vec2 chart=vec2(cos(az),sin(az))*arc;
       // Silver-white unfolding wavefront tearing across the dome
-      float waveFront=exp(-abs(front-theta)*52.);
-      float afterGlow=exp(-max(0.,front-theta)*9.)*smoothstep(0.,.06,front-theta);
-      // Multi-scale wafer-grade orthogonal + diagonal etched circuits
-      vec2 g1=chart*6.5;
+      float waveFront=exp(-abs(front-theta)*48.);
+      float afterGlow=exp(-max(0.,front-theta)*8.5)*smoothstep(0.,.06,front-theta);
+      // Multi-scale wafer-grade orthogonal + diagonal + hexagonal quantum circuits
+      vec2 g1=chart*6.2;
       vec2 f1=abs(fract(g1)-.5);
-      float bus=lineMask(min(f1.x,f1.y),.008);
-      vec2 g2=mat2(.7071,-.7071,.7071,.7071)*chart*14.;
+      float bus=lineMask(min(f1.x,f1.y),.0085);
+      vec2 g2=mat2(.7071,-.7071,.7071,.7071)*chart*13.5;
       vec2 f2=abs(fract(g2)-.5);
       float micro=lineMask(min(f2.x,f2.y),.006);
+      float hex=hexLattice(chart*4.8);
       float cellId=hash2(floor(g1));
       float subId=hash2(floor(g2));
-      float litCell=step(.52,cellId);
+      float litCell=step(.50,cellId);
       float pad=lineMask(length(f1)-.14,.01)*litCell;
-      float via=(1.-smoothstep(.02,.055,length(f1)))*step(.68,cellId);
-      // High-speed data currents racing along etched tracks
-      float signal=pow(.5+.5*sin(arc*18.-time*4.2+cellId*12.),14.);
-      float microPulse=pow(.5+.5*cos((g2.x+g2.y)*3.5-time*3.1+subId*9.),10.);
-      // Thin-film silver-mirror iridescence & curved dimensional folds
+      float via=(1.-smoothstep(.02,.055,length(f1)))*step(.66,cellId);
+      // High-speed golden & cyan data currents racing along etched tracks
+      float signal=pow(.5+.5*sin(arc*18.-time*4.2+cellId*12.),12.);
+      float microPulse=pow(.5+.5*cos((g2.x+g2.y)*3.5-time*3.1+subId*9.),9.);
+      // Sweeping iridescent liquid-silver higher-dimensional folds (Calabi-Yau caustics)
       float mu=abs(dot(n,normalize(E)));
-      float fold=sin(az*8.+arc*2.4-time*.55)*.5+.5;
-      vec3 irid=.5+.5*cos(6.283*(vec3(.0,.12,.28)+mu*.65+fold*.18+time*.04));
-      vec3 mirror=mix(vec3(.07,.11,.19),vec3(.42,.52,.66),pow(1.-mu,1.8))*mix(vec3(.82,.9,1.),irid,.34);
+      float foldA=sin(az*5.+arc*2.6-time*.48+sin(az*3.-arc*1.4)*.8);
+      float foldB=cos(az*9.-arc*3.2+time*.35);
+      float caustic=pow(max(0.,1.-abs(foldA*.65+foldB*.35)*1.4),3.5);
+      vec3 irid=.5+.5*cos(6.283*(vec3(.0,.14,.32)+mu*.72+foldA*.22+time*.04));
+      vec3 mirror=mix(vec3(.06,.11,.19),vec3(.48,.58,.72),pow(1.-mu,1.65))*mix(vec3(.84,.92,1.),irid,.42);
+      // Blinding solar light-beams piercing through the dimensional fold seam
+      float seam=exp(-abs(az-.42)*3.2)*exp(-abs(theta-.72)*2.6)*(1.-exterior)*smoothstep(.25,.85,amount);
       // Fleeting iconic "Giant Eye" mirror-fold interference in mid-unfolding (amount ~0.35..0.85)
       float eyeWindow=smoothstep(.26,.48,amount)*(1.-smoothstep(.76,.96,amount))*(1.-exterior);
       vec2 eyePos=vec2(atan(n.x,-n.z),n.y-.34);
@@ -992,16 +1007,15 @@ function protonShell(g){
       float lids=exp(-abs(eyePos.y-.22*cos(clamp(eyePos.x*2.4,-1.57,1.57)))*28.)+
                  exp(-abs(eyePos.y+.22*cos(clamp(eyePos.x*2.4,-1.57,1.57)))*28.);
       float eyeMask=eyeWindow*(iris+lids*.85+pupil*.6)*smoothstep(1.1,.2,abs(eyePos.x));
-      // Combine: cool silver-chrome membrane + crisp platinum/gold etched circuitry
-      vec3 silver=vec3(.86,.94,1.),cyan=vec3(.38,.86,1.),gold=vec3(1.,.76,.38);
-      vec3 c=mirror*(.42+.32*afterGlow);
-      c+=silver*(bus*.48+micro*.22+waveFront*2.4);
-      c+=cyan*(micro*microPulse*.85+pad*.55+afterGlow*.42);
-      c+=gold*(bus*signal*1.45+via*1.1+waveFront*.9);
+      // Combine: liquid-silver mirror dome + iridescent folds + golden/cyan hexagonal quantum circuits
+      vec3 silver=vec3(.88,.95,1.),cyan=vec3(.34,.88,1.),gold=vec3(1.,.78,.38);
+      vec3 c=mirror*(.46+.36*afterGlow)+mix(silver,irid,.48)*caustic*.62;
+      c+=silver*(bus*.48+micro*.22+waveFront*2.5+seam*1.4);
+      c+=cyan*(hex*.42+micro*microPulse*.95+pad*.6+afterGlow*.45);
+      c+=gold*(bus*signal*1.55+hex*signal*.85+via*1.15+waveFront*.95+seam*.55);
       c+=mix(silver,gold,.35)*eyeMask*1.35;
-      // Soft filmic compression so the wavefront gleams without harsh clipping
-      c=vec3(1.)-exp(-1.15*c);
-      gl_FragColor=vec4(c,curtain*mix(.86,.48,exterior));
+      c=vec3(1.)-exp(-1.12*c);
+      gl_FragColor=vec4(c,curtain*mix(.88,.50,exterior));
     }`,{...add,side:T.DoubleSide}))
   shell.material.forceSinglePass=true
   shell.scale.setScalar(1.083)
@@ -1056,26 +1070,60 @@ function laboratory(g){
     const trim=mesh(g,new T.TorusGeometry(1.35,.006,6,36,Math.PI*.34),cyan)
     trim.rotation.copy(arch.rotation);trim.position.copy(arch.position)
   }
+  // Five glowing cyan magnetic-confinement cooling towers & radial obsidian catwalks framing back/sides (open toward +Z viewer)
+  const cyanCoil=new T.MeshBasicMaterial({color:0x4ce4ff,transparent:true,opacity:.86})
+  const violetHolo=new T.MeshBasicMaterial({...add,color:0xa882ff,opacity:.55,side:T.DoubleSide})
+  const cyanHolo=new T.MeshBasicMaterial({...add,color:0x5ce8ff,opacity:.62,side:T.DoubleSide})
+  for(const a of [-Math.PI*5/6,-Math.PI/2,-Math.PI/6,Math.PI/6,Math.PI*5/6]){
+    const tx=Math.cos(a)*1.76,tz=Math.sin(a)*1.76
+    const baseCap=mesh(g,new T.CylinderGeometry(.11,.135,.14,16),obsidian)
+    baseCap.position.set(tx,-.42,tz)
+    const topCap=mesh(g,new T.CylinderGeometry(.11,.11,.10,16),obsidian)
+    topCap.position.set(tx,.12,tz)
+    const core=mesh(g,new T.CylinderGeometry(.082,.082,.46,16),cyanCoil)
+    core.position.set(tx,-.14,tz)
+    for(let k=0;k<4;k++){
+      const band=mesh(g,new T.TorusGeometry(.094,.013,6,24),titanium)
+      band.rotation.x=Math.PI/2;band.position.set(tx,-.30+k*.11,tz)
+    }
+    const bridge=mesh(g,new T.BoxGeometry(.11,.04,.95),titanium)
+    bridge.position.set(Math.cos(a)*1.38,-.44,Math.sin(a)*1.38)
+    bridge.rotation.y=-a+Math.PI/2
+  }
   // Concentric precision calibration rings on the deck
   for(let i=0;i<7;i++){
     const tor=mesh(g,new T.TorusGeometry(.28+.185*i,.0028,6,96),i%3===0?gold:cyan)
     tor.rotation.x=Math.PI/2;tor.position.y=-.418
   }
-  // Three tall Trisolaran observers arranged symmetrically around the confinement well
+  // Five tall liquid-mirror Trisolaran observers arranged in synchronized formation around the confinement well
   const scientists=[]
-  for(let i=0;i<3;i++){
-    const s=observer([0x7cf5ff,0xffcb74,0xb4a4ff][i],i)
-    s.position.set((i-1)*.84,-.46,i===1?-.74:.32)
-    s.scale.setScalar(i===1?1.92:1.74)
+  const observerSpecs=[
+    [-.92,.28,1.76,0x7cf5ff],[-.48,-.68,1.86,0xa892ff],[0,-.86,1.98,0x7cf5ff],
+    [.48,-.68,1.86,0xffcb74],[.92,.28,1.76,0x92f0ff]
+  ]
+  for(const [idx,[ox,oz,sc,tint]] of observerSpecs.entries()){
+    const s=observer(tint,idx)
+    s.position.set(ox,-.46,oz)
+    s.scale.setScalar(sc)
     g.add(s);scientists.push(s)
   }
-  // Central particle emitter well
+  // Central particle emitter well + blinding vertical cyan-white energy column & stacked holographic telemetry rings
   const emitter=mesh(g,new T.CylinderGeometry(.24,.38,.22,24),obsidian)
   emitter.position.y=-.34
   const collar=mesh(g,new T.TorusGeometry(.245,.012,8,48),gold)
   collar.rotation.x=Math.PI/2;collar.position.y=-.23
-  const beam=mesh(g,new T.CylinderGeometry(.016,.095,.72,32,1,true),whiteBeam)
-  beam.position.y=.08
+  const beam=mesh(g,new T.CylinderGeometry(.032,.11,3.2,32,1,true),whiteBeam)
+  beam.position.y=1.28
+  const beamCore=mesh(g,new T.CylinderGeometry(.012,.038,3.6,24,1,true),new T.MeshBasicMaterial({...add,color:0xe8fbff,opacity:.72}))
+  beamCore.position.y=1.48
+  const holoRings=[]
+  for(let i=0;i<5;i++){
+    const r=.32+i*.19
+    const hr=mesh(g,new T.RingGeometry(r,r+.018,64),i%2?violetHolo:cyanHolo)
+    hr.rotation.x=Math.PI/2
+    hr.position.y=.12+i*.34
+    holoRings.push(hr)
+  }
   // Precision gimbaled confinement rings surrounding the micro-proton
   const orbit=new T.Group()
   g.add(orbit);orbit.position.set(0,.26,.22)
@@ -1110,8 +1158,14 @@ function laboratory(g){
     const age=t-(g.userData.start??Infinity)
     const progress=T.MathUtils.smoothstep(age,0,2.2)
     scientists.forEach((s,i)=>{
-      s.rotation.y=(1-i)*.68+.015*Math.sin(t*.38+i)
+      const baseYaw=Math.atan2(-s.position.x,-s.position.z)
+      s.rotation.y=baseYaw+.02*Math.sin(t*.38+i)
       s.userData.animate(t,progress)
+    })
+    holoRings.forEach((hr,i)=>{
+      hr.rotation.z=t*(i%2?.45:-.38)+i
+      hr.position.y=.12+i*.34+Math.sin(t*1.2+i)*.035+progress*.45
+      hr.scale.setScalar(1+.12*Math.sin(t*1.6+i)+progress*.35)
     })
     const spinBoost=1+progress*3.2
     gimbals.forEach((r,i)=>{
@@ -1122,7 +1176,8 @@ function laboratory(g){
     orb.rotation.y=t*.7;lattice.rotation.set(t*1.2,t*.8,0)
     orb.position.y=.26+2.6*progress*progress
     orb.scale.setScalar(1-progress*.975)
-    beam.material.opacity=.22+.48*Math.sin(progress*Math.PI)
+    beam.material.opacity=.28+.48*Math.sin(progress*Math.PI)
+    beamCore.material.opacity=.55+.4*Math.sin(t*3.2)
     fan.visible=progress>0
     fan.scale.setScalar(.02+.98*progress)
     fan.rotation.y=t*.55
@@ -1220,7 +1275,7 @@ export function createWorld(scene,camera,quality,root=scene){
       g.userData.tick=t=>probe.userData.tick?.(t)
       g.userData.ping=t=>{probe.userData.pingAt=t}
     }
-    else if(b.id==='tri')laboratory(g)
+    else if(b.id==='tri'){laboratory(g);reflect(g,quality.environment,1.35)}
     else if(b.id==='hole')blackHole(g)
     else if(b.id==='horizon')g.name='Observable horizon'
     else if(b.id==='belt')g.name='Main belt waypoint'

@@ -1,455 +1,220 @@
 import * as T from 'three'
 import {canvasMap} from './models.js'
 
-// Curved Chinese hip-and-gable roof with graceful upturned flying eaves (飞檐翘角).
-function flyingRoof(w,d,h,eaveLift=.42){
-  const seg=24
-  const geo=new T.PlaneGeometry(w,d,seg,seg).rotateX(-Math.PI/2)
-  const p=geo.attributes.position
-  const hw=w/2,hd=d/2
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getZ(i)
-    const nx=Math.abs(x)/hw,nz=Math.abs(z)/hd
-    const ridge=Math.max(0,nx-.22)/.78
-    const s=Math.max(ridge,nz)
-    // Concave pagoda slope + pronounced upward sweep at the four corners
-    const slope=h*Math.pow(1-Math.min(1,s),1.55)
-    const corner=Math.pow(nx*nz,1.6)*eaveLift
-    const flare=Math.pow(Math.max(nx,nz),3)*.12
-    p.setY(i,slope+corner+flare)
-  }
-  geo.computeVertexNormals()
-  return geo
-}
-
-// Hand-crafted authentic Small Seal Script (小篆) plaque reading RIGHT-TO-LEFT: 宮 寒 廣
-function sealScriptPlaque(){
-  return canvasMap(1024,360,c=>{
-    // Deep celestial indigo-jade lacquer background
-    const bg=c.createLinearGradient(0,0,0,360)
-    bg.addColorStop(0,'#0c2032');bg.addColorStop(.5,'#14324a');bg.addColorStop(1,'#091928')
-    c.fillStyle=bg;c.fillRect(0,0,1024,360)
-    // Double gilded ornamental frame + classical corner fretwork
-    c.strokeStyle='#e8be63';c.lineWidth=14;c.strokeRect(14,14,996,332)
-    c.strokeStyle='#f8df9c';c.lineWidth=4;c.strokeRect(32,32,960,296)
-    for(const x of [48,976])for(const y of [48,312]){
-      c.strokeStyle='#f8df9c';c.lineWidth=3.5
-      c.strokeRect(x-10,y-10,20,20)
-    }
-    // Small Seal Script (小篆): elongated tall proportion, uniform iron-wire stroke width,
-    // rounded shoulders, symmetrical balanced curves.
-    c.strokeStyle='#ffebb0';c.lineWidth=10.5;c.lineCap='round';c.lineJoin='round'
-    c.shadowColor='#ffb84d';c.shadowBlur=9
-    const line=(x1,y1,x2,y2)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
-    const arch=(cx,topY,rx,ry,botY)=>{
-      c.beginPath()
-      c.moveTo(cx-rx,botY);c.lineTo(cx-rx,topY+ry)
-      c.ellipse(cx,topY+ry,rx,ry,0,Math.PI,0,false)
-      c.lineTo(cx+rx,botY);c.stroke()
-    }
-    const oval=(cx,cy,rx,ry)=>{c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);c.stroke()}
-
-    // RIGHT character: 廣 (Small Seal Script, cx = 775)
-    {
-      const cx=775
-      // 广 tall curved shelter
-      line(cx,58,cx,84)
-      c.beginPath()
-      c.moveTo(cx-84,296);c.quadraticCurveTo(cx-82,118,cx-60,92)
-      c.quadraticCurveTo(cx+10,80,cx+82,92);c.stroke()
-      // 黃 symmetrical Xiaozhuan interior (廿 + 田 + 八)
-      const hx=cx+10
-      line(hx-48,128,hx+48,128)
-      c.beginPath();c.moveTo(hx-26,104);c.lineTo(hx-26,144);c.quadraticCurveTo(hx-26,154,hx-12,154);c.lineTo(hx+12,154);c.quadraticCurveTo(hx+26,154,hx+26,144);c.lineTo(hx+26,104);c.stroke()
-      // Rounded 田 chamber
-      oval(hx,200,44,34)
-      line(hx,166,hx,234)
-      line(hx-44,200,hx+44,200)
-      // Outward-sweeping Xiaozhuan lower legs
-      c.beginPath();c.moveTo(hx-18,242);c.quadraticCurveTo(hx-28,274,hx-52,292);c.stroke()
-      c.beginPath();c.moveTo(hx+18,242);c.quadraticCurveTo(hx+28,274,hx+52,292);c.stroke()
-    }
-
-    // CENTER character: 寒 (Small Seal Script, cx = 512)
-    {
-      const cx=512
-      // 宀 tall rounded roof
-      line(cx,56,cx,84)
-      arch(cx,84,82,28,136)
-      // 艸/井 symmetrical interlaced Xiaozhuan grid
-      line(cx-54,132,cx+54,132)
-      line(cx-50,162,cx+50,162)
-      line(cx-58,192,cx+58,192)
-      for(const dx of [-34,-12,12,34]){
-        c.beginPath();c.moveTo(cx+dx,112);c.lineTo(cx+dx,192);c.stroke()
-      }
-      // Curved 人 arch embracing 冫 ice marks
-      c.beginPath();c.moveTo(cx-68,266);c.quadraticCurveTo(cx-42,216,cx,204);c.quadraticCurveTo(cx+42,216,cx+68,266);c.stroke()
-      // 冫 twin curved ice strokes in Xiaozhuan
-      c.beginPath();c.moveTo(cx-24,250);c.quadraticCurveTo(cx,238,cx+24,250);c.stroke()
-      c.beginPath();c.moveTo(cx-28,284);c.quadraticCurveTo(cx,272,cx+28,284);c.stroke()
-    }
-
-    // LEFT character: 宮 (Small Seal Script, cx = 250)
-    {
-      const cx=250
-      // 宀 tall rounded roof
-      line(cx,58,cx,86)
-      arch(cx,86,80,30,144)
-      // 呂 twin rounded Xiaozhuan chambers linked by curved spine
-      oval(cx,168,42,28)
-      c.beginPath();c.moveTo(cx+4,196);c.quadraticCurveTo(cx-12,210,cx+2,224);c.stroke()
-      oval(cx,256,50,32)
-    }
-
-    // Vermilion traditional artist seal stamp on far left
-    c.shadowBlur=0
-    c.fillStyle='#c9342d'
-    c.beginPath();c.roundRect(72,228,44,64,4);c.fill()
-    c.strokeStyle='#ffd6c8';c.lineWidth=2.5
-    c.strokeRect(77,233,34,54)
-    c.beginPath();c.moveTo(84,248);c.lineTo(104,248);c.moveTo(94,240);c.lineTo(94,280);c.moveTo(84,266);c.lineTo(104,266);c.stroke()
-  })
-}
-
-// Hand-painted Chinese celadon roof-tile texture (青玉琉璃瓦)
-function roofTileMap(){
-  const map=canvasMap(512,512,c=>{
-    const g=c.createLinearGradient(0,0,0,512)
-    g.addColorStop(0,'#2d8a96');g.addColorStop(.5,'#1f6c7a');g.addColorStop(1,'#144f5c')
-    c.fillStyle=g;c.fillRect(0,0,512,512)
-    for(let x=0;x<512;x+=32){
-      const tg=c.createLinearGradient(x,0,x+32,0)
-      tg.addColorStop(0,'#113f4a');tg.addColorStop(.35,'#44b0bd');tg.addColorStop(.7,'#217482');tg.addColorStop(1,'#0f3842')
-      c.fillStyle=tg;c.fillRect(x,0,30,512)
-    }
-    c.strokeStyle='rgba(255,234,170,0.22)';c.lineWidth=3
-    for(let y=28;y<512;y+=36){
-      c.beginPath();c.moveTo(0,y);c.lineTo(512,y);c.stroke()
-    }
-  })
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3,3)
-  return map
-}
-
-// Refined storybook-anime Chang'e face mapped accurately to SphereGeometry UV
-// (512 px spans 360° horizontally, so front face occupies ~210..302 px around 256).
-function changeFaceMap(){
-  return canvasMap(512,512,c=>{
-    const bg=c.createRadialGradient(256,250,18,256,256,256)
-    bg.addColorStop(0,'#fff3ea');bg.addColorStop(.55,'#ffe3d0');bg.addColorStop(1,'#f2c9b0')
-    c.fillStyle=bg;c.fillRect(0,0,512,512)
-    // Delicate crimson forehead huadian (花钿)
-    c.fillStyle='#e8485c'
-    c.beginPath();c.moveTo(256,236);c.lineTo(260,244);c.lineTo(256,250);c.lineTo(252,244);c.closePath();c.fill()
-    c.beginPath();c.arc(249,244,2.2,0,Math.PI*2);c.arc(263,244,2.2,0,Math.PI*2);c.fill()
-    // Slender willow-leaf eyebrows
-    c.strokeStyle='#2a1d28';c.lineWidth=2.6;c.lineCap='round'
-    c.beginPath();c.moveTo(222,260);c.quadraticCurveTo(234,254,246,259);c.stroke()
-    c.beginPath();c.moveTo(290,260);c.quadraticCurveTo(278,254,266,259);c.stroke()
-    // Expressive anime phoenix eyes with bright catchlights
-    for(const s of [-1,1]){
-      const ex=256+s*22,ey=276
-      c.fillStyle='#ffffff';c.beginPath();c.ellipse(ex,ey,10.5,9.5,0,0,Math.PI*2);c.fill()
-      const iris=c.createRadialGradient(ex,ey+2,1.5,ex,ey,9)
-      iris.addColorStop(0,'#523d6e');iris.addColorStop(.55,'#231836');iris.addColorStop(1,'#0d0816')
-      c.fillStyle=iris;c.beginPath();c.ellipse(ex,ey+1,7.6,8.2,0,0,Math.PI*2);c.fill()
-      c.fillStyle='#ffffff';c.beginPath();c.arc(ex-2.4,ey-2.8,2.7,0,Math.PI*2);c.fill()
-      c.fillStyle='#c4f6ff';c.beginPath();c.arc(ex+2.8,ey+3.2,1.5,0,Math.PI*2);c.fill()
-      // Delicate upper eyelash curve
-      c.strokeStyle='#1b1224';c.lineWidth=3.2
-      c.beginPath();c.moveTo(ex-s*10,ey+1);c.quadraticCurveTo(ex,ey-11,ex+s*12.5,ey-3);c.stroke()
-    }
-    // Soft peach-pink blush
-    for(const s of [-1,1]){
-      const bl=c.createRadialGradient(256+s*33,294,1,256+s*33,294,12)
-      bl.addColorStop(0,'rgba(255,130,150,0.46)');bl.addColorStop(1,'rgba(255,130,150,0)')
-      c.fillStyle=bl;c.fillRect(256+s*33-14,280,28,28)
-    }
-    // Tiny nose shadow & gentle smiling crimson lips
-    c.fillStyle='rgba(190,120,100,0.35)';c.beginPath();c.arc(256,292,1.6,0,Math.PI*2);c.fill()
-    c.fillStyle='#e45a6e'
-    c.beginPath();c.moveTo(248,308);c.quadraticCurveTo(256,304,264,308);c.quadraticCurveTo(256,316,248,308);c.fill()
-  })
-}
-
-function dressPatternMap(){
-  return canvasMap(512,512,c=>{
-    const g=c.createLinearGradient(0,0,0,512)
-    g.addColorStop(0,'#f5fbff');g.addColorStop(.45,'#c9eef0');g.addColorStop(.82,'#77cfc9');g.addColorStop(1,'#4da6b8')
-    c.fillStyle=g;c.fillRect(0,0,512,512)
-    // Subtle gilded cloud motifs on skirt hem
-    c.strokeStyle='rgba(248,215,128,0.58)';c.lineWidth=4
-    for(let x=36;x<512;x+=92){
-      c.beginPath();c.arc(x,438,22,Math.PI,0);c.arc(x+28,438,16,Math.PI,0);c.stroke()
-      c.beginPath();c.arc(x+14,474,18,Math.PI,0);c.stroke()
-    }
-  })
-}
-
-function wugangFaceMap(){
-  return canvasMap(512,512,c=>{
-    c.fillStyle='#f4cfb4';c.fillRect(0,0,512,512)
-    c.strokeStyle='#1f1920';c.lineWidth=4;c.lineCap='round'
-    // Bold heroic sword eyebrows (correctly spaced for 360° sphere UV)
-    c.beginPath();c.moveTo(220,240);c.lineTo(246,246);c.stroke()
-    c.beginPath();c.moveTo(292,240);c.lineTo(266,246);c.stroke()
-    for(const s of [-1,1]){
-      const ex=256+s*22,ey=258
-      c.fillStyle='#fff';c.beginPath();c.ellipse(ex,ey,9,6.5,0,0,Math.PI*2);c.fill()
-      c.fillStyle='#1d1824';c.beginPath();c.arc(ex,ey,5,0,Math.PI*2);c.fill()
-      c.fillStyle='#fff';c.beginPath();c.arc(ex-1.8,ey-1.8,1.8,0,Math.PI*2);c.fill()
-    }
-    c.strokeStyle='#8c4a3c';c.lineWidth=3
-    c.beginPath();c.moveTo(246,288);c.quadraticCurveTo(256,292,266,288);c.stroke()
-  })
-}
-
-// Refined storybook-anime Guanghan Palace placed behind the Chang'e 3 / Yutu
-// landing view (x = -4.2, z = 22.8, facing the rover) so visitors first admire
-// the real mission hardware, then turn around to discover the mythical palace.
+// Studio-quality 2.5D Stereoscopic Illustrated Storybook Diorama of Guanghan Palace (广寒宫).
+// Placed behind the Chang'e 3 / Yutu landing view (x = -4.2, z = 22.8, facing the rover)
+// so visitors first inspect the real lunar hardware, then turn around to discover the mythical palace.
 export function guanghanPalace(groundHeight){
   const root=new T.Group()
   const gx=-4.2,gz=22.8
   root.position.set(gx,groundHeight(gx,gz),gz)
   root.rotation.y=2.84
 
-  const toon=(color,emissive=0x000000,ei=0)=>new T.MeshToonMaterial({color,emissive,emissiveIntensity:ei})
-  const jade=toon(0xf4f7fc,0x1d2d44,.16)
-  const marble=toon(0xe5ecf4,0x142236,.12)
-  const crimson=toon(0xb82e32,0x330808,.16)
-  const gold=new T.MeshStandardMaterial({color:0xf5cb63,metalness:.68,roughness:.28,emissive:0x4a3108,emissiveIntensity:.35})
-  const roofMat=new T.MeshToonMaterial({map:roofTileMap(),emissive:0x0a2e38,emissiveIntensity:.26,side:T.DoubleSide})
-  const warmGlow=new T.MeshBasicMaterial({color:0xffe6a6})
-  const hair=toon(0x1b1e2e)
-  const wood=toon(0x633d28,0x180a04,.12)
-  const leaf=toon(0x2f875a,0x0c2e1c,.22)
-  const leafLight=toon(0x4cb078,0x103824,.22)
-  const blossom=toon(0xffd754,0x996508,.55)
-  const rabbitWhite=toon(0xffffff,0x2a3852,.22)
-  const pink=toon(0xffa4b8,0x3d101c,.18)
-  const tunic=toon(0x3a648a,0x102236,.18)
-  const iron=new T.MeshStandardMaterial({color:0xd8e4f0,metalness:.82,roughness:.2})
-
-  function add(parent,geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0){
-    const m=new T.Mesh(geo,mat)
-    m.position.set(x,y,z);m.rotation.set(rx,ry,rz)
-    m.castShadow=m.receiveShadow=true
-    parent.add(m)
-    return m
+  const loader=new T.TextureLoader()
+  function artLayer(file,w,h,x,y,z,ry=0,order=1,segX=1,segY=1){
+    const map=loader.load('./maps/'+file)
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=8
+    const mat=new T.MeshBasicMaterial({
+      map,transparent:true,alphaTest:.08,side:T.DoubleSide,
+      color:0xfffcf5
+    })
+    const geo=new T.PlaneGeometry(w,h,segX,segY)
+    const mesh=new T.Mesh(geo,mat)
+    mesh.position.set(x,y+h/2,z)
+    mesh.rotation.y=ry
+    mesh.renderOrder=order
+    root.add(mesh)
+    return {mesh,geo,basePos:new Float32Array(geo.attributes.position.array)}
   }
 
-  // 1. Three-tier White-Jade Sumeru Terrace & Balustrades (三层汉白玉须弥座)
-  add(root,new T.BoxGeometry(7.2,.28,5.4),marble,0,.14,0)
-  add(root,new T.BoxGeometry(6.3,.28,4.6),jade,0,.42,0)
-  add(root,new T.BoxGeometry(5.5,.24,3.9),marble,0,.68,0)
-  for(let i=0;i<4;i++)add(root,new T.BoxGeometry(1.9,.11,.34),jade,0,.06+i*.19,2.85-i*.28)
-  // Carved jade railings & lotus-bud posts
-  for(const x of [-3.0,-2.1,-1.2,1.2,2.1,3.0]){
-    add(root,new T.CylinderGeometry(.055,.065,.66,10),jade,x,.88,2.2)
-    add(root,new T.SphereGeometry(.078,10,8),jade,x,1.24,2.2)
-  }
-  for(const s of [-1,1]){
-    add(root,new T.BoxGeometry(1.9,.07,.07),jade,s*2.1,1.12,2.2)
-    add(root,new T.BoxGeometry(1.9,.07,.07),jade,s*2.1,.82,2.2)
-  }
+  // 0. Soft radial warm-jade ground light pool (gentle opacity so it never creates a hard quad seam)
+  const glowMap=canvasMap(512,512,c=>{
+    const g=c.createRadialGradient(256,256,12,256,256,245)
+    g.addColorStop(0,'rgba(255,232,170,0.32)')
+    g.addColorStop(.42,'rgba(176,228,238,0.14)')
+    g.addColorStop(.78,'rgba(120,175,215,0.03)')
+    g.addColorStop(1,'rgba(80,120,170,0)')
+    c.fillStyle=g;c.fillRect(0,0,512,512)
+  })
+  const groundPool=new T.Mesh(
+    new T.PlaneGeometry(16,12),
+    new T.MeshBasicMaterial({map:glowMap,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending})
+  )
+  groundPool.rotation.x=-Math.PI/2
+  groundPool.position.set(.4,.12,1.1)
+  groundPool.renderOrder=0
+  root.add(groundPool)
 
-  // 2. Palace Hall, Moon-Gate Doorway, Dou-Gong Brackets & Curved Double Flying Roof
-  add(root,new T.BoxGeometry(4.4,2.35,2.75),jade,0,1.95,-.2)
-  // Moon-gate circular doorway with warm moonlit screen
-  add(root,new T.CircleGeometry(.92,32),warmGlow,0,1.72,1.19)
-  add(root,new T.TorusGeometry(.94,.075,10,36),crimson,0,1.72,1.19)
-  for(let i=-2;i<=2;i++)add(root,new T.BoxGeometry(.038,1.75,.03),crimson,i*.34,1.72,1.2)
-  for(let j=-1;j<=1;j++)add(root,new T.BoxGeometry(1.75,.038,.03),crimson,0,1.72+j*.44,1.2)
-  // 8 Crimson lacquered pillars with gilded bases & dougong brackets
-  for(const x of [-2.35,-1.18,1.18,2.35])for(const z of [-1.52,1.38]){
-    add(root,new T.CylinderGeometry(.11,.125,2.45,16),crimson,x,2.02,z)
-    add(root,new T.CylinderGeometry(.17,.2,.14,16),gold,x,.86,z)
-    add(root,new T.BoxGeometry(.34,.16,.34),gold,x,3.16,z)
-  }
-  // Curved Lower Flying Roof + Upper Pavilion Story + Curved Upper Flying Roof
-  add(root,flyingRoof(6.6,4.8,1.08,.52),roofMat,0,3.12,-.08)
-  add(root,new T.BoxGeometry(3.45,.96,2.18),jade,0,3.88,-.08)
-  add(root,flyingRoof(4.9,3.55,1.05,.46),roofMat,0,4.34,-.08)
-  // Main roof ridge + golden finial + upturned dragon-tail ridge ornaments (吻兽)
-  add(root,new T.BoxGeometry(1.85,.14,.14),gold,0,5.42,-.08)
-  add(root,new T.SphereGeometry(.2,16,12),gold,0,5.6,-.08)
-  add(root,new T.ConeGeometry(.09,.38,12),gold,0,5.9,-.08)
-  for(const s of [-1,1])add(root,new T.TorusGeometry(.16,.055,8,16,Math.PI*1.3),gold,s*.95,5.52,-.08,0,0,s>0?-.4:Math.PI+.4)
+  // Warm palace lantern light spilling softly onto the real 3D lunar soil in front
+  const palaceLight=new T.PointLight(0xffcf82,3.2,16,1.6)
+  palaceLight.position.set(0,2.6,3.2)
+  root.add(palaceLight)
 
-  // Small Seal Script Plaque (小篆 · 从右往左：宮 寒 廣) mounted clearly on upper facade
-  const plaqueMap=sealScriptPlaque()
-  add(root,new T.BoxGeometry(2.1,.72,.1),gold,0,4.02,1.06)
-  add(root,new T.PlaneGeometry(1.98,.64),new T.MeshBasicMaterial({map:plaqueMap}),0,4.02,1.12)
+  // 1. Back Layer (z = 0): Guanghan Palace Main Hall with Small Seal Script (小篆) plaque 「宮 寒 廣」
+  const palaceW=9.4,palaceH=palaceW*(695/1019)
+  artLayer('guanghan_palace.webp',palaceW,palaceH,0,-.06,0,0,1)
 
-  // 4 Hexagonal Painted Palace Lanterns hanging from the eaves
-  const lanterns=[]
-  for(const [lx,ly,lz] of [[-2.45,3.18,1.62],[2.45,3.18,1.62],[-1.55,3.12,1.56],[1.55,3.12,1.56]]){
-    const lan=new T.Group()
-    lan.position.set(lx,ly,lz)
-    add(lan,new T.CylinderGeometry(.012,.012,.28,6),gold,0,-.14,0)
-    add(lan,new T.CylinderGeometry(.17,.14,.32,6),toon(0xff523b,0xff7b2e,.85),0,-.42,0)
-    add(lan,new T.CylinderGeometry(.2,.17,.05,6),gold,0,-.25,0)
-    add(lan,new T.CylinderGeometry(.15,.1,.05,6),gold,0,-.58,0)
-    add(lan,new T.CylinderGeometry(.018,.04,.22,6),crimson,0,-.72,0) // Tassel
-    root.add(lan);lanterns.push(lan)
-  }
+  const haloMap=canvasMap(128,128,c=>{
+    const g=c.createRadialGradient(64,64,2,64,64,62)
+    g.addColorStop(0,'rgba(255,238,175,0.88)')
+    g.addColorStop(.45,'rgba(255,186,92,0.32)')
+    g.addColorStop(1,'rgba(255,160,60,0)')
+    c.fillStyle=g;c.fillRect(0,0,128,128)
+  })
+  const haloMat=new T.MeshBasicMaterial({map:haloMap,transparent:true,opacity:.48,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
+  const moonGateGlow=new T.Mesh(new T.PlaneGeometry(2.4,2.4),haloMat)
+  moonGateGlow.position.set(0,2.15,.08)
+  moonGateGlow.renderOrder=2
+  root.add(moonGateGlow)
 
-  // 3. Refined Anime Chang'e (嫦娥) on the left jade terrace
-  const change=new T.Group()
-  change.position.set(-1.18,.8,1.72)
-  change.rotation.y=.22
-  const dressMat=new T.MeshToonMaterial({map:dressPatternMap(),emissive:0x14384e,emissiveIntensity:.22})
-  // Flowing layered LatheGeometry Ruqun gown with natural sloping shoulders
-  const gownPts=[[0,0],[.54,0],[.46,.32],[.35,.72],[.21,1.04],[.16,1.26],[.13,1.38],[.07,1.42]].map(([r,y])=>new T.Vector2(r,y))
-  add(change,new T.LatheGeometry(gownPts,28),dressMat,0,0,0)
-  add(change,new T.CylinderGeometry(.06,.07,.16,14),toon(0xffe6d5),0,1.46,0) // Slender neck
-  add(change,new T.TorusGeometry(.195,.034,8,24),gold,0,1.05,0,Math.PI/2)
-  // Wide sweeping celestial sleeves
-  for(const s of [-1,1]){
-    const sl=new T.LatheGeometry([[.05,0],[.19,.12],[.13,.38],[.07,.52]].map(([r,y])=>new T.Vector2(r,y)),16)
-    add(change,sl,dressMat,s*.27,1.24,.06,.38,0,s*2.32)
-  }
-  // Refined anime head + Feixian twin hair buns + crescent moon hairpin + flowing back hair
-  const head=add(change,new T.SphereGeometry(.235,28,22),new T.MeshToonMaterial({map:changeFaceMap()}),0,1.68,0,0,-Math.PI/2,0)
-  head.scale.set(1,1.04,.96)
-  add(change,new T.SphereGeometry(.248,22,16,0,Math.PI*2,0,Math.PI*.54),hair,0,1.72,-.02,-.24,0,0)
-  // Soft side bangs framing her face
-  for(const s of [-1,1])add(change,new T.CapsuleGeometry(.042,.24,6,10),hair,s*.19,1.62,.08,.05,0,s*.16)
-  add(change,new T.ConeGeometry(.22,.92,16),hair,0,1.22,-.18,.12) // Long flowing back hair
-  for(const s of [-1,1]){
-    add(change,new T.TorusGeometry(.10,.042,8,18),hair,s*.18,1.94,-.03,0,s*.35,0) // Feixian loop bun
-    add(change,new T.SphereGeometry(.028,8,8),gold,s*.22,1.88,.04)
-  }
-  add(change,new T.TorusGeometry(.08,.016,6,18,Math.PI*1.3),gold,0,1.95,.04,0,0,.4) // Crescent hairpin
-  // Graceful translucent flat silk ribbons (霓裳披帛) floating behind shoulders
-  const ribbonMat=new T.MeshBasicMaterial({color:0xffe8a6,transparent:true,opacity:.72,side:T.DoubleSide})
-  const ribbonCurve=new T.CatmullRomCurve3([
-    new T.Vector3(-.52,.48,-.04),new T.Vector3(-.66,1.18,-.22),
-    new T.Vector3(-.28,1.68,-.34),new T.Vector3(0,2.08,-.42),
-    new T.Vector3(.28,1.68,-.34),new T.Vector3(.66,1.18,-.22),new T.Vector3(.52,.48,-.04)
-  ])
-  const ribbon=add(change,new T.TubeGeometry(ribbonCurve,44,.045,8,false),ribbonMat)
-  ribbon.scale.set(1,1,.28)
-  root.add(change)
+  // 2. Right-Mid Layer (z = 1.2): Wu Gang chopping the Ancient Golden Osmanthus Tree (吴刚伐桂)
+  // Subdivided mesh so Wu Gang (left half) swings into the trunk while the tree canopy shudders on impact!
+  const treeW=5.8,treeH=treeW*(809/919)
+  const wugangLayer=artLayer('guanghan_wugang_tree.webp',treeW,treeH,4.45,-.05,1.2,-.24,2,18,14)
 
-  // 4. Refined Cartoon Jade Rabbit (玉兔) pounding elixir
-  const rabbit=new T.Group()
-  rabbit.position.set(-.05,.8,1.98)
-  rabbit.rotation.y=-.2
-  // Carved celadon mortar + glowing golden elixir
-  const mortarPts=[[0,0],[.17,0],[.21,.18],[.25,.36],[.18,.36],[.15,.22]].map(([r,y])=>new T.Vector2(r,y))
-  add(rabbit,new T.LatheGeometry(mortarPts,20),toon(0x528d96,0x103640,.25),0,0,.42)
-  add(rabbit,new T.CylinderGeometry(.17,.17,.04,16),toon(0xffe680,0xffc940,.75),0,.35,.42)
-  // Soft seated rabbit body & expressive face
-  const bodyPts=[[0,0],[.26,.04],[.28,.22],[.22,.42],[.14,.52]].map(([r,y])=>new T.Vector2(r,y))
-  add(rabbit,new T.LatheGeometry(bodyPts,20),rabbitWhite,0,0,0)
-  add(rabbit,new T.SphereGeometry(.22,20,16),rabbitWhite,0,.64,.04)
-  add(rabbit,new T.SphereGeometry(.11,12,10),rabbitWhite,0,.18,-.24) // Fluffy tail
-  add(rabbit,new T.TorusGeometry(.14,.025,8,18),crimson,0,.48,.02,Math.PI/2) // Red collar
-  add(rabbit,new T.SphereGeometry(.04,10,8),gold,0,.45,.16) // Golden bell
-  for(const s of [-1,1]){
-    add(rabbit,new T.CapsuleGeometry(.055,.26,8,12),rabbitWhite,s*.095,.96,.0,-.18,0,s*-.22)
-    add(rabbit,new T.CapsuleGeometry(.028,.2,6,10),pink,s*.095,.96,.035,-.18,0,s*-.22)
-    add(rabbit,new T.SphereGeometry(.042,10,8),toon(0xd92638,0x7a0a16,.45),s*.09,.68,.22) // Ruby eye
-    add(rabbit,new T.SphereGeometry(.016,6,6),warmGlow,s*.078,.7,.255) // Eye sparkle
-    add(rabbit,new T.SphereGeometry(.028,8,6),pink,s*.135,.61,.195) // Soft pink cheek
-  }
-  add(rabbit,new T.SphereGeometry(.022,8,6),pink,0,.62,.255) // Cute pink button nose
-  const pestle=new T.Group()
-  pestle.position.set(0,.46,.22)
-  add(pestle,new T.CylinderGeometry(.032,.044,.48,12),gold,0,-.04,.16,.18)
-  for(const s of [-1,1])add(pestle,new T.SphereGeometry(.062,12,10),rabbitWhite,s*.1,.02,.04)
-  rabbit.add(pestle)
-  root.add(rabbit)
+  const healMat=new T.MeshBasicMaterial({map:haloMap,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
+  const healSpark=new T.Mesh(new T.PlaneGeometry(1.1,1.1),healMat)
+  healSpark.position.set(4.52,1.72,1.42)
+  healSpark.rotation.y=-.24
+  healSpark.renderOrder=5
+  root.add(healSpark)
 
-  // 5. Ancient Golden Osmanthus Tree (月宫金桂古树)
-  const tree=new T.Group()
-  tree.position.set(4.65,0,1.35)
-  const trunk=new T.CatmullRomCurve3([
-    new T.Vector3(0,0,0),new T.Vector3(-.28,1.15,.12),new T.Vector3(.26,2.35,-.14),new T.Vector3(.08,3.45,.04)
-  ])
-  add(tree,new T.TubeGeometry(trunk,22,.32,12,false),wood)
-  // Secondary gnarled branches
-  for(const pts of [
-    [[.1,2.05,-.08],[-.85,2.72,.45],[-1.45,3.1,.68]],
-    [[.18,2.25,-.12],[1.05,2.88,-.38],[1.55,3.22,-.52]],
-    [[.12,2.85,-.04],[-.35,3.68,-.58]]
-  ]){
-    add(tree,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),12,.12,8,false),wood)
-  }
-  // Layered cloud-like stylized foliage canopies + clusters of golden blossoms
-  const canopies=[[0,3.75,0,1.42],[-1.35,3.18,.62,1.08],[1.38,3.26,-.45,1.12],[.48,4.35,.38,.98],[-.58,4.05,-.62,.96],[.78,3.45,.88,.82]]
-  for(const [idx,[cx,cy,cz,r]] of canopies.entries()){
-    add(tree,new T.SphereGeometry(r,18,14),idx%2?leafLight:leaf,cx,cy,cz)
-    for(let k=0;k<12;k++){
-      const a=k*2.399+idx,el=.18+(k%4)*.22
-      add(tree,new T.SphereGeometry(.095,8,8),blossom,
-        cx+Math.cos(a)*Math.cos(el)*r*.96,cy+Math.sin(el)*r*.92,cz+Math.sin(a)*Math.cos(el)*r*.96)
+  // Bursting wood chips & golden bark splinters flying out from the trunk every time Wu Gang's axe strikes!
+  const chipCount=32
+  const chipPos=new Float32Array(chipCount*3)
+  const chipVel=Array.from({length:chipCount},()=>new T.Vector3())
+  const chipLife=new Float32Array(chipCount)
+  const chipGeo=new T.BufferGeometry()
+  chipGeo.setAttribute('position',new T.BufferAttribute(chipPos,3).setUsage(T.DynamicDrawUsage))
+  const chipDot=canvasMap(32,32,c=>{
+    c.fillStyle='#ffe89c'
+    c.beginPath();c.moveTo(16,3);c.lineTo(27,16);c.lineTo(14,29);c.lineTo(5,15);c.closePath();c.fill()
+    c.fillStyle='#b86b28';c.fillRect(12,11,8,10)
+  })
+  const chips=new T.Points(
+    chipGeo,
+    new T.PointsMaterial({map:chipDot,size:.22,transparent:true,opacity:.95,depthWrite:false})
+  )
+  chips.renderOrder=6
+  root.add(chips)
+  function burstChips(){
+    for(let i=0;i<chipCount;i++){
+      chipPos[i*3]=4.55+(Math.random()-.5)*.22
+      chipPos[i*3+1]=1.72+(Math.random()-.5)*.25
+      chipPos[i*3+2]=1.44+(Math.random()-.5)*.18
+      // Spray outward & upward in 1/6G lunar arc
+      const ang=Math.PI*.55+(Math.random()-.5)*1.9
+      const spd=1.2+Math.random()*2.4
+      chipVel[i].set(Math.cos(ang)*spd-0.55,1.15+Math.random()*1.85,(Math.random()-.2)*1.6)
+      chipLife[i]=.75+Math.random()*.65
     }
   }
-  // Magical self-healing golden flash ring on the trunk where Wu Gang chops
-  const healMat=new T.MeshBasicMaterial({color:0xffe484,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
-  const healRing=new T.Mesh(new T.RingGeometry(.18,.42,24),healMat)
-  healRing.position.set(-.34,1.18,.12);healRing.rotation.y=-Math.PI/2
-  tree.add(healRing)
-  root.add(tree)
 
-  // Drifting golden osmanthus blossoms (60 slow 1/6G petals)
-  const petalCount=60
-  const petalPos=new Float32Array(petalCount*3)
-  const petalSeed=Array.from({length:petalCount},(_,i)=>({
-    a:i*2.399,r:.45+(i*.37%1)*2.1,y:(i/petalCount)*3.8,spd:.18+(i*.19%1)*.16
-  }))
-  const petalGeo=new T.BufferGeometry()
-  petalGeo.setAttribute('position',new T.BufferAttribute(petalPos,3).setUsage(T.DynamicDrawUsage))
-  const petalDot=canvasMap(32,32,c=>{
-    const g=c.createRadialGradient(16,16,1,16,16,14)
-    g.addColorStop(0,'#fff3a8');g.addColorStop(.6,'#ffd54f');g.addColorStop(1,'rgba(255,213,79,0)')
-    c.fillStyle=g;c.fillRect(0,0,32,32)
+  // 3. Left-Front Layer (z = 1.65): Chang'e (嫦娥) welcoming visitors with billowing silk ribbons
+  const changeH=2.28,changeW=changeH*(476/820)
+  const changeBaseY=.52
+  const changeLayer=artLayer('guanghan_change.webp',changeW,changeH,-1.72,changeBaseY,1.65,.12,3,16,20)
+
+  // Flowing 3D translucent golden silk ribbons (霓裳披帛) billowing behind & around Chang'e
+  const ribbonMat=new T.MeshBasicMaterial({
+    map:canvasMap(256,64,c=>{
+      const g=c.createLinearGradient(0,0,256,0)
+      g.addColorStop(0,'rgba(255,235,168,0)')
+      g.addColorStop(.2,'rgba(255,235,168,0.68)')
+      g.addColorStop(.5,'rgba(218,248,240,0.78)')
+      g.addColorStop(.8,'rgba(255,228,148,0.68)')
+      g.addColorStop(1,'rgba(255,228,148,0)')
+      c.fillStyle=g;c.fillRect(0,0,256,64)
+    }),
+    transparent:true,opacity:.52,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending
   })
-  const petals=new T.Points(petalGeo,new T.PointsMaterial({map:petalDot,size:.2,transparent:true,opacity:.92,depthWrite:false,color:0xffe270}))
-  petals.position.copy(tree.position)
-  root.add(petals)
+  const silkRibbons=[]
+  for(const s of [-1,1]){
+    const rGeo=new T.PlaneGeometry(1.45,.15,20,2)
+    const rMesh=new T.Mesh(rGeo,ribbonMat)
+    rMesh.position.set(-1.72+s*.56,changeBaseY+1.42,1.42)
+    rMesh.rotation.y=.12+s*.28
+    rMesh.renderOrder=2
+    root.add(rMesh)
+    silkRibbons.push({mesh:rMesh,geo:rGeo,base:new Float32Array(rGeo.attributes.position.array),side:s})
+  }
 
-  // 6. Refined Anime Wu Gang (吴刚) chopping the osmanthus tree — unobstructed three-quarter profile
-  const wugang=new T.Group()
-  wugang.position.set(3.38,0,2.15)
-  wugang.rotation.y=.92
-  const wgBody=[[0,0],[.34,0],[.29,.52],[.25,.98],[.12,1.12]].map(([r,y])=>new T.Vector2(r,y))
-  add(wugang,new T.LatheGeometry(wgBody,18),tunic,0,.38,0)
-  for(const s of [-1,1])add(wugang,new T.CapsuleGeometry(.095,.36,6,10),toon(0x232c3b),s*.14,.24,0)
-  add(wugang,new T.TorusGeometry(.28,.045,8,20),gold,0,.84,0,Math.PI/2)
-  add(wugang,new T.SphereGeometry(.25,20,16),new T.MeshToonMaterial({map:wugangFaceMap()}),0,1.62,0,0,-Math.PI/2,0)
-  add(wugang,new T.SphereGeometry(.265,18,14,0,Math.PI*2,0,Math.PI*.55),hair,0,1.68,-.02,-.18,0,0)
-  add(wugang,new T.CylinderGeometry(.075,.085,.18,12),hair,0,1.95,-.02)
-  add(wugang,new T.TorusGeometry(.085,.02,6,16),gold,0,1.89,-.02,Math.PI/2)
-  // Heroic crescent-blade axe
-  const axePivot=new T.Group()
-  axePivot.position.set(0,1.26,.18)
-  add(axePivot,new T.CylinderGeometry(.032,.034,1.32,10),wood,0,.24,.24,.35)
-  add(axePivot,new T.CylinderGeometry(.06,.06,.12,10),gold,0,.78,.45,.35)
-  add(axePivot,new T.CylinderGeometry(.24,.24,.045,16,1,false,0,Math.PI*.9),iron,0,.78,.58,.35,0,Math.PI/2)
-  for(const s of [-1,1])add(axePivot,new T.CapsuleGeometry(.068,.28,6,10),tunic,s*.18,.02,.12,.68)
-  wugang.add(axePivot)
-  root.add(wugang)
+  // Floating guofeng welcoming silk banner beside Chang'e: 「广寒宫欢迎你」
+  const welcomeMap=canvasMap(512,150,c=>{
+    const bg=c.createLinearGradient(0,0,512,0)
+    bg.addColorStop(0,'rgba(12,32,52,0)')
+    bg.addColorStop(.12,'rgba(14,38,60,0.86)')
+    bg.addColorStop(.88,'rgba(14,38,60,0.86)')
+    bg.addColorStop(1,'rgba(12,32,52,0)')
+    c.fillStyle=bg;c.beginPath();c.roundRect(14,18,484,114,32);c.fill()
+    c.strokeStyle='rgba(245,212,130,0.85)';c.lineWidth=3.5
+    c.beginPath();c.roundRect(24,26,464,98,26);c.stroke()
+    c.fillStyle='#ffefc0';c.font='bold 46px "Songti SC","Noto Serif SC",serif'
+    c.textAlign='center';c.textBaseline='middle'
+    c.shadowColor='#ffb84d';c.shadowBlur=10
+    c.fillText('广寒宫欢迎你',256,77)
+  })
+  const welcomeBanner=new T.Mesh(
+    new T.PlaneGeometry(2.1,.62),
+    new T.MeshBasicMaterial({map:welcomeMap,transparent:true,depthWrite:false,side:T.DoubleSide})
+  )
+  welcomeBanner.position.set(-1.72,changeBaseY+changeH+.42,1.72)
+  welcomeBanner.rotation.y=.12
+  welcomeBanner.renderOrder=6
+  root.add(welcomeBanner)
 
-  // 7. Traditional Scroll Stele explaining how China's Yutu rover received its name
-  const steleMap=canvasMap(512,680,c=>{
-    const g=c.createLinearGradient(0,0,0,680)
-    g.addColorStop(0,'#112538');g.addColorStop(1,'#0b1928')
-    c.fillStyle=g;c.fillRect(0,0,512,680)
-    c.strokeStyle='#f0c462';c.lineWidth=10;c.strokeRect(14,14,484,652)
-    c.strokeStyle='#f8df9c';c.lineWidth=2;c.strokeRect(26,26,460,628)
-    c.fillStyle='#ffe494';c.font='bold 46px "Songti SC","Noto Serif SC",serif'
-    c.textAlign='center';c.fillText('玉兔之名 · 广寒传说',256,92)
-    c.fillStyle='#76f5de';c.fillRect(92,124,328,3)
-    c.fillStyle='#edf6ff';c.font='28px "PingFang SC","Noto Sans SC",sans-serif'
-    c.textAlign='left'
+  // 4. Center-Front Layer (z = 2.45): Jade Rabbit continuously pounding rice cake / elixir (玉兔捣药)
+  const rabbitH=1.28,rabbitW=rabbitH*(450/640)
+  const rabbitBaseY=.02
+  const rabbitLayer=artLayer('guanghan_rabbit.webp',rabbitW,rabbitH,.78,rabbitBaseY,2.45,-.12,4,10,12)
+
+  // Swirling warm mist & steam wisps rising continuously from the Jade Rabbit's celadon mortar!
+  const steamMap=canvasMap(128,128,c=>{
+    const g=c.createRadialGradient(64,64,6,64,64,60)
+    g.addColorStop(0,'rgba(255,246,214,0.62)')
+    g.addColorStop(.45,'rgba(220,248,242,0.28)')
+    g.addColorStop(1,'rgba(200,235,240,0)')
+    c.fillStyle=g;c.fillRect(0,0,128,128)
+  })
+  const steamPuffs=[]
+  for(let i=0;i<14;i++){
+    const sm=new T.Mesh(
+      new T.PlaneGeometry(.46,.46),
+      new T.MeshBasicMaterial({map:steamMap,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
+    )
+    sm.renderOrder=5
+    root.add(sm)
+    steamPuffs.push({mesh:sm,phase:i/14,seed:i*2.17})
+  }
+
+  // 5. Traditional Chinese Scroll Lore Stele explaining Yutu's name origin (玉兔之名 · 广寒传说)
+  const stele=new T.Group()
+  stele.position.set(-4.85,0,2.15)
+  stele.rotation.y=.34
+  const goldMat=new T.MeshStandardMaterial({color:0xe8be62,metalness:.65,roughness:.3,emissive:0x4a3108,emissiveIntensity:.35})
+  const frame=new T.Mesh(new T.BoxGeometry(2.12,2.34,.1),goldMat)
+  frame.position.set(0,1.42,0);stele.add(frame)
+  const roofCap=new T.Mesh(new T.BoxGeometry(2.34,.14,.2),new T.MeshStandardMaterial({color:0x1f6c7a,roughness:.55}))
+  roofCap.position.set(0,2.62,0);stele.add(roofCap)
+  for(const s of [-1,1]){
+    const post=new T.Mesh(new T.CylinderGeometry(.045,.055,.4,8),goldMat)
+    post.position.set(s*.82,.2,0);stele.add(post)
+  }
+  const loreMap=canvasMap(640,720,c=>{
+    const bg=c.createLinearGradient(0,0,0,720)
+    bg.addColorStop(0,'#0d2236');bg.addColorStop(1,'#091726')
+    c.fillStyle=bg;c.fillRect(0,0,640,720)
+    c.strokeStyle='#e8be63';c.lineWidth=10;c.strokeRect(14,14,612,692)
+    c.strokeStyle='#f8df9c';c.lineWidth=2.5;c.strokeRect(28,28,584,664)
+    c.fillStyle='#ffeaad';c.font='bold 42px "Songti SC","Noto Serif SC",serif'
+    c.textAlign='center';c.fillText('玉兔之名 · 广寒传说',320,96)
+    c.strokeStyle='#e8be63';c.lineWidth=2;c.beginPath();c.moveTo(86,126);c.lineTo(554,126);c.stroke()
+    c.fillStyle='#e8f3ff';c.font='28px system-ui,sans-serif';c.textAlign='left'
     const lines=[
       '古传嫦娥奔月，居于广寒宫，',
-      '白玉兔常伴左右捣药长生，',
-      '吴刚则在月宫金桂树下伐桂不止，',
+      '白玉兔常伴左右捣制长生药。',
+      '吴刚则在月宫金桂树下挥斧不止，',
       '桂树随砍随合，清香万里。',
       '',
       '2013 年，中国探月工程全球征名，',
@@ -457,42 +222,154 @@ export function guanghanPalace(groundHeight){
       '随「嫦娥三号」软着陆于雨海，',
       '让千年神话与现代航天在此相逢。'
     ]
-    lines.forEach((l,i)=>c.fillText(l,38,186+i*50,436))
+    lines.forEach((line,i)=>c.fillText(line,56,186+i*52))
   })
-  const stele=new T.Group()
-  stele.position.set(-4.1,0,1.65)
-  stele.rotation.y=.24
-  add(stele,new T.BoxGeometry(1.64,.26,.54),marble,0,.13,0)
-  add(stele,new T.BoxGeometry(1.48,1.88,.18),jade,0,1.16,0)
-  add(stele,new T.CylinderGeometry(.12,.12,1.64,12),gold,0,2.14,0,0,0,Math.PI/2)
-  add(stele,new T.PlaneGeometry(1.34,1.74),new T.MeshBasicMaterial({map:steleMap}),0,1.16,.096)
+  const loreFace=new T.Mesh(new T.PlaneGeometry(1.98,2.2),new T.MeshBasicMaterial({map:loreMap}))
+  loreFace.position.set(0,1.42,.058)
+  loreFace.renderOrder=5
+  stele.add(loreFace)
   root.add(stele)
 
-  // Subtle moonlight aura around the palace
-  const glow=new T.PointLight(0xffe0a8,3.8,18,1.5)
-  glow.position.set(0,3.4,2.6)
-  root.add(glow)
+  // 6. 80 Luminous Golden Osmanthus Petals drifting slowly in 3D space across all depth layers
+  const petalCount=80
+  const petalPos=new Float32Array(petalCount*3)
+  const petalSeed=Array.from({length:petalCount},(_,i)=>({
+    x:-4.6+(i*1.61803%1)*11.8,
+    y:(i/petalCount)*5.6,
+    z:-.4+(i*.731%1)*4.0,
+    phase:i*2.399,
+    spd:.14+(i*.29%1)*.18
+  }))
+  const petalGeo=new T.BufferGeometry()
+  petalGeo.setAttribute('position',new T.BufferAttribute(petalPos,3).setUsage(T.DynamicDrawUsage))
+  const petalDot=canvasMap(32,32,c=>{
+    const g=c.createRadialGradient(16,16,1,16,16,14)
+    g.addColorStop(0,'#fff7c2');g.addColorStop(.55,'#ffd54f');g.addColorStop(1,'rgba(255,213,79,0)')
+    c.fillStyle=g;c.fillRect(0,0,32,32)
+  })
+  const petals=new T.Points(
+    petalGeo,
+    new T.PointsMaterial({map:petalDot,size:.19,transparent:true,opacity:.92,depthWrite:false,blending:T.AdditiveBlending,color:0xffe47a})
+  )
+  petals.renderOrder=6
+  root.add(petals)
 
-  let elapsed=0
+  let time=0,lastChopCycle=-1
   function update(dt){
-    elapsed+=dt
-    ribbon.rotation.z=Math.sin(elapsed*1.4)*.09
-    ribbon.position.y=Math.sin(elapsed*1.9)*.06
-    pestle.rotation.x=Math.sin(elapsed*4.2)*.36-.15
-    const swing=Math.pow(.5+.5*Math.sin(elapsed*2.4),2)
-    axePivot.rotation.x=-.52+.66*swing
-    // Tree self-healing golden flash at axe impact peak
-    const hit=Math.max(0,1-Math.abs(swing-.95)*14)
-    healMat.opacity=hit*.75
-    healRing.scale.setScalar(.8+hit*.7)
-    for(let i=0;i<lanterns.length;i++)lanterns[i].rotation.z=Math.sin(elapsed*1.3+i)*.07
+    time+=dt
+
+    // 1. Chang'e graceful welcoming nod/sway + billowing silk ribbons vertex wave
+    const greet=Math.sin(time*1.6)
+    changeLayer.mesh.position.y=changeBaseY+changeH/2+Math.sin(time*1.35)*.04
+    changeLayer.mesh.rotation.z=greet*.026
+    {
+      const p=changeLayer.geo.attributes.position,base=changeLayer.basePos
+      for(let i=0;i<p.count;i++){
+        const bx=base[i*3],by=base[i*3+1]
+        // Outer ribbon/sleeve edges wave gently like lunar-silk wind
+        const edge=Math.min(1,Math.abs(bx)/(changeW*.48))
+        const wave=Math.sin(time*2.8+by*3.2+bx*2.1)*.085*edge*edge
+        p.setXYZ(i,bx+wave*.35,by+wave*.2,wave*1.1)
+      }
+      p.needsUpdate=true
+    }
+    for(const r of silkRibbons){
+      const p=r.geo.attributes.position,base=r.base
+      for(let i=0;i<p.count;i++){
+        const bx=base[i*3],by=base[i*3+1]
+        const u=(bx+0.725)/1.45
+        const dy=Math.sin(time*2.6-u*4.5+r.side)*.18*u
+        const dz=Math.cos(time*2.2-u*3.8+r.side)*.16*u
+        p.setXYZ(i,bx,by+dy,dz)
+      }
+      p.needsUpdate=true
+    }
+    welcomeBanner.position.y=changeBaseY+changeH+.42+Math.sin(time*1.8)*.045
+
+    // 2. Jade Rabbit continuous rhythmic pounding + swirling rising mist wisps
+    const poundPhase=time*4.2
+    const strike=Math.pow(Math.max(0,-Math.sin(poundPhase)),2)
+    rabbitLayer.mesh.position.y=rabbitBaseY+rabbitH/2+(1-strike)*.055
+    rabbitLayer.mesh.rotation.z=Math.sin(poundPhase)*.045
+    {
+      const p=rabbitLayer.geo.attributes.position,base=rabbitLayer.basePos
+      for(let i=0;i<p.count;i++){
+        const bx=base[i*3],by=base[i*3+1]
+        // Upper body & pestle dip forward into the mortar on each pound
+        const upper=Math.max(0,(by+rabbitH*.18)/(rabbitH*.7))
+        p.setXYZ(i,bx-strike*.045*upper,by-strike*.065*upper,strike*.05*upper)
+      }
+      p.needsUpdate=true
+    }
+    for(const sp of steamPuffs){
+      const life=(time*.34+sp.phase)%1
+      const swirl=Math.sin(time*1.9+sp.seed)*(.08+life*.26)
+      sp.mesh.position.set(.54+swirl,.46+life*1.28,2.54+Math.cos(time*1.4+sp.seed)*.12)
+      const s=.45+life*1.35
+      sp.mesh.scale.setScalar(s)
+      sp.mesh.rotation.z=time*.45+sp.seed
+      sp.mesh.material.opacity=Math.sin(life*Math.PI)*.58
+    }
+
+    // 3. Wu Gang chopping cycle + trunk impact shudder + bursting wood splinters
+    const chopRate=1.85
+    const chopT=(time*chopRate)%1
+    const chopCycle=Math.floor(time*chopRate)
+    // Wind-up (0..0.62) -> fast strike (0.62..0.76) -> impact recoil (0.76..1.0)
+    const swing=chopT<.62?-Math.sin(chopT/.62*Math.PI*.5):chopT<.76?T.MathUtils.lerp(-1,1,(chopT-.62)/.14):Math.cos((chopT-.76)/.24*Math.PI*.5)
+    const impact=chopT>=.74&&chopT<.96?Math.sin((chopT-.74)/.22*Math.PI):0
+    if(chopT>=.74&&lastChopCycle!==chopCycle){
+      lastChopCycle=chopCycle
+      burstChips()
+    }
+    {
+      const p=wugangLayer.geo.attributes.position,base=wugangLayer.basePos
+      for(let i=0;i<p.count;i++){
+        const bx=base[i*3],by=base[i*3+1]
+        if(bx<0.05&&by<0.35){
+          // Wu Gang + axe region: lean back on windup, lunge forward into the trunk on strike
+          const hFactor=Math.max(0,(by+treeH*.5)/(treeH*.55))
+          p.setXYZ(i,bx+swing*.19*hFactor,by+Math.abs(swing)*.04*hFactor,swing*.08*hFactor)
+        }else{
+          // Osmanthus tree canopy: subtle impact shudder + gentle breeze sway
+          const top=Math.max(0,(by+treeH*.2)/(treeH*.7))
+          const shudder=impact*Math.sin(time*42)*.075*top
+          const breeze=Math.sin(time*1.5+bx)*.035*top
+          p.setXYZ(i,bx+shudder+breeze,by,shudder*.5)
+        }
+      }
+      p.needsUpdate=true
+    }
+    healSpark.material.opacity=.18+.82*impact
+    healSpark.scale.setScalar(.65+.78*impact)
+
+    // Update bursting wood chips in 1/6G lunar gravity
+    let anyChip=false
+    for(let i=0;i<chipCount;i++){
+      if(chipLife[i]>0){
+        anyChip=true
+        chipLife[i]=Math.max(0,chipLife[i]-dt)
+        chipPos[i*3]+=chipVel[i].x*dt
+        chipPos[i*3+1]+=chipVel[i].y*dt
+        chipPos[i*3+2]+=chipVel[i].z*dt
+        chipVel[i].y-=1.62*dt
+        if(chipPos[i*3+1]<.02){chipPos[i*3+1]=.02;chipLife[i]=0}
+      }else{
+        chipPos[i*3+1]=-999
+      }
+    }
+    chips.visible=anyChip
+    if(anyChip)chipGeo.attributes.position.needsUpdate=true
+
+    // 4. Lantern glow breath & drifting 1/6G golden osmanthus petals
+    moonGateGlow.material.opacity=.42+.12*Math.sin(time*1.8)
+    palaceLight.intensity=2.8+.6*Math.sin(time*1.8)
     for(let i=0;i<petalCount;i++){
       const s=petalSeed[i]
-      const y=((s.y-elapsed*s.spd)%3.8+3.8)%3.8
-      const swirl=elapsed*.42+s.a
-      petalPos[i*3]=Math.cos(swirl)*s.r
-      petalPos[i*3+1]=y+.14
-      petalPos[i*3+2]=Math.sin(swirl)*s.r
+      const y=((s.y-time*s.spd)%5.6+5.6)%5.6+.25
+      petalPos[i*3]=s.x+Math.sin(time*.9+s.phase)*.36
+      petalPos[i*3+1]=y
+      petalPos[i*3+2]=s.z+Math.cos(time*.7+s.phase)*.22
     }
     petalGeo.attributes.position.needsUpdate=true
   }

@@ -442,29 +442,40 @@ function landscape(group,site,rand){
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.computeVertexNormals()
-  const soil=canvasMap(768,768,(c,w,h)=>{
+  const soil=canvasMap(1024,1024,(c,w,h)=>{
     const im=c.createImageData(w,h)
     for(let i=0;i<im.data.length;i+=4){
-      const k=132+68*rand()+31*rand()
-      im.data.set([k,k,k,255],i)
+      const k=124+74*rand()+34*rand()
+      im.data.set([k,k*.985,k*.97,255],i)
     }
     c.putImageData(im,0,0)
-    // Soft patches of compacted dust under the sharp, sunlit grit.
-    for(let j=0;j<480;j++){
-      const x=rand()*w,y=rand()*h,r=rand()*74+7
+    // Soft patches of compacted lunar mare dust & bright highland ejecta streaks.
+    for(let j=0;j<620;j++){
+      const x=rand()*w,y=rand()*h,r=rand()*84+8
       const gradient=c.createRadialGradient(x,y,0,x,y,r)
-      gradient.addColorStop(0,rand()<.5?'#322f3024':'#e8e3d920')
+      gradient.addColorStop(0,rand()<.52?'#2c2a2e28':'#ebe5db24')
       gradient.addColorStop(1,'#88888800')
       c.fillStyle=gradient;c.fillRect(x-r,y-r,2*r,2*r)
     }
-    for(let i=0;i<14000;i++){
-      const x=rand()*w,y=rand()*h,r=.4+rand()**8*5
-      c.fillStyle='#25252859';c.beginPath();c.ellipse(x+r*.61,y,r*1.24,r*.68,-.3,0,2*pi);c.fill()
-      c.fillStyle='#e3dfda6b';c.beginPath();c.arc(x,y,r*.71,0,2*pi);c.fill()
+    // Crisp micro-impact craters with dark shadowed bowls and sunlit raised rims.
+    for(let j=0;j<190;j++){
+      const x=rand()*w,y=rand()*h,r=3+rand()**2.4*22
+      const rim=c.createRadialGradient(x-r*.22,y-r*.22,r*.35,x,y,r*1.25)
+      rim.addColorStop(0,'rgba(28,28,34,0.34)')
+      rim.addColorStop(.68,'rgba(110,108,105,0.06)')
+      rim.addColorStop(.86,'rgba(242,238,230,0.28)')
+      rim.addColorStop(1,'rgba(140,140,140,0)')
+      c.fillStyle=rim;c.beginPath();c.arc(x,y,r*1.25,0,2*pi);c.fill()
+    }
+    // Sharp sunlit regolith grit & tiny pebble shadows.
+    for(let i=0;i<18000;i++){
+      const x=rand()*w,y=rand()*h,r=.45+rand()**7.5*5.2
+      c.fillStyle='#20212662';c.beginPath();c.ellipse(x+r*.62,y,r*1.28,r*.66,-.3,0,2*pi);c.fill()
+      c.fillStyle='#ece8e178';c.beginPath();c.arc(x,y,r*.72,0,2*pi);c.fill()
     }
   })
-  soil.wrapT=soil.wrapS=T.RepeatWrapping;soil.anisotropy=4
-  const soilMat=new T.MeshStandardMaterial({vertexColors:true,map:soil,bumpMap:soil,bumpScale:.026,roughness:1})
+  soil.wrapT=soil.wrapS=T.RepeatWrapping;soil.anisotropy=8
+  const soilMat=new T.MeshStandardMaterial({vertexColors:true,map:soil,bumpMap:soil,bumpScale:.052,roughness:.96})
   if(site.id==='a17'){
     const patch=new T.Mesh(new T.CircleGeometry(1.2,29),new T.MeshStandardMaterial({map:soil,color:0xb16841}))
     patch.rotation.x=-pi/2;patch.position.set(-5.6,.003,2.7);patch.scale.y=.57
@@ -479,18 +490,20 @@ function landscape(group,site,rand){
     v.setXYZ(i,x*k+.21*y,Math.min(.61,y*k),z*k)
   }
   pebble.computeVertexNormals()
-  const rock=new T.InstancedMesh(pebble,new T.MeshStandardMaterial({map:soil,bumpMap:soil,bumpScale:.067,roughness:1}),2700)
+  const rock=new T.InstancedMesh(pebble,new T.MeshStandardMaterial({map:soil,bumpMap:soil,bumpScale:.085,roughness:.94}),2700)
   const pose=new T.Object3D(),color=new T.Color()
   for(let i=0;i<rock.count;i++){
     const a=rand()*pi*2,d=1+rand()**2*103
-    const x=Math.cos(a)*d,z=Math.sin(a)*d
+    let x=Math.cos(a)*d,z=Math.sin(a)*d
+    // Keep the Guanghan Palace courtyard clear of stray boulders at ce3
+    if(site.id==='ce3'&&Math.hypot(x+4.2,z-22.8)<8.4){x+=18;z-=12}
     const s=.018+rand()**7*(d<11?.14:d<21?.42:1.56)
     pose.position.set(x,height(x,z)-s*.18,z)
     pose.scale.set(s*(1+rand()*.88),s*.77,s)
     pose.rotation.set(rand(),rand()*6,rand()*.7)
     pose.updateMatrix()
     rock.setMatrixAt(i,pose.matrix)
-    rock.setColorAt(i,color.setScalar(.18+rand()*.49))
+    rock.setColorAt(i,color.setScalar(.22+rand()*.48))
   }
   rock.castShadow=rock.receiveShadow=true;group.add(rock)
   return height
@@ -504,7 +517,7 @@ export function lunarSurface(scene,renderer,site,quality){
   if(!site.custom)group.add(hardware(site,rand),tracks(site))
   const palace=site.id==='ce3'?guanghanPalace(height):null
   if(palace)group.add(palace.group)
-  const sun=new T.DirectionalLight(0xfff5e7,3.48)
+  const sun=new T.DirectionalLight(0xfff6ea,3.62)
   sun.position.set(-33,17,13)
   sun.castShadow=true
   const shadow=sun.shadow
@@ -514,7 +527,10 @@ export function lunarSurface(scene,renderer,site,quality){
   shadow.bias=-.00015;shadow.normalBias=.023
   shadow.autoUpdate=false;shadow.needsUpdate=true
   renderer.shadowMap.enabled=true
-  group.add(sun,sun.target,new T.HemisphereLight(0xa5b2d6,0xc4bdb2,.39))
+  // Subtle cool blue Earthshine fill light opposite the Sun for cinematic lunar shadow depth
+  const earthshine=new T.DirectionalLight(0x78b2ff,.44)
+  earthshine.position.set(22,28,-24)
+  group.add(sun,sun.target,earthshine,new T.HemisphereLight(0x9fb4de,0xbeb7ac,.36))
   const sky=new T.Group()
   scene.add(sky)
   const stars=[]
