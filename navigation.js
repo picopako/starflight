@@ -1,4 +1,5 @@
 import {language,t as translate,story} from './locales.js'
+import {remarks,extraSeconds} from './journey.js'
 import * as T from 'three'
 import {V,LY,C,distance} from './universe.js'
 import {canvasMap} from './models.js'
@@ -38,7 +39,7 @@ const route=[
  ['opo0328a','草帽星系','接下来，从侧面接近一个星系。','那条狭长的尘埃带遮住了部分星光，勾勒出草帽的轮廓。'],
  ['horizon','宇宙的尽头','我们能看到的最远处，会是宇宙的边缘吗？','光来得及抵达的范围是观测边界。接下来是三种空间形态的猜想。',false,34]
 ]
-export const itinerary=route.map(([id,,,hint,detail=false,seconds=7],i)=>[id,story(i,hint),detail,seconds])
+export const itinerary=route.map(([id,,,hint,detail=false,seconds=7],i)=>[id,story(i,hint),detail,seconds+(remarks[i]?extraSeconds:0)])
 export const guidebook=route.map(([,title,pre])=>[translate(title),language.startsWith('zh')?translate(pre):translate('下一站 · ')+translate(title)])
 export function speedText(v){
   if(v>LY)return Number((v/LY).toPrecision(3))+' 光年/s'

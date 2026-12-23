@@ -204,6 +204,11 @@ table(`
 展开 / 收回智子|Unfold / fold|Desplegar / plegar|Déployer / replier|Entfalten / falten|展開・収納|펼치기 / 접기
 展开 / 收回|Unfold / fold|Desplegar / plegar|Déployer / replier|Entfalten / falten|展開・収納|펼치기 / 접기
 查看金唱片 · 模拟通信|Record & radio|Disco y radio|Disque et radio|Platte und Funk|レコード・通信|레코드와 교신
+直径|Diameter|Diámetro|Diamètre|Durchmesser|直径|지름
+重力|Gravity|Gravedad|Gravité|Schwerkraft|重力|중력
+自转周期|Rotation|Rotación|Rotation|Rotation|自転周期|자전 주기
+温度|Temperature|Temperatura|Température|Temperatur|温度|온도
+阳光抵达|Sunlight delay|Luz solar|Lumière solaire|Sonnenlicht|太陽光の到達|햇빛 도달
 近看唱片|View record|Ver disco|Voir le disque|Platte ansehen|レコードを見る|레코드 보기
 模拟通信|Radio|Radio|Radio|Funk|通信|교신
 靠近光子环|Photon ring|Anillo de fotones|Anneau de photons|Photonenring|光子リング|광자 고리

@@ -1,3 +1,4 @@
+import './remarks.mjs'
 import assert from 'node:assert/strict'
 import {catalog,byId,V} from '../universe.js'
 import {apparentScale} from '../orbits.js'
