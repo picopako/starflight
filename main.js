@@ -541,13 +541,24 @@ function stepSurfaceTurn(dt){
     turn.delta=wrap(turn.aim()-yaw)
     if(Math.abs(turn.delta)<.01){surfaceTurn=null;return}
   }else if(Math.abs(wrap(yaw-turn.expect))>.004){surfaceTurn=null;return}
-  turn.t=Math.min(turn.duration,turn.t+dt)
-  const k=T.MathUtils.smootherstep(turn.t,0,turn.duration),step=(k-turn.last)*turn.delta
+  turn.t=Math.min(xr.active?.7:turn.duration,turn.t+dt)
+  // Swinging the whole view round a headset wearer is sickening. Blink instead:
+  // dim, face the new way while dark, and open again.
+  const k=xr.active?+(turn.t>=.3):T.MathUtils.smootherstep(turn.t,0,turn.duration),step=(k-turn.last)*turn.delta
   turn.last=k
   if(xr.active)xr.turn+=step
   else camera.rotation.y+=step
   turn.expect=yaw+step
-  if(turn.t>=turn.duration)surfaceTurn=null
+  if(turn.t>=(xr.active?.7:turn.duration))surfaceTurn=null
+}
+const eyelid=new T.Mesh(new T.SphereGeometry(.4,16,12),new T.MeshBasicMaterial({color:0,side:T.BackSide,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false}))
+eyelid.renderOrder=9500;eyelid.frustumCulled=false;eyelid.visible=false
+scene.add(eyelid)
+function blink(){
+  const t=surfaceTurn?.t||0
+  const dark=xr.active&&t?T.MathUtils.smoothstep(t,0,.26)*(1-T.MathUtils.smoothstep(t,.36,.7)):0
+  eyelid.visible=dark>.004
+  if(eyelid.visible){eyelid.material.opacity=dark;eyelid.position.copy(xr.head)}
 }
 function revealPalace(){
   beginSurfaceTurn(()=>azimuth({x:palaceSite.x-surface.eye.x,z:palaceSite.z-surface.eye.z}),2.6)
@@ -861,7 +872,9 @@ const xr=installXR(T,renderer,scene,camera,{
   icon:'M-26 0 A26 26 0 1 0 26 0 A26 26 0 1 0 -26 0 M-24 4 Q-64 48 0 12 Q60 -28 22 -14',
   hint:'抬右手指向飞行 · 左捏选取',actions:[['星图',atlas],['速度',()=>{}],['互动',()=>{}]],
   choosing:()=>choosing,guided:()=>lesson===2||tour>=0&&exhibit?.mode!=='horizon',page:menu,feedback:()=>music?.cue('click'),
-  menuOpen:()=>{
+  menuOpen:byPalm=>{
+    // A raised palm hands control back: leave the tour where it is, bookmarked.
+    if(byPalm&&(tour>=0||flight.route))stop()
     freeHintUntil=0
     page=lesson===2?'graduated':lesson>=0?'practice':'main'
     if(lesson===2)lesson=-1
@@ -1166,9 +1179,11 @@ function frame(ms,frame){
   music?.update(warp,T.MathUtils.smoothstep(byId.hole.r/byId.hole.d,.012,.22))
   gloves.group.visible=!camera.userData.hideBody&&!xr.menu
   camera.userData.cabin=flight.cabin
+  blink()
   if(!surface&&!exhibit){
     world.update(now,xr,gloves.group,dt,thrust,warp,flight.heading,flight.speed,flight.route)
     for(const b of catalog)world.draw(b,now)
+    if(!preview?.site)world.layer(dt)
     if(preview?.site){
       // Let the upper limb of the globe become the local horizon.
       const {p,landing}=flight.route,moon=byId.moon.obj

@@ -384,12 +384,15 @@ def ik(arm, bone, target, pole, length=2, angle=None):
     c.pole_angle = best[1]
     return best
 
-def hand(g, W, d, n, w, color, size=1., curl=(.35, .4, .5, .6), thumb=.6, tris=480, point=False):
-    """Slim sculpted hand: wrist W, finger direction d, palm normal n."""
+def hand(g, W, d, n, w, color, size=1., curl=(.35, .4, .5, .6), thumb=.6, tris=480, point=False, elbow=None, shoulder=None):
+    """Slim sculpted hand: wrist W, finger direction d, palm normal n. With `elbow`, the bare
+    forearm is part of the same skin, so nothing can part at the wrist."""
+    if elbow is not None:
+        d = norm(norm(d) + .35 * norm(np.asarray(W, float) - elbow))  # ease the bend at the wrist
     d = norm(d); n = norm(np.asarray(n, float) - d * (np.asarray(n, float) @ d)); s = np.cross(d, n)
     W = np.asarray(W, float)
     bones = [(W - d * .02 * size, W + d * .03 * size, .0135 * size, .013 * size)]
-    for i, (o, L) in enumerate(((-.0165, .060), (-.0055, .068), (.0055, .063), (.016, .050))):
+    for i, (o, L) in enumerate(((-.0165, .060), (-.0055, .068), (.0055, .063), (.016, .050)) if elbow is None else ((-.0165, .068), (-.0055, .076), (.0055, .071), (.016, .057))):
         p = W + (d * .052 + s * o) * size
         c = curl[i]
         a, r = 0, .0060
@@ -401,9 +404,15 @@ def hand(g, W, d, n, w, color, size=1., curl=(.35, .4, .5, .6), thumb=.6, tris=4
     for k, L in enumerate((.026, .02)):
         q = p + norm(d * .75 - s * (.75 - k * .5) + n * thumb * .5) * L * size
         bones.append((p, q, .0078 * size, .0062 * size)); p = q
+    if elbow is not None:
+        E = np.asarray(elbow, float)
+        k = W + (E - W) * .38
+        fore = [(W + d * .022 * size, W, .0112 * size, .0112 * size), (W, k, .0112 * size, .0142 * size), (k, E, .0142 * size, .0180 * size), (E, E + (np.asarray(shoulder, float) - E) * .4, .0180 * size, .0190 * size)]
+        bones[0] = (W + d * .004 * size, W + d * .032 * size, .0112 * size, .0125 * size)
     def f(P):
-        return join(.0035 * size, *[cap(P, *b) for b in bones])
-    pts = np.array([b[0] for b in bones] + [b[1] for b in bones])
+        palm = join(.0035 * size, *[cap(P, *b) for b in bones])
+        return palm if elbow is None else join(.010 * size, palm, *[cap(P, *b) for b in fore])
+    pts = np.array([b[i] for b in bones + (fore if elbow is not None else []) for i in (0, 1)])
     g.sculpt(f, pts.min(0) - .02 * size, pts.max(0) + .02 * size, .0025 * size, tris, color, w=w, relax=1)
 
 def lock(g, path, width, w=None, n=14, flat=.42, outward=None, color='#ffffff', sides=6, taper=(.55, 1, .75, .06), cell='hair'):

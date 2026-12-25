@@ -3,7 +3,7 @@ export function pointFlight(T){
   const axis=new T.Vector3(),direction=new T.Vector3(),steering=new T.Vector3(),palm=new T.Vector3(),segment=new T.Vector3()
   let since=null,boostSince=null,lastRight=-Infinity,lastLeft=-Infinity
   function reset(){since=boostSince=null;lastRight=lastLeft=-Infinity}
-  function sample(now,frame,ref,sources,eye){
+  function sample(now,frame,ref,sources,eye,pointing=()=>true,changing=()=>false){
     let right=false,left=false,missingRight=false,missingLeft=false
     for(const s of sources){
       if(!s.hand)continue
@@ -22,7 +22,9 @@ export function pointFlight(T){
       const reach=Math.hypot(hand.x-eye.x,hand.z-eye.z),drop=eye.y-hand.y
       const raised=reach>=.11&&drop<=(reach>.24?.60:.48)+(held?.06:0)
       if(boost){left=raised;continue}
-      if(s.handedness!=='right')continue
+      if(s.handedness!=='right'||!pointing(s))continue
+      // A finger that is curling up must brake, not steer into a dive.
+      if(changing(s)){missingRight=true;continue}
       const middle=point('index-finger-phalanx-intermediate'),knuckle=base||middle
       const tip=point('index-finger-tip')||point('index-finger-phalanx-distal')
       if(!tip||!knuckle){missingRight=true;continue}
@@ -47,7 +49,11 @@ export function pointFlight(T){
         if(length<(base?.042:.022))continue
       }
       if(since==null||now-lastRight>180||direction.dot(axis)<-.95)direction.copy(axis)
-      else direction.lerp(axis,1-Math.exp((lastRight-now)/18)).normalize()
+      else{
+        // Steady while aiming, quick to follow a deliberate swing.
+        const swing=T.MathUtils.smoothstep(direction.angleTo(axis),.05,.35)
+        direction.lerp(axis,1-Math.exp((lastRight-now)/T.MathUtils.lerp(70,18,swing))).normalize()
+      }
       right=true
     }
     // Do not thrust on a missing sample. Keep the dwell clock briefly so a

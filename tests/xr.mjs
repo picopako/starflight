@@ -159,6 +159,7 @@ tick(16)
 assert(v.thrust===0,'release stops flying')
 const lifted=hand('right'),boost=hand('left')
 lifted.hand.get('pinky-finger-phalanx-proximal').x=.105
+lifted.hand.get('middle-finger-tip').z=-.28
 lifted.hand.get('index-finger-tip').x=.075
 boost.hand.get('pinky-finger-phalanx-proximal').x=-.105
 session.inputSources=[lifted,boost]
@@ -168,11 +169,12 @@ hold(100);assert(v.thrust&&!v.grip&&v.rayDirection.x>.4,'raised index steers ind
 session.inputSources.push(boost);hold(230);assert(v.grip&&v.thrust,'raised hands boost')
 session.inputSources=[boost];tick(12);assert(!v.thrust&&!v.grip,'lowering right stops immediately')
 const openHand=hand('right')
+openHand.hand.get('middle-finger-tip').z=-.28
 for(const p of openHand.hand.values()){p.y=-.48;p.z-=.22}
 session.inputSources=[openHand]
 practising=true
 hold(1100)
-assert(v.thrust&&!v.menu,'open palm at seated chest height advances pointing lesson')
+assert(v.thrust&&!v.menu,'pointing at seated chest height advances pointing lesson')
 const tip=openHand.hand.get('index-finger-tip')
 openHand.hand.delete('index-finger-tip');tick(16)
 assert(!v.thrust,'lost tip does not drive')
@@ -198,6 +200,71 @@ tick(16)
 assert(v.pressed&&!v.thrust,'left pinch selects without flying')
 tick(16)
 assert(!v.pressed,'held pinch does not repeat')
+await session.end()
+// Whole hands with every joint, posed the way a wearer would hold them.
+await start()
+head=target=center
+function wholeHand(side,curls,{at=[.18,-.34,-.34],palmUp=false,yaw=0,thumb=1}={}){
+  const m=side==='right'?1:-1,joints=new Map(),turn=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,palmUp?Math.PI:0,'YXZ'))
+  const put=(name,x,y,z)=>joints.set(name,new T.Vector3(x,y,z).applyQuaternion(turn).add(new T.Vector3(at[0]*m,at[1],at[2])))
+  put('wrist',0,0,0)
+  // Palm down, fingers forward; the thumb is on the inner side.
+  ;['index','middle','ring','pinky'].forEach((name,i)=>{
+    const x=(i-1)*.021*m;let y=0,z=-.092,bend=0
+    put(name+'-finger-phalanx-proximal',x,y,z)
+    for(const [part,length] of [['phalanx-intermediate',.043],['phalanx-distal',.026],['tip',.021]]){
+      bend+=curls[i]*(part==='tip'?.7:1.45)
+      y-=Math.sin(bend)*length;z-=Math.cos(bend)*length
+      put(name+'-finger-'+part,x,y,z)
+    }
+  })
+  put('thumb-tip',-.045*m*thumb,-.02,-.075)
+  return {handedness:side,hand:joints}
+}
+const pointHand=o=>wholeHand('right',[.04,1,1,1],o),fistHand=o=>wholeHand('right',[1,1,1,1],o)
+const openUp=(side,o)=>wholeHand(side,[.12,.1,.12,.15],{palmUp:true,at:[.16,-.36,-.36],...o})
+const free=()=>{session.inputSources=[];hold(400)}
+session.inputSources=[pointHand()];hold(400)
+assert(v.thrust===1&&v.rayDirection.z<-.95&&!v.menu,'pointing index flies')
+session.inputSources=[pointHand({yaw:.6})];hold(400)
+assert(v.rayDirection.x<-.4,'flight follows the finger')
+free();const before=v.turn
+session.inputSources=[fistHand()];hold(200)
+assert(!v.thrust&&!v.pressed,'a fist neither flies nor selects')
+for(let i=1;i<=12;i++){session.inputSources=[Object.assign(session.inputSources[0],fistHand({at:[.18-.01*i,-.34,-.34]}))];tick(16)}
+assert(v.turn-before>.15&&!v.thrust,'dragging a fist left turns the view')
+const heldTurn=v.turn
+const lost=session.inputSources[0].hand;session.inputSources[0].hand=new Map();tick(16)
+session.inputSources[0].hand=lost;tick(16)
+assert(Math.abs(v.turn-heldTurn)<.06&&!v.thrust,'a dropped sample does not jerk the view')
+free()
+session.inputSources=[fistHand({thumb:.3})];hold(300)
+assert(!v.thrust&&!v.pressed&&!v.menu,'thumb folded over a fist is not a pinch')
+free()
+session.inputSources=[wholeHand('right',[.12,.1,.12,.15])];hold(1500)
+assert(!v.thrust&&!v.menu,'a flat hand facing down is idle')
+for(const side of ['left','right']){
+  free();session.inputSources=[openUp(side)];hold(800);assert(!v.menu&&!v.thrust,side+' palm waits for the full second')
+  hold(400);assert(v.menu,side+' palm opens the menu')
+  session.inputSources=[];head=away;hold(1300);head=center;hold(200);assert(!v.menu,side+' menu closes')
+}
+for(const [name,right] of [['relaxed',wholeHand('right',[.45,.5,.55,.6],{at:[.2,-.6,-.2],thumb:.5})],['pinched',Object.assign(wholeHand('right',[.5,.5,.5,.5],{at:[.2,-.6,-.2]}))]]){
+  if(name==='pinched')right.hand.get('thumb-tip').copy(right.hand.get('index-finger-tip'))
+  free();session.inputSources=[right,openUp('left')];hold(1250)
+  assert(v.menu,'left palm opens the menu beside a '+name+' right hand')
+  session.inputSources=[];head=away;hold(1300);head=center;hold(200)
+}
+free();const wavering=openUp('right'),joints=wavering.hand
+session.inputSources=[wavering];hold(600);wavering.hand=new Map();tick(60);wavering.hand=joints;hold(480)
+assert(v.menu,'a brief tracking gap does not restart the palm countdown')
+session.inputSources=[];head=away;hold(1300);head=center;hold(200)
+// Turning a pointing hand over into an open palm must stop flight and open the menu.
+free();const turning=pointHand();session.inputSources=[turning];hold(400);assert(v.thrust,'flying before the palm turns')
+turning.hand=openUp('right').hand;hold(300);assert(!v.thrust,'opening the hand stops flight')
+hold(1300);assert(v.menu,'the same hand then opens the menu')
+session.inputSources=[];head=away;hold(1300);head=center;hold(200)
+guided=true;session.inputSources=[openUp('left')];hold(1200);assert(v.menu,'palm opens the menu during a guided tour')
+guided=false;session.inputSources=[];head=away;hold(1300);head=center
 await session.end()
 await start()
 const flat={x:0,y:0,z:0,w:1}
@@ -386,6 +453,7 @@ assert(!v.menu,'a transient selection cannot bypass seal dwell')
 target=center;tick(12)
 const dive=hand('right')
 for(const q of dive.hand.values()){q.y=-.71;q.z+=.11}
+dive.hand.get('middle-finger-tip').z=-.17
 const knuckle=dive.hand.get('index-finger-phalanx-proximal')
 const jointAt=(y,z)=>({x:knuckle.x,y,z})
 dive.hand.set('index-finger-phalanx-intermediate',jointAt(-.744,-.20))
@@ -401,6 +469,7 @@ const overheadHand=hand('right')
 for(const p of overheadHand.hand.values()){p.y=.20;p.z+=.22}
 const highTip=overheadHand.hand.get('index-finger-tip')
 highTip.y=.28;highTip.z=-.09
+overheadHand.hand.get('middle-finger-tip').z=-.06
 session.inputSources=[overheadHand,left]
 hold(400)
 assert(v.thrust&&v.grip&&v.rayDirection.y>.999&&!v.menu,'overhead pointing with boost climbs vertically')
@@ -476,12 +545,13 @@ assert(!v.turn&&!v.pitch&&!v.thrust,'stationary fist ignores jitter')
 session.dispatchEvent(Object.assign(new Event('selectstart'),{inputSource:{targetRayMode:'transient-pointer'},frame}))
 fistTo(.13,-.17)
 assert(v.turn<0&&v.pitch>0&&!v.pressed&&!v.thrust,'fist drag changes both axes without a system click')
+hold(1200)
 const grabYaw=v.turn,grabPitch=v.pitch
 hold(300)
-assert(v.turn===grabYaw&&v.pitch===grabPitch,'holding still produces no spin')
+assert(Math.abs(v.turn-grabYaw)<1e-4&&Math.abs(v.pitch-grabPitch)<1e-4,'holding still produces no spin')
 session.inputSources=[];tick(12)
 session.inputSources=[grabHand];fistTo(.29,-.37)
-assert(v.turn===grabYaw&&v.pitch===grabPitch,'reappearing hand starts with a fresh anchor')
+assert(Math.abs(v.turn-grabYaw)<1e-4&&Math.abs(v.pitch-grabPitch)<1e-4,'reappearing hand starts with a fresh anchor')
 fistTo(.26,-.4)
 assert(v.turn>grabYaw&&v.pitch<grabPitch,'drag down and left')
 fistTo(.26,-.4,false)

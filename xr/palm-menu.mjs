@@ -1,6 +1,6 @@
 // WebXR reference-space palm geometry; no eye data and no identity/pose logging.
 export const PALM_HOLD_MS=1000
-const UP=.52, MOVE=.11
+const UP=.46, MOVE=.15, GRACE=200
 const JOINTS=['wrist','middle-finger-phalanx-proximal','index-finger-phalanx-proximal','pinky-finger-phalanx-proximal','middle-finger-tip','index-finger-tip']
 const coords=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)
 export function palmSample(frame,source,ref){
@@ -28,9 +28,11 @@ export function palmSample(frame,source,ref){
   return {normal,normalY,openFingers:extended(mt,m)&&extended(it,i),point:{x:(w.x+m.x)/2,y:(w.y+m.y)/2,z:(w.z+m.z)/2}}
 }
 export function createPalmMenu(){
-  let owner=null,origin=null,since=0,latched=null
+  let owner=null,origin=null,since=0,latched=null,latchSeen=0,seen=0,progress=0
   const reset=()=>{owner=null;origin=null;latched=null;since=0}
-  function sample(now,frame,ref,sources,viewer){
+  function sample(now,frame,ref,sources,viewer,open=()=>true){
+    // A hand that left view and came back may open the menu again.
+    if(latched&&now-latchSeen>400)latched=null
     let hand=null,chosen=null,tracked=false,held=false
     const eye=viewer.position,mat=viewer.matrix
     const fx=-(mat?.[8]??0),fz=-(mat?.[10]??1),flen=Math.hypot(fx,fz)
@@ -45,19 +47,24 @@ export function createPalmMenu(){
       // Accept both a flat palm-up pose and a natural tilted palm facing the viewer's eyes.
       const facingUp=normalY>=UP||(normalY>=.28&&toEye>=.55)
       const inFront=flen<.20||((side*fx+ahead*fz)/flen)>.06
-      const eligible=openFingers&&facingUp&&height>=-.50&&height<=.35&&inFront&&Math.hypot(side,ahead)<1.15
+      const eligible=open(source)&&openFingers&&facingUp&&height>=-.56&&height<=.35&&inFront&&Math.hypot(side,ahead)<1.15
       if(source.handedness===latched&&!eligible)latched=null
       if(!eligible)continue
-      if(source.handedness===latched){held=true;continue}
+      if(source.handedness===latched){held=true;latchSeen=now;continue}
       if(!hand||source===owner){hand=source;chosen=point}
     }
-    if(!hand){owner=null;origin=null;return {tracked,held,progress:0,anchor:null,open:false}}
+    if(!hand){
+      // One lost or wavering sample must not restart the countdown.
+      if(owner&&now>=seen&&now-seen<GRACE)return {tracked,held,progress,anchor:origin,side:owner.handedness,open:false}
+      owner=null;origin=null;return {tracked,held,progress:0,anchor:null,open:false}
+    }
+    seen=now
     if(owner!==hand||!origin||now<since||Math.hypot(chosen.x-origin.x,chosen.y-origin.y,chosen.z-origin.z)>MOVE){
       owner=hand;origin=chosen;since=now
     }
-    const progress=Math.max(0,Math.min(1,(now-since)/PALM_HOLD_MS))
+    progress=Math.max(0,Math.min(1,(now-since)/PALM_HOLD_MS))
     if(progress===1){
-      latched=hand.handedness;owner=null;origin=null
+      latched=hand.handedness;latchSeen=now;owner=null;origin=null
       return {tracked,progress,anchor:chosen,side:latched,open:true}
     }
     return {tracked,progress,anchor:chosen,side:hand.handedness,open:false}

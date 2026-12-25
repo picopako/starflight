@@ -74,16 +74,12 @@ function vapour(){
   return mesh
 }
 
-export function guanghanPalace(floor){
+export function guanghanPalace(floor,warm){
   const root=new T.Group()
   root.name='guanghan'
   root.position.set(palaceSite.x,floor,palaceSite.z)
   root.rotation.y=palaceSite.yaw
   root.scale.setScalar(palaceSite.scale)
-  // Present from the start, so revealing the palace never recompiles the site's shaders.
-  const glow=new T.PointLight(0xffd39a,0,22,1.7)
-  glow.position.set(0,4.6,9.5)
-  root.add(glow)
   const state={group:root,ready:false,shown:false,strikes:0,update,dispose,clock:()=>chopping?chopping.time%chop:0}
   let model,mixer,chopping,disposed=false,time=0,lastPhase=0,wound,heal=0
   let mist,chips=[],petals
@@ -102,10 +98,11 @@ export function guanghanPalace(floor){
       if(!o.isMesh)return
       const name=o.name.replace(/^NoAO_/,'')
       if(name.startsWith('Chip_')||name==='Petal'){templates.push(o);return}
-      const m=o.material
+      // Painted surfaces need no reflections, so the cheaper matt model will do.
+      const m=o.material=matt(o.material)
       if(m.name!=='Glow')storybook(m)
       if(m.name==='Ribbon')Object.assign(m,{transparent:true,opacity:.78,depthWrite:false})
-      if(m.map)m.map.anisotropy=8
+      if(m.map)m.map.anisotropy=4
       // Site shadows are drawn once, so moving figures cast but do not receive them.
       o.castShadow=m.name!=='Ribbon'&&m.name!=='Glow'
       o.receiveShadow=!o.isSkinnedMesh
@@ -129,11 +126,36 @@ export function guanghanPalace(floor){
       model.add(mist)
     }
     scatter(templates)
-    model.add(contact())
+    model.add(contact(),hearth())
     root.add(model)
     state.ready=true
+    warm?.(model)
   },undefined,e=>console.warn('Guanghan Palace unavailable',e))
 
+  // The GLB shares materials between meshes; keep them shared after the swap.
+  const plain=new Map()
+  function matt(from){
+    if(!plain.has(from)){
+      const {name,map,color,emissive,emissiveMap,emissiveIntensity,vertexColors,side,alphaTest,transparent,opacity}=from
+      const m=new T.MeshLambertMaterial({map,color,emissive,emissiveMap,emissiveIntensity,vertexColors,side,alphaTest,transparent,opacity})
+      m.name=name
+      plain.set(from,m);from.dispose()
+    }
+    return plain.get(from)
+  }
+  // Lamplight on the court. A real light would be evaluated by every pixel of the Moon.
+  function hearth(){
+    const size=64,data=new Uint8Array(size*size*4)
+    for(let i=0;i<size*size;i++){
+      const r=Math.hypot(i%size-31.5,(i/size|0)-31.5)/31.5
+      data.set([255,196,122,255*(1-smoothstep(r,0,1))**1.6],i*4)
+    }
+    const map=new T.DataTexture(data,size,size)
+    map.colorSpace=T.SRGBColorSpace;map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
+    const pool=new T.Mesh(new T.PlaneGeometry(17,11).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map,transparent:true,opacity:.44,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
+    pool.position.set(0,.02,8.6)
+    return pool
+  }
   // The palace stands between its court and the low Sun, so the figures need
   // soft contact shade of their own to sit on the ground.
   function contact(){
@@ -155,7 +177,7 @@ export function guanghanPalace(floor){
     for(const t of templates){
       t.removeFromParent()
       const petal=/Petal/.test(t.name),count=petal?28:5
-      const mesh=new T.InstancedMesh(t.geometry,storybook(t.material),count)
+      const mesh=new T.InstancedMesh(t.geometry,storybook(matt(t.material)),count)
       mesh.frustumCulled=false
       mesh.castShadow=false
       model.add(mesh)
@@ -221,7 +243,6 @@ export function guanghanPalace(floor){
     time+=step
     const first=!state.shown
     state.shown=true
-    glow.intensity=19+1.6*Math.sin(time*1.7)+.8*Math.sin(time*4.3)
     if(!model)return false
     const appeared=!model.visible||first
     model.visible=true
@@ -255,7 +276,6 @@ export function guanghanPalace(floor){
     disposed=true
     if(mixer){mixer.stopAllAction();mixer.uncacheRoot(model)}
     if(model){release(model);model.removeFromParent()}
-    glow.dispose()
   }
   return state
 }
