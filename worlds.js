@@ -7,6 +7,7 @@ import {clock,landmarks,planets,apparentScale,stationFrame,galaxyFrames} from '.
 import * as T from 'three'
 import {V,LY,orbitScale,byId,catalog} from './universe.js'
 import {reflect} from './environment.js'
+import {solid} from './flight.js'
 import {canvasMap,station,suit,voyager,cabinSuit,cabin,observer} from './models.js'
 
 let anisotropy=4
@@ -1354,6 +1355,47 @@ export function createWorld(scene,camera,quality,root=scene){
     g.userData.quiet=quiet
     g.userData.tick?.(t)
   }
+  // In transit the destination is drawn along the arrival sightline, while other
+  // worlds stay at their true bearings. The discs can then overlap at almost the
+  // same depth and slice into each other. Keep whichever was in front in front,
+  // as one whole globe, until they separate. If the destination has meanwhile
+  // become the nearer one, slide the other world clear so it can set behind it.
+  const passing=new Map(),swing=V(),sweep=new T.Quaternion()
+  let goal=null
+  const reach=o=>Math.asin(Math.min(1,o.angularRadius*(o.id==='saturn'?2.4:1.04)))
+  function layer(dt){
+    if(route)goal=route.target
+    const g=goal?.obj,depth=g?.userData.kmPerUnit
+    if(!depth||!g.visible||!solid(goal)){passing.clear();return}
+    const far=g.position.length(),mine=reach(goal),actual=depth.value*far
+    let km=actual
+    for(const o of catalog){
+      if(o===goal||!o.obj?.visible||!solid(o)||!o.obj.userData.kmPerUnit){passing.delete(o);continue}
+      const pos=o.obj.position,size=reach(o),gap=g.position.angleTo(pos)-size-mine
+      const dist=o.obj.userData.kmPerUnit.value*pos.length()
+      let s=passing.get(o)
+      if(!s){
+        if(gap>0||!route)continue
+        passing.set(o,s={ahead:actual<dist,shift:0})
+      }
+      const wrong=!!route&&!s.ahead&&actual<dist
+      s.shift=wrong&&gap<=0?T.MathUtils.damp(s.shift,.03-gap,3.2,dt):T.MathUtils.damp(s.shift,0,1.6,dt)
+      if(s.shift>1e-4){
+        swing.crossVectors(g.position,pos)
+        if(swing.lengthSq()<1e-6)swing.set(0,1,0)
+        pos.applyQuaternion(sweep.setFromAxisAngle(swing.normalize(),s.shift))
+      }
+      if(gap+s.shift>0){
+        s.ahead=actual<dist
+        if(s.shift<1e-4&&gap>0)passing.delete(o)
+      }else if(route){
+        const edge=Math.sin(size),own=Math.sin(mine)
+        km=s.ahead?Math.min(km,dist*Math.max(.01,1-edge)/(1+own)):Math.max(km,dist*(1+edge)/Math.max(.01,1-own))
+      }
+    }
+    if(!route&&!passing.size)goal=null
+    depth.value=km/far
+  }
   let phase=0
   let tracking
   function prepare(b,detail,path){
@@ -1389,7 +1431,7 @@ export function createWorld(scene,camera,quality,root=scene){
     if(body.visible)body.userData.pose(xr.active?xr.head:camera.position,
       xr.active?xr.look:camera.getWorldDirection(desktopForward),xr.active?gloves:null,thrust,xr.active?xr.suitRotation:null,dt,heading)
   }
-  return {draw,prepare,pose,update(t,xr,gloves,dt,thrust,warp,heading,speed=0,path=null){
+  return {draw,layer,prepare,pose,update(t,xr,gloves,dt,thrust,warp,heading,speed=0,path=null){
     route=path
     quiet=xr.active&&xr.source==='controller'
     const forward=path?relative.set(0,0,-1).applyQuaternion(xr.active?xr.suitRotation:camera.quaternion):heading

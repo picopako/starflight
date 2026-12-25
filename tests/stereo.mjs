@@ -52,9 +52,9 @@ async function checkStereo(){
       return session
     }}})
   },!!process.env.BENCH)
-  if(process.env.PINS)await page.route('**/main.js*',async r=>{
+  if(process.env.PINS||process.env.HANDS||process.env.PALACE)await page.route('**/main.js*',async r=>{
     const source=await (await r.fetch()).text()
-    await r.fulfill({contentType:'text/javascript',body:source+'\nwindow.run={T,xr,scene,flight,get aimed(){return aimedSite},enter(id){lesson=-1;goto(byId[id]);flight.route.duration=.1}}'})
+    await r.fulfill({contentType:'text/javascript',body:source+'\nwindow.run={startAt,eyelid,camera,get surface(){return surface},get tour(){return tour},T,xr,scene,flight,get aimed(){return aimedSite},enter(id){lesson=-1;goto(byId[id]);flight.route.duration=.1}}'})
   })
   await page.goto(process.env.URL||'http://localhost:5286/')
   async function choose(guided,hands=false){
@@ -178,6 +178,27 @@ async function checkStereo(){
     console.log('Upper and lower gaze, free flight, stray pinch/select and explicit resume passed')
     return
   }
+  if(process.env.PALACE){
+    // In the headset the tour faces the palace with a blink, never a swing.
+    await choose(false,true)
+    await page.evaluate(()=>{
+      window.run.startAt(4);window.yaws=[]
+      const step=()=>{const {surface,eyelid,xr,camera}=window.run
+        if(surface&&!surface.descent)window.yaws.push([camera.rotation.y+xr.turn,eyelid.visible?eyelid.material.opacity:0,surface.rise])
+        requestAnimationFrame(step)}
+      step()
+    })
+    await page.waitForFunction(()=>window.yaws.some(y=>y[2]!=null)&&window.yaws.at(-1)[1]===0&&window.yaws.filter(y=>y[2]!=null).length>120,null,{timeout:60000})
+    const yaws=await page.evaluate(()=>window.yaws)
+    const jumps=yaws.map((y,i)=>i?[Math.abs(Math.atan2(Math.sin(y[0]-yaws[i-1][0]),Math.cos(y[0]-yaws[i-1][0]))),y[1]]:[0,1]).filter(j=>j[0]>.002)
+    assert.equal(jumps.length,2,'one turn to the palace and one back')
+    assert(jumps.every(j=>j[0]>1.8&&j[1]>.98),'the view only turns while dark')
+    assert.equal(yaws.at(-1)[1],0)
+    await page.evaluate(()=>window.session.end())
+    assert.deepEqual(errors,[])
+    console.log('Palace blink in the headset passed')
+    return
+  }
   if(process.env.HANDS){
     await choose(false,true)
     await page.screenshot({path:'/tmp/xr-pointing.jpg'})
@@ -186,7 +207,7 @@ async function checkStereo(){
       const hand=new Map(Object.entries({
         wrist:joint(.16,-.23),'middle-finger-phalanx-proximal':joint(.16,-.31),
         'index-finger-phalanx-proximal':joint(.19,-.31),'index-finger-tip':joint(.19,-.39),
-        'pinky-finger-phalanx-proximal':joint(.13,-.31),'middle-finger-tip':joint(.16,-.39),
+        'pinky-finger-phalanx-proximal':joint(.13,-.31),'middle-finger-tip':joint(.16,-.28),
         'thumb-tip':joint(.24,-.31)
       }))
       window.session.inputSources=[{handedness:'right',hand}]
@@ -208,11 +229,27 @@ async function checkStereo(){
       window.session.inputSources.splice(1)
       for(const p of hand.values())p.y=-.29
       hand.delete('index-finger-phalanx-intermediate')
-      hand.get('index-finger-tip').z=-.56
+      hand.get('index-finger-tip').z=hand.get('middle-finger-tip').z=-.56
     })
     await page.waitForFunction(()=>window.titles.includes('教学完成'))
     await page.waitForTimeout(1250)
     await page.screenshot({path:'/tmp/xr-palm.jpg'})
+    // A raised palm, left or right, leaves the guided tour for free flight and opens the panel.
+    for(const side of ['left','right']){
+      await page.evaluate(()=>{window.session.inputSources=[];window.run.xr.menu=false;window.run.startAt(2)})
+      await page.waitForFunction(()=>window.run.tour===2)
+      await page.waitForTimeout(700)
+      await page.evaluate(side=>{
+        const m=side==='right'?1:-1,joint=(x,z)=>({x:x*m,y:-.29,z})
+        window.session.inputSources=[{handedness:side,hand:new Map(Object.entries({
+          wrist:joint(.16,-.40),'middle-finger-phalanx-proximal':joint(.16,-.48),
+          'index-finger-phalanx-proximal':joint(.19,-.48),'index-finger-tip':joint(.19,-.56),
+          'pinky-finger-phalanx-proximal':joint(.13,-.48),'middle-finger-tip':joint(.16,-.56),
+          'thumb-tip':joint(.24,-.48)}))}]
+      },side)
+      await page.waitForFunction(()=>window.run.tour===-1&&window.run.xr.menu,null,{timeout:8000})
+      assert(await page.evaluate(()=>!window.run.flight.route&&document.querySelector('#journey').hidden),side+' palm leaves the tour')
+    }
     await page.evaluate(()=>window.session.end())
     assert.deepEqual(errors,[])
     console.log('Gaze choice, pointing, vertical descent, two hands and palm menu passed')

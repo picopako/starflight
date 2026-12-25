@@ -1,7 +1,9 @@
 import {language,t as translate} from './locales.js'
 import * as T from 'three'
+import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {V} from './universe.js'
 import {canvasMap,parts} from './models.js'
+import './shadows.js'
 import {guanghanPalace,palaceSite,palaceBlock} from './guanghan.js'
 
 // Signed, east-positive selenographic degrees. The local scene depicts the
@@ -484,16 +486,23 @@ function landscape(group,site,rand){
   }
   const ground=new T.Mesh(g,soilMat)
   ground.receiveShadow=true;group.add(ground)
-  const pebble=new T.IcosahedronGeometry(1,2),v=pebble.attributes.position
-  for(let i=0;i<v.count;i++){
-    const x=v.getX(i),y=v.getY(i),z=v.getZ(i)
-    const k=.86+.15*Math.sin(5*x+3*z)*Math.cos(7*y)+.084*Math.cos(11*z-3*y)
-    v.setXYZ(i,x*k+.21*y,Math.min(.61,y*k),z*k)
+  // Most stones cover a few pixels. Give each only the facets its size can show.
+  const stone=detail=>{
+    let pebble=new T.IcosahedronGeometry(1,detail)
+    // Shared corners shade the simpler stones smoothly and are cheaper to draw.
+    if(detail<2){pebble.deleteAttribute('normal');pebble=mergeVertices(pebble)}
+    const v=pebble.attributes.position
+    for(let i=0;i<v.count;i++){
+      const x=v.getX(i),y=v.getY(i),z=v.getZ(i)
+      const k=.86+.15*Math.sin(5*x+3*z)*Math.cos(7*y)+.084*Math.cos(11*z-3*y)
+      v.setXYZ(i,x*k+.21*y,Math.min(.61,y*k),z*k)
+    }
+    pebble.computeVertexNormals()
+    return pebble
   }
-  pebble.computeVertexNormals()
-  const rock=new T.InstancedMesh(pebble,new T.MeshStandardMaterial({map:soil,bumpMap:soil,bumpScale:.085,roughness:.94}),2700)
-  const pose=new T.Object3D(),color=new T.Color()
-  for(let i=0;i<rock.count;i++){
+  const piles=[[],[],[]]
+  const pose=new T.Object3D()
+  for(let i=0;i<2700;i++){
     const a=rand()*pi*2,d=1+rand()**2*103
     let x=Math.cos(a)*d,z=Math.sin(a)*d
     const s=.018+rand()**7*(d<11?.14:d<21?.42:1.56)
@@ -503,10 +512,16 @@ function landscape(group,site,rand){
     pose.scale.set(s*(1+rand()*.88),s*.77,s).multiplyScalar(swept)
     pose.rotation.set(rand(),rand()*6,rand()*.7)
     pose.updateMatrix()
-    rock.setMatrixAt(i,pose.matrix)
-    rock.setColorAt(i,color.setScalar(.22+rand()*.48))
+    piles[s*swept>.16?2:s*swept>.035?1:0].push([pose.matrix.clone(),.22+rand()*.48])
   }
-  rock.castShadow=rock.receiveShadow=true;group.add(rock)
+  const color=new T.Color(),granite=new T.MeshStandardMaterial({map:soil,bumpMap:soil,bumpScale:.085,roughness:.94})
+  piles.forEach((pile,detail)=>{
+    if(!pile.length)return
+    const rock=new T.InstancedMesh(stone(detail),granite,pile.length)
+    pile.forEach(([matrix,tone],i)=>{rock.setMatrixAt(i,matrix);rock.setColorAt(i,color.setScalar(tone))})
+    // Gravel this fine throws no shadow the map could resolve.
+    rock.castShadow=detail>0;rock.receiveShadow=true;group.add(rock)
+  })
   return height
 }
 export function lunarSurface(scene,renderer,site,quality){
@@ -516,7 +531,10 @@ export function lunarSurface(scene,renderer,site,quality){
   scene.add(group)
   const height=landscape(group,site,rand)
   if(!site.custom)group.add(hardware(site,rand),tracks(site))
-  const palace=site.id==='ce3'?guanghanPalace(height(palaceSite.x,palaceSite.z)):null
+  const palace=site.id==='ce3'?guanghanPalace(height(palaceSite.x,palaceSite.z),model=>{
+    // Build shaders and upload the atlas during the approach, not on touchdown.
+    renderer.compileAsync?.(model,new T.PerspectiveCamera(),group).catch(()=>{})
+  }):null
   if(palace)group.add(palace.group)
   const sun=new T.DirectionalLight(0xfff6ea,3.62)
   sun.position.set(-33,17,13)

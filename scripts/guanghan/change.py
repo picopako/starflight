@@ -242,12 +242,15 @@ def build(mats, root):
     g.strip(P, .042, (0, 0, 1), 'border', 2, '#ffffff', w=sw)
 
     for s in 'RL':
-        sleeve(g, s, .054, .066, .50, .92, 'robe', AQUA, 'border', n=20, start=.26)
-        sleeve(g, s, .038, .046, .25, .965, None, '#fffdf4', rows=4, n=14, start=.7)
+        sleeve(g, s, .054, .066, .50, .92, 'robe', AQUA, 'border', n=26, rows=13, start=.26)
+        sleeve(g, s, .038, .046, .25, .965, None, '#fffdf4', rows=5, n=22, start=.62)
+    for s, d, n, curl, thumb in (('R', (-.86, -.42, .02), (.1, -.2, -1), (.10, .22, .30, .36), .3), ('L', (-.96, -.14, -.10), (.1, .5, -.86), (.22, .28, .34, .40), .4)):
         S, E, W = ARMS[s]
-        g.tube(curve([(E + W) / 2, (E + W * 3) / 4, W], 9), interp(np.arange(9), [0, 5, 8], [.024, .019, .0145]), 8, color=SKIN, w=lambda V: bone_weights({f'armU.{s}': (S, E, 1), f'armF.{s}': (E, W, 1)})(V))
-    hand(g, ARMS['R'][2], (-.86, -.42, .02), (.1, -.2, -1), 'hand.R', SKIN, 1.2, (.10, .22, .30, .36), .3)
-    hand(g, ARMS['L'][2], (-.96, -.14, -.10), (.1, .5, -.86), 'hand.L', SKIN, 1.2, (.22, .28, .34, .40), .4)
+        along, bend = norm(norm(d) + norm(W - E)), bone_weights({f'armU.{s}': (S, E, 1), f'armF.{s}': (E, W, 1)})
+        def skin(V, W=W, along=along, bend=bend, s=s):
+            k = smooth((V - W) @ along, -.030, .024)
+            return [{**{b: v * (1 - q) for b, v in o.items()}, f'hand.{s}': q} for o, q in zip(bend(V), k)]
+        hand(g, W, d, n, skin, SKIN, 1.12, curl, thumb, 1200, elbow=E, shoulder=S)
     for sx in (-1, 1):
         # cloud-toed shoes under the hem
         g.tube([(sx * .06, -.18, .022), (sx * .065, -.27, .022), (sx * .066, -.315, .026), (sx * .066, -.328, .044)], [.024, .026, .019, .005], 8, cell='band', color='#ffffff', w='root', cap=(True, True))

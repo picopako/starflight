@@ -6,7 +6,7 @@ DECK = 1.5
 
 def lotus_post(g, x, y, z, h=.62):
     g.box((x, y, z + h * .39), (.13, .13, h * .78), cell='stone', faces='xXyY', color=STONE)
-    g.lathe([(.085, h * .78), (.05, h * .85), (.085, h * .95), (.004, h * 1.1)], 5, (x, y, z), color='#fbf8ee')
+    g.lathe([(.085, h * .78), (.05, h * .84), (.083, h * .92), (.078, h * .99), (.004, h * 1.12)], 7, (x, y, z), color='#fbf8ee')
 
 def rail(g, a, b, z, posts, first=True, last=True):
     a, b = A(*a), A(*b)
@@ -171,7 +171,7 @@ def flying_roof(g, top, eave, z1, z0, lift, flare, rib=.33, power=1.75, beasts=2
         grid = np.array([surf(side, U * (la + (lb - la) * s), np.full(nu + 1, s)) for s in S])
         g.loft(grid, False, color='#35685d', cell='tile', reps=(1, 1))
         # Red soffit with rafters below the tiles
-        low = grid[1:].copy(); low[..., 2] -= .09
+        low = grid.copy(); low[..., 2] -= .09
         g.loft(low, False, color='#7a3329')
         n = int(2 * lb / rib)
         xs = (np.arange(n) - (n - 1) / 2) * (2 * lb / n)

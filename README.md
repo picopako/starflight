@@ -44,7 +44,7 @@ npm start -- --port 5286
 在[模式选择页](docs/xr-welcome.jpg)，用圆点对准选项，停留一秒或捏合确认。平视时圆点居中，轻抬头或低头时向上或向下移动。在水平线附近，抬头 5° 就能选中上方 10° 的按钮。向下偏移最多到字幕中心，向上偏移的幅度相同。使用手柄时，指向选项并按扳机。
 
 - 「自动漫游」直接从天宫出发。如果进入全空间前已经开始了漫游，会接着当前航程继续。
-- 「自由活动」提供[三步练习](docs/xr-lesson.jpg)。空手时右手掌心朝下向前伸，用食指指向飞行方向，字幕下方的短条显示练习进度，同时抬左手加速。悬停后在胸前翻掌一秒打开[控制面](docs/xr-palm.jpg)。使用手柄时按住扳机推进，同时握住侧键加速，再松开扳机按 A 或 X。打开控制面后可以重新练习或跳过教学。
+- 「自由活动」提供[三步练习](docs/xr-lesson.jpg)。空手时右手向前伸，食指伸直、其余手指收拢，指向飞行方向，字幕下方的短条显示练习进度，同时抬左手加速。悬停后在胸前翻掌一秒打开[控制面](docs/xr-palm.jpg)。使用手柄时按住扳机推进，同时握住侧键加速，再松开扳机按 A 或 X。打开控制面后可以重新练习或跳过教学。
 
 ## 控制面与星图
 
@@ -65,7 +65,7 @@ npm start -- --port 5286
 
 全空间按 A / X 或翻掌，选「自动漫游」打开[行程目录](docs/xr-legs.jpg)。从天宫出发或任选一站，平视下方约 21° 会显示[导览字幕](docs/xr-narration.jpg)。途中预告目的地，抵达后提示可以观察的细节。电脑和手机在星图中点「星际漫游 · 行程目录」，漫游时也可以直接点「选站」。
 
-暂停后继续会从原地接着飞。推动左摇杆、按扳机、按方向键或按住触屏推进可立即接管。空手时，抬手和捏合不会中断漫游。翻掌打开控制面，选择右上方的[自由飞行](docs/xr-upper.jpg)，再看向左下方的[自由飞行](docs/xr-lower.jpg)确认。主动退出后，进度保留，捏合和点击摇杆都不会重启漫游。想回去时打开控制面选择「继续漫游」，也可在电脑上按 R。漫游途中用手柄推进临时接管时，松开推进键后可在 6 秒提示期内按下摇杆续游。进度只保存在当前浏览器。旧版路线的站序不同，不沿用旧编号。
+暂停后继续会从原地接着飞。推动左摇杆、按扳机、按方向键或按住触屏推进可立即接管。空手时，抬手和捏合不会中断漫游。左手或右手在胸前摊开、掌心朝上保持一秒，漫游随即停下并转为自由漫游，同时打开控制面，进度会保留。也可以在控制面里选择右上方的[自由飞行](docs/xr-upper.jpg)，再看向左下方的[自由飞行](docs/xr-lower.jpg)确认。主动退出后，进度保留，捏合和点击摇杆都不会重启漫游。想回去时打开控制面选择「继续漫游」，也可在电脑上按 R。漫游途中用手柄推进临时接管时，松开推进键后可在 6 秒提示期内按下摇杆续游。进度只保存在当前浏览器。旧版路线的站序不同，不沿用旧编号。
 
 - 第 6 站从[玉兔号旁回望地球](docs/earthrise-yutu.jpg)。地球从山后升起是艺术演示。第 7 至 19 站游览[太阳](docs/sun.jpg)、八大行星、小行星带、土星环与冥王星。
 - 第 20 至 22 站跟飞旅行者 1 号，近看[金唱片和同一视距的字幕](docs/record-stereo.jpg)和[《暗淡蓝点》](docs/pale.jpg)。定位环逐渐消失，留下 [NASA/JPL-Caltech 的影像](https://science.nasa.gov/resource/voyager-pale-blue-dot-download/)。
@@ -93,7 +93,7 @@ npm start -- --port 5286
 - [静海 · 阿波罗 11 号](docs/a11.jpg)可沿着靴印走到旗帜旁，回看登月舱和舷梯。另有阿波罗 12、14、15、16、17 号，后三处配有载人月球车。
 - [雨海 · 玉兔号](docs/ce3.jpg)可沿车辙回到嫦娥三号的坡道。在[冯·卡门撞击坑 · 玉兔二号](docs/ce4.jpg)可看到月背的山壁。这里看不见地球。
 
-玉兔号着陆点的身后立着传说中的[广寒宫](docs/guanghan.jpg)。落地时面向真实的嫦娥三号与玉兔号，转身可见[嫦娥与捣药的玉兔](docs/guanghan-figures.jpg)、[伐桂的吴刚](docs/guanghan-chop.jpg)和讲述玉兔之名的石碑。自动漫游讲到玉兔时会缓缓转向宫殿，随后转回，迎接月面地出；途中拖动视角或移动即可接管。宫殿、人物与桂树是 Blender 三维模型，骨骼动画内嵌在 `public/models/guanghan.glb`。模型由 `scripts/guanghan` 生成：先用 `node scripts/guanghan/atlas.mjs atlas.png` 绘制贴图，再运行 `python scripts/guanghan/build.py -- atlas.png public/models/guanghan.glb`（Python 环境需安装 `bpy` 5.3.1 与 scikit-image）。
+玉兔号着陆点的身后立着传说中的[广寒宫](docs/guanghan.jpg)。落地时面向真实的嫦娥三号与玉兔号，转身可见[嫦娥与捣药的玉兔](docs/guanghan-figures.jpg)、[伐桂的吴刚](docs/guanghan-chop.jpg)和讲述玉兔之名的石碑。自动漫游讲到玉兔时会缓缓转向宫殿（头显内以短暂淡黑切换朝向，避免眩晕），随后转回，迎接月面地出；途中拖动视角或移动即可接管。宫殿、人物与桂树是 Blender 三维模型，骨骼动画内嵌在 `public/models/guanghan.glb`。模型由 `scripts/guanghan` 生成：先用 `node scripts/guanghan/atlas.mjs atlas.png` 绘制贴图，再运行 `python scripts/guanghan/build.py -- atlas.png public/models/guanghan.glb`（Python 环境需安装 `bpy` 5.3.1 与 scikit-image）。
 
 月图标记采用公开的着陆器经纬度。各处以执行任务时的场景为蓝本，阿波罗登月舱包含尚未起飞的上升级。场景可在中心周围约 108 米内探索，地貌、设备距离和光照是艺术重建。资料见 [NASA 着陆坐标](https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html)、[LROC 雨海影像](https://www.lroc.im-ldi.com/images/637)和[国家航天局月背着陆点定位](https://www.cnsa.gov.cn/n6758823/n6758838/c6807583/content.html)。
 
