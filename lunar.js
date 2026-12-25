@@ -2,6 +2,7 @@ import {language,t as translate} from './locales.js'
 import * as T from 'three'
 import {V} from './universe.js'
 import {canvasMap,parts} from './models.js'
+import {guanghanPalace,palaceSite,palaceBlock} from './guanghan.js'
 
 // Signed, east-positive selenographic degrees. The local scene depicts the
 // working mission, before crew ascent, rather than the remains as seen today.
@@ -427,7 +428,8 @@ function landscape(group,site,rand){
     }
     const a=Math.atan2(x,z),o=site.seed
     const peaks=1.7+.58*Math.sin(7*a+o)+.32*Math.cos(a*21)+.13*Math.cos(a*49+o)+.06*Math.cos(133*a)
-    return h*(site.custom?smooth(d,2,6):smooth(d,14,32))+site.relief*peaks*3.7*smooth(d,75+17*Math.sin(8*a),212+16*Math.sin(19*a))
+    const court=site.id==='ce3'?smooth(Math.hypot(x-palaceSite.x,z-palaceSite.z),palaceSite.clear,palaceSite.clear+8):1
+    return court*h*(site.custom?smooth(d,2,6):smooth(d,14,32))+site.relief*peaks*3.7*smooth(d,75+17*Math.sin(8*a),212+16*Math.sin(19*a))
   }
   const g=new T.PlaneGeometry(520,520,244,244).rotateX(-pi/2)
   const pos=g.attributes.position,colors=[]
@@ -495,8 +497,10 @@ function landscape(group,site,rand){
     const a=rand()*pi*2,d=1+rand()**2*103
     let x=Math.cos(a)*d,z=Math.sin(a)*d
     const s=.018+rand()**7*(d<11?.14:d<21?.42:1.56)
+    // The palace court is swept clear of all but pebbles.
+    const swept=site.id==='ce3'&&Math.hypot(x-palaceSite.x,z-palaceSite.z)<palaceSite.clear?Math.min(1,.05/s):1
     pose.position.set(x,height(x,z)-s*.18,z)
-    pose.scale.set(s*(1+rand()*.88),s*.77,s)
+    pose.scale.set(s*(1+rand()*.88),s*.77,s).multiplyScalar(swept)
     pose.rotation.set(rand(),rand()*6,rand()*.7)
     pose.updateMatrix()
     rock.setMatrixAt(i,pose.matrix)
@@ -512,12 +516,16 @@ export function lunarSurface(scene,renderer,site,quality){
   scene.add(group)
   const height=landscape(group,site,rand)
   if(!site.custom)group.add(hardware(site,rand),tracks(site))
+  const palace=site.id==='ce3'?guanghanPalace(height(palaceSite.x,palaceSite.z)):null
+  if(palace)group.add(palace.group)
   const sun=new T.DirectionalLight(0xfff6ea,3.62)
   sun.position.set(-33,17,13)
   sun.castShadow=true
   const shadow=sun.shadow
   shadow.mapSize.setScalar(quality.shadow)
   Object.assign(shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:.2,far:89})
+  // Reach far enough to seat the palace on the regolith behind the lander.
+  if(palace)Object.assign(shadow.camera,{right:32,top:29,far:98})
   shadow.camera.updateProjectionMatrix()
   shadow.bias=-.00015;shadow.normalBias=.023
   shadow.autoUpdate=false;shadow.needsUpdate=true
@@ -592,9 +600,9 @@ export function lunarSurface(scene,renderer,site,quality){
     if(active)dustGeo.attributes.position.needsUpdate=true
   }
   const eye=V(),previous=V(),start=site.custom?0:site.china?10.9:site.rover?17:14
-  const state={site,group,sky,location:site,altitude:0,speed:0,descent:0,stepped:false,eye,reset,update,dispose}
+  const state={site,group,sky,palace,location:site,altitude:0,speed:0,descent:0,stepped:false,eye,reset,update,dispose}
   // Lunar 1/6G astronaut hop ("bunny hop") state
-  let hopH=0,hopV=0,landDip=0,stepPhase=0,wasAirborne=false
+  let hopH=0,hopV=0,landDip=0,stepPhase=0,wasAirborne=false,flew=false
   // A deliberately time-compressed, imaginary earthrise above the rover.
   state.earthrise=t=>{
     if(!earth)return
@@ -605,7 +613,7 @@ export function lunarSurface(scene,renderer,site,quality){
   function reset(){
     if(earth){earth.scale.setScalar(1);earth.position.set(.35*Math.cos(elevation),Math.sin(elevation),-.94*Math.cos(elevation)).setLength(1580)}
     state.rise=null;state.descent=4;state.stepped=false
-    hopH=hopV=landDip=stepPhase=0;wasAirborne=false
+    hopH=hopV=landDip=stepPhase=0;wasAirborne=flew=false
     dustLife.fill(0)
     eye.set(site.custom?0:site.china?1.8:site.rover?2.93:1.74,8,start+14)
     update(0,V(),1)
@@ -640,9 +648,14 @@ export function lunarSurface(scene,renderer,site,quality){
         const jetpack=motion.y>.22||(eye.y-hopH-landDip)>baseFloor+.95
         if(jetpack){
           // Free jetpack flight above the lunar surface (E / pointing up)
-          hopH=T.MathUtils.damp(hopH,0,10,dt);hopV=0;landDip=T.MathUtils.damp(landDip,0,10,dt);wasAirborne=false
+          hopH=T.MathUtils.damp(hopH,0,10,dt);hopV=0;landDip=T.MathUtils.damp(landDip,0,10,dt);wasAirborne=false;flew=true
           eye.addScaledVector(motion,moveScale)
         }else{
+          if(flew){
+            // Releasing the jetpack near the ground falls gently instead of snapping down.
+            flew=false;wasAirborne=true;hopV=0
+            hopH=Math.max(0,eye.y-baseFloor-landDip)
+          }
           // Authentic 1/6G Lunar Hop gait (g = 1.62 m/s²): slow-motion floaty arc & gentle descent.
           // In XR, keep vertical arc comfortable (~0.42 m) and disable lateral sway.
           eye.x+=motion.x*moveScale
@@ -680,9 +693,12 @@ export function lunarSurface(scene,renderer,site,quality){
         const a=Math.atan2(eye.z,eye.x)
         eye.x=Math.cos(a)*hull;eye.z=Math.sin(a)*hull
       }
+      if(palace?.shown&&motion.lengthSq())palaceBlock(eye,height(eye.x,eye.z))
       eye.y=clamp(eye.y,height(eye.x,eye.z)+1.52,52)
     }
     if(dt>0)stepDust(dt)
+    // The descent passes close by, so the palace waits for touchdown.
+    if(palace?.update(state.descent?0:dt))shadow.needsUpdate=true
     // Local -Z is selenographic north and +X is east.
     const lat=site.lat*pi/180,arc=Math.hypot(eye.x,eye.z-start)/1737000
     const heading=Math.atan2(eye.x,start-eye.z)
@@ -698,6 +714,7 @@ export function lunarSurface(scene,renderer,site,quality){
     shadow.updateMatrices(sun)
   }
   function dispose(){
+    palace?.dispose()
     const materials=new Set()
     for(const root of [group,sky]){
       root.removeFromParent()

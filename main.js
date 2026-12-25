@@ -2,6 +2,7 @@ import {language,languages,profiles,t as translate,story,translateTree} from './
 import {encounter,visions,preloadDot} from './encounters.js'
 import {soundtrack} from './music.js'
 import {sites,lunarSurface,lunarPoint,signpost} from './lunar.js'
+import {palaceSite} from './guanghan.js'
 import {clock,multiplier,stops} from './orbits.js'
 import * as T from 'three'
 import {catalog,byId,V,AU,LY,C,categories,distance} from './universe.js'
@@ -83,6 +84,7 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
   if(!drag)return
+  surfaceTurn=null
   camera.rotation.y-=(e.clientX-drag[0])*.004
   camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-(e.clientY-drag[1])*.004,-1.57079,1.57079)
   drag=[e.clientX,e.clientY]
@@ -509,7 +511,7 @@ function quickAction(){
 }
 refreshTour()
 function endTour(showFreeGuide=false){
-  shortcutUntil=0
+  shortcutUntil=0;surfaceTurn=null
   if(tour>=0){
     hasBookmark=true
     if(surface){surface.guided=0;surface.rise=null}
@@ -523,8 +525,37 @@ function pauseTour(){
   paused=!paused
   $('pause').textContent=translate(paused?'继续':'暂停')
 }
+// A slow turn of the visitor's rig on the lunar surface. It is added to whatever
+// they have already turned, and any look or turn input of their own cancels it.
+let surfaceTurn=null
+const rigYaw=()=>camera.rotation.y+(xr.active?xr.turn:0)
+function beginSurfaceTurn(aim,duration){
+  surfaceTurn={aim,duration,t:0,last:0,delta:null,expect:null}
+}
+function stepSurfaceTurn(dt){
+  const turn=surfaceTurn,yaw=rigYaw()
+  if(!turn)return
+  // Wait for the palace to finish loading rather than turning to face nothing.
+  if(turn.palace&&!surface.palace?.ready)return
+  if(turn.delta==null){
+    turn.delta=wrap(turn.aim()-yaw)
+    if(Math.abs(turn.delta)<.01){surfaceTurn=null;return}
+  }else if(Math.abs(wrap(yaw-turn.expect))>.004){surfaceTurn=null;return}
+  turn.t=Math.min(turn.duration,turn.t+dt)
+  const k=T.MathUtils.smootherstep(turn.t,0,turn.duration),step=(k-turn.last)*turn.delta
+  turn.last=k
+  if(xr.active)xr.turn+=step
+  else camera.rotation.y+=step
+  turn.expect=yaw+step
+  if(turn.t>=turn.duration)surfaceTurn=null
+}
+function revealPalace(){
+  beginSurfaceTurn(()=>azimuth({x:palaceSite.x-surface.eye.x,z:palaceSite.z-surface.eye.z}),2.6)
+  surfaceTurn.palace=true
+}
 function earthrise(){
   surface.guided=0;surface.rise=0;surface.earthrise(0)
+  beginSurfaceTurn(()=>0,1.8)
 }
 function nextStop(){
   if(tour+1===itinerary.length){
@@ -1057,6 +1088,7 @@ function frame(ms,frame){
     elaborated=tour
     const text=remark(tour)
     if(text)$('caption').textContent=text
+    if(surface?.palace&&surface.rise==null)revealPalace()
   }
   if(flight.route&&flying){
     const route=flight.route
@@ -1102,6 +1134,8 @@ function frame(ms,frame){
     const descending=surface.descent
     if(flying&&tour>=0&&surface.rise==null)surface.guided=(surface.guided||0)+dt
     if(flying&&surface.rise!=null)surface.earthrise(surface.rise+=dt)
+    if(motion.lengthSq())surfaceTurn=null
+    if(flying)stepSurfaceTurn(dt)
     if(flying)surface.update(dt,motion,flight.throttle*(xr.grip||keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1),xr.active)
     if(descending&&!surface.descent&&surface.altitude<1.7){music?.cue('touchdown');xr.pulse(.45,85)}
     else if(surface.stepped){music?.cue('step');xr.pulse(.16,22)}

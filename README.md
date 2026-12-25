@@ -93,6 +93,8 @@ npm start -- --port 5286
 - [静海 · 阿波罗 11 号](docs/a11.jpg)可沿着靴印走到旗帜旁，回看登月舱和舷梯。另有阿波罗 12、14、15、16、17 号，后三处配有载人月球车。
 - [雨海 · 玉兔号](docs/ce3.jpg)可沿车辙回到嫦娥三号的坡道。在[冯·卡门撞击坑 · 玉兔二号](docs/ce4.jpg)可看到月背的山壁。这里看不见地球。
 
+玉兔号着陆点的身后立着传说中的[广寒宫](docs/guanghan.jpg)。落地时面向真实的嫦娥三号与玉兔号，转身可见[嫦娥与捣药的玉兔](docs/guanghan-figures.jpg)、[伐桂的吴刚](docs/guanghan-chop.jpg)和讲述玉兔之名的石碑。自动漫游讲到玉兔时会缓缓转向宫殿，随后转回，迎接月面地出；途中拖动视角或移动即可接管。宫殿、人物与桂树是 Blender 三维模型，骨骼动画内嵌在 `public/models/guanghan.glb`。模型由 `scripts/guanghan` 生成：先用 `node scripts/guanghan/atlas.mjs atlas.png` 绘制贴图，再运行 `python scripts/guanghan/build.py -- atlas.png public/models/guanghan.glb`（Python 环境需安装 `bpy` 5.3.1 与 scikit-image）。
+
 月图标记采用公开的着陆器经纬度。各处以执行任务时的场景为蓝本，阿波罗登月舱包含尚未起飞的上升级。场景可在中心周围约 108 米内探索，地貌、设备距离和光照是艺术重建。资料见 [NASA 着陆坐标](https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html)、[LROC 雨海影像](https://www.lroc.im-ldi.com/images/637)和[国家航天局月背着陆点定位](https://www.cnsa.gov.cn/n6758823/n6758838/c6807583/content.html)。
 
 ## 四个动态观测点

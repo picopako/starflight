@@ -116,3 +116,10 @@ https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia23/p
 可观测视界与空间形态 · 终章为假说的视觉类比
 https://science.nasa.gov/science-research/astrophysics/electromagnetic-spectrum/january-29-2015-astronomers-travel-time-and-space-light/
 https://arxiv.org/abs/1502.01593
+
+广寒宫 · 传说场景
+匾额「廣寒宮」采用《说文解字》小篆字形，矢量图来自维基共享资源（公有领域）。
+https://commons.wikimedia.org/wiki/File:廣-seal.svg
+https://commons.wikimedia.org/wiki/File:寒-seal.svg
+https://commons.wikimedia.org/wiki/File:宮-seal.svg
+宫殿、人物、桂树与贴图为本项目原创，由 scripts/guanghan 生成。
